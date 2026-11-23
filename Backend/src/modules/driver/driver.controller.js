@@ -19,8 +19,11 @@ const {
 async function getMatchedShipments(req, res, next) {
   try {
     // A driver who switched Accepting bids off sees no loads (FR-DR-19)
-    const me = await prisma.user.findUnique({ where: { id: req.user.id }, select: { isAcceptingBids: true } });
-    if (me && me.isAcceptingBids === false) return successResponse(res, [], 'Accepting bids is switched off');
+    // The switch belongs to drivers; a fleet owner has none and always sees the matched loads
+    if (req.user.role === 'DRIVER') {
+      const me = await prisma.user.findUnique({ where: { id: req.user.id }, select: { isAcceptingBids: true } });
+      if (me && me.isAcceptingBids === false) return successResponse(res, [], 'Accepting bids is switched off');
+    }
     const shipments = await getMatchedShipmentsForUser(req.user);
     return successResponse(res, shipments, 'Matched shipments retrieved');
   } catch (error) {

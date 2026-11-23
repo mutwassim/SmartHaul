@@ -220,7 +220,9 @@ async function computeRecommendationsForShipment(shipmentId) {
 
       // A driver who switched Accepting bids off is not offered loads (FR-DR-19)
       const driverUser = vehicle.defaultDriver || vehicle.owner;
-      if (vehicle.owner.isAcceptingBids === false || (vehicle.defaultDriver && vehicle.defaultDriver.isAcceptingBids === false)) {
+      // A fleet owner has no switch of their own: only the default driver's switch counts for fleet vehicles
+      const ownerSwitchOff = vehicle.owner.role === 'DRIVER' && vehicle.owner.isAcceptingBids === false;
+      if (ownerSwitchOff || (vehicle.defaultDriver && vehicle.defaultDriver.isAcceptingBids === false)) {
         continue;
       }
 
