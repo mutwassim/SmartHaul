@@ -50,6 +50,9 @@ const registerSchema = z.object({
   businessName: z.string().optional(),
   businessAddress: z.string().optional(),
   preferredLanguage: z.enum(['EN', 'UR']).default('EN'),
+}).refine((b) => b.role === ROLES.CARGO_OWNER || Boolean(b.cnicNumber), {
+  message: 'CNIC number is required for drivers and fleet owners (FR-SV-9)',
+  path: ['cnicNumber'],
 });
 
 const loginSchema = z.object({

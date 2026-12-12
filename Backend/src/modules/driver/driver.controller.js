@@ -10,6 +10,7 @@ const {
   VALID_STATUS_TRANSITIONS,
   ACCOUNT_STATUS,
   LIMITS,
+  ROLES,
 } = require('../../config/constants');
 
 /**
@@ -19,8 +20,11 @@ const {
 async function getMatchedShipments(req, res, next) {
   try {
     // A driver who switched Accepting bids off sees no loads (FR-DR-19)
-    const me = await prisma.user.findUnique({ where: { id: req.user.id }, select: { isAcceptingBids: true } });
-    if (me && me.isAcceptingBids === false) return successResponse(res, [], 'Accepting bids is switched off');
+    // The switch belongs to drivers only; fleet owners have no such switch and always see their loads (FR-FO-9)
+    if (req.user.role === ROLES.DRIVER) {
+      const me = await prisma.user.findUnique({ where: { id: req.user.id }, select: { isAcceptingBids: true } });
+      if (me && me.isAcceptingBids === false) return successResponse(res, [], 'Accepting bids is switched off');
+    }
     const shipments = await getMatchedShipmentsForUser(req.user);
     return successResponse(res, shipments, 'Matched shipments retrieved');
   } catch (error) {

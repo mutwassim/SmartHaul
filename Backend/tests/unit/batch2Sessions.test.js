@@ -111,7 +111,7 @@ describe('C-24 normalisation', () => {
     expect(normalizeIdentifier('03001234567')).toBe('+923001234567');
   });
   test('registerSchema stores the canonical email and phone', () => {
-    const r = registerSchema.parse({ role: 'DRIVER', name: 'Ali Khan', phone: '03001234567', email: 'Ali@X.com', password: 'Str0ng#Pass' });
+    const r = registerSchema.parse({ role: 'DRIVER', name: 'Ali Khan', phone: '03001234567', email: 'Ali@X.com', password: 'Str0ng#Pass', cnicNumber: '35202-1234567-1' });
     expect(r.email).toBe('ali@x.com');
     expect(r.phone).toBe('+923001234567');
   });

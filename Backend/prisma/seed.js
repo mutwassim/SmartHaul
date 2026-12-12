@@ -72,7 +72,7 @@ async function main() {
         email: fleetEmail,
         phone: '+923009876543',
         passwordHash,
-        accountStatus: 'ACTIVE',
+        accountStatus: 'VERIFIED', // drivers and fleet owners must be VERIFIED to operate (BR-3)
         cnicEncrypted: cnicEnc.encrypted,
         cnicIv: cnicEnc.iv,
         cnicTag: cnicEnc.authTag,
@@ -107,7 +107,7 @@ async function main() {
         email: driverEmail,
         phone: '+923015551234',
         passwordHash,
-        accountStatus: 'ACTIVE',
+        accountStatus: 'VERIFIED', // drivers and fleet owners must be VERIFIED to operate (BR-3)
         cnicEncrypted: cnicEnc.encrypted,
         cnicIv: cnicEnc.iv,
         cnicTag: cnicEnc.authTag,

@@ -35,9 +35,13 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   if (!response.ok) {
     const errorData = data.error || {};
+    // A validation error carries the reason per field; show it instead of the generic sentence
+    const fieldReasons = Array.isArray(errorData.details)
+      ? errorData.details.map((d: any) => d && d.message).filter(Boolean).join(' ')
+      : '';
     throw new ApiError(
       errorData.code || 'HTTP_ERROR',
-      errorData.message || response.statusText || 'An unexpected error occurred',
+      fieldReasons || errorData.message || response.statusText || 'An unexpected error occurred',
       response.status,
       errorData.details
     );

@@ -37,6 +37,7 @@ describe('SRS Section 6.8 Known Gaps & Specific Defects Verification', () => {
       email: 'audit_fleet@haul.pk',
       phone: '+923113334455',
       password: 'FleetPass@2026!',
+      cnicNumber: '37405-1111333-4', // CNIC is mandatory for fleet owners (FR-SV-9)
       businessName: 'Audit Fleet Logistics Ltd',
     });
     fleetToken = fleetRes.body.data ? fleetRes.body.data.token : null;
