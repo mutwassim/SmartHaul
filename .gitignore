@@ -172,7 +172,7 @@ firebase-service-account*.json
 
 
 # App Folder
-App/
+/App/
 
 # ------------------------------------------
 # Claude Generated / Audit Folders
