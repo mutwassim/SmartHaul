@@ -7,7 +7,7 @@ jest.mock('../../src/middleware/rateLimiter.middleware', () => {
   return { apiLimiter: pass, authLimiter: pass };
 });
 
-const { ctx, app, prisma, request, API, auth, register, verifiedDriver, newShipment } = require('./srsHelpers');
+const { ctx, app, prisma, request, API, auth, register, verify, giveVehicle, verifiedDriver, newShipment } = require('./srsHelpers');
 const { computeRecommendationsForShipment } = require('../../src/modules/matching/matching.service');
 
 jest.setTimeout(120000);
@@ -85,6 +85,20 @@ describe('Accepting bids switch (FR-DR-19)', () => {
     const owner = await register('CARGO_OWNER', 'ft43r');
     expect((await request(app).put(`${API}/driver/availability`).set(auth(owner.token)).send({ accepting: false })).status).toBe(403);
     expect((await request(app).post(`${API}/driver/location`).set(auth(owner.token)).send({ latitude: 31, longitude: 74 })).status).toBe(403);
+  });
+});
+
+describe('Fleet owners and the Accepting bids switch (FR-FO-9, FR-FO-10)', () => {
+  test('FT-11: a verified fleet owner has no switch and still sees an eligible load; the vehicle is ranked', async () => {
+    const owner = await register('CARGO_OWNER', 'ft11o');
+    const fleet = await register('FLEET_OWNER', 'ft11f');
+    await verify(fleet);
+    await giveVehicle(fleet.id);
+    const id = await newShipment(owner);
+    const feed = await request(app).get(`${API}/driver/matched-shipments`).set(auth(fleet.token));
+    expect(feed.status).toBe(200);
+    expect(JSON.stringify(feed.body)).toContain(id);
+    expect((await setAccepting(fleet, true)).status).toBe(403);
   });
 });
 
