@@ -698,6 +698,11 @@ describe('SmartHaul Core E2E & Business Rule Integration Tests', () => {
       const driver = (await prisma.user.findFirst({ where: { email: 'testdriver4@haul.pk' } }));
       await prisma.vehicle.updateMany({ where: { ownerId: driver.id }, data: { availabilityStatus: 'AVAILABLE' } });
       await prisma.user.update({ where: { id: driver.id }, data: { isAcceptingBids: true } });
+      // Earlier tests leave this driver booked; a driver on a committed job is not recommended (FR-RM-3)
+      await prisma.shipment.updateMany({
+        where: { trip: { is: { driverId: driver.id } }, status: { in: ['BOOKED', 'REACHED_PICKUP', 'CARGO_LOADED', 'IN_TRANSIT', 'REACHED_DESTINATION'] } },
+        data: { status: 'CANCELLED' },
+      });
       const login = await request(app).post('/api/v1/auth/login').send({ identifier: 'testdriver4@haul.pk', password: 'DriverPass@2026!', role: 'DRIVER' });
       const token = login.body.data.token;
 

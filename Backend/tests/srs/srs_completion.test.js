@@ -11,6 +11,7 @@ const { ctx, app, prisma, request, API, auth, register, newShipment, bookedJob, 
 
 const today = () => new Date().toISOString().slice(0, 10);
 const { PNG } = require('./srsHelpers');
+const { encrypt } = require('../../src/services/encryption.service');
 
 jest.setTimeout(120000);
 
@@ -241,6 +242,12 @@ describe('MOD-5 Recommendation and Matching', () => {
 
   test('FR-RM-9: a vehicle on an active shipment shows its remaining load capacity', async () => {
     const job = await bookedJob();
+    // The shared helper stores a placeholder registration; the vehicle list decrypts it, so give this one a real value
+    const enc = encrypt(`LEA-${Date.now() % 100000}`);
+    await prisma.vehicle.update({
+      where: { id: job.trip.vehicleId },
+      data: { registrationNumberEncrypted: enc.encryptedData, registrationNumberIv: enc.iv, registrationNumberTag: enc.authTag },
+    });
     const res = await request(app).get(`${API}/driver/vehicles`).set(auth(job.driver.token));
     expect(res.status).toBe(200);
     const v = res.body.data.find((x) => x.id === job.trip.vehicleId);
