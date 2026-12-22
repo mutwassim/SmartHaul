@@ -142,6 +142,7 @@ export interface Shipment {
   trip?: Trip | null;
   paymentRecord?: PaymentRecord | null;
   complaints?: Complaint[];
+  completedAt?: string | null;
   createdAt: string;
 }
 
@@ -193,6 +194,23 @@ export interface PaymentRecord {
   status: PaymentStatus;
   isFrozen: boolean;
   createdAt: string;
+  // Latest payment dispute on the shipment, null when none was raised (FR-PM-7)
+  dispute?: {
+    id: string;
+    referenceCode: string;
+    status: 'PENDING' | 'UNDER_REVIEW' | 'RESOLVED' | 'REJECTED' | 'WITHDRAWN';
+    adminRemarks?: string | null;
+  } | null;
+  // Dated changes, on the detail endpoint only (FR-PM-3)
+  statusLogs?: {
+    id: string;
+    previousStatus: PaymentStatus;
+    newStatus: PaymentStatus;
+    amountReceived: number;
+    note?: string | null;
+    timestamp: string;
+    changedBy?: { id: string; name: string; role: string } | null;
+  }[];
 }
 
 export interface Complaint {

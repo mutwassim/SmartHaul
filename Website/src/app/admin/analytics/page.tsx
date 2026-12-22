@@ -44,6 +44,7 @@ export default function AnalyticsPage() {
   const [throughput, setThroughput] = useState<any>(null);
   const [routeDemand, setRouteDemand] = useState<any[]>([]);
   const [emptyRunning, setEmptyRunning] = useState<any>(null);
+  const [payments, setPayments] = useState<any>(null);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -63,12 +64,14 @@ export default function AnalyticsPage() {
       if (from) period.set('from', from);
       if (to) period.set('to', to);
       const qs = period.toString() ? `?${period.toString()}` : '';
-      const [sm, tp, rd, er] = await Promise.all([
+      const [sm, tp, rd, er, pm] = await Promise.all([
         api.get<any>('/analytics/platform-summary'),
         api.get<any>('/analytics/verifications'),
         api.get<any[]>(`/analytics/route-demand${qs}`),
         api.get<any>(`/analytics/empty-running${qs}`),
+        api.get<any>(`/analytics/payments${qs}`),
       ]);
+      setPayments(pm);
       setSummary(sm);
       setThroughput(tp);
       setRouteDemand(rd || []);
@@ -169,7 +172,7 @@ export default function AnalyticsPage() {
         <div>
           <h3 style={{ fontSize: '1rem', fontWeight: 600 }}>Reporting Period</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-            Applies to corridor demand and vehicle utilisation. Leave empty for all time.
+            Applies to corridor demand, vehicle utilisation and payment records. Leave empty for all time.
           </p>
         </div>
         <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
@@ -185,6 +188,31 @@ export default function AnalyticsPage() {
             Clear
           </button>
         )}
+      </div>
+
+      {/* Payment records and settled amounts, as recorded by the parties (FR-PM-8) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+        <StatsCard
+          title="Agreed Fares (Booked)"
+          value={`Rs. ${(payments?.agreedFarePKR ?? 0).toLocaleString()}`}
+          subtitle={`${payments?.recordCount ?? 0} payment records in period`}
+          icon={BarChart3}
+          color="blue"
+        />
+        <StatsCard
+          title="Recorded as Received"
+          value={`Rs. ${(payments?.recordedReceivedPKR ?? 0).toLocaleString()}`}
+          subtitle={`Outstanding Rs. ${(payments?.outstandingPKR ?? 0).toLocaleString()}`}
+          icon={TrendingDown}
+          color="emerald"
+        />
+        <StatsCard
+          title="Payment Status"
+          value={`${payments?.byStatus?.PAID ?? 0} paid`}
+          subtitle={`${payments?.byStatus?.PARTIAL ?? 0} partial · ${payments?.byStatus?.PENDING ?? 0} pending · ${payments?.frozenByDispute ?? 0} frozen by dispute`}
+          icon={FileCheck}
+          color="amber"
+        />
       </div>
 
       {/* Utilisation totals (FR-AR-6) */}

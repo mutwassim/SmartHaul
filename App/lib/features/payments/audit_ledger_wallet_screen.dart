@@ -28,7 +28,7 @@ class AuditLedgerWalletScreen extends StatelessWidget {
         content: TextField(
           controller: amount,
           keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: '${l10n.translate('amountReceived')} (${AppConstants.currency})'),
+          decoration: InputDecoration(labelText: '${l10n.translate('amountReceivedNow')} (${AppConstants.currency})'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l10n.translate('cancel'))),
@@ -39,7 +39,18 @@ class AuditLedgerWalletScreen extends StatelessWidget {
     final received = double.tryParse(amount.text);
     disposeLater([amount]);
     if (confirmed != true || received == null || received <= 0) return;
-    await provider.record(record.id, fullyPaid: received >= record.balance, amountReceived: received);
+    // The amount typed is this payment; the provider adds it to what was already received (FR-PM-2)
+    await provider.recordReceived(record, received);
+  }
+
+  Future<void> _showDetail(BuildContext context, PaymentRecordModel record) async {
+    final provider = context.read<PaymentProvider>();
+    provider.openDetail(record.id);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => ChangeNotifierProvider<PaymentProvider>.value(value: provider, child: const _PaymentDetailSheet()),
+    );
   }
 
   Future<void> _dispute(BuildContext context, PaymentRecordModel record) async {
@@ -62,6 +73,8 @@ class AuditLedgerWalletScreen extends StatelessWidget {
     if (confirmed != true || text.isEmpty) return;
     await provider.dispute(record.id, text);
   }
+
+  static String disputeKey(String status) => 'dispute_$status';
 
   String _statusKey(PaymentStatus status) {
     switch (status) {
@@ -97,32 +110,108 @@ class AuditLedgerWalletScreen extends StatelessWidget {
             ),
           for (final record in payments.records)
             Card(
-              child: Padding(
-                padding: AppShapes.cardPadding,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text(record.trackingNumber, style: AppTypography.telematicCode(color: AppColors.primary)),
-                    Text(l10n.translate(_statusKey(record.status)), style: AppTypography.labelLarge()),
-                  ]),
-                  const SizedBox(height: 4),
-                  Text(record.route, style: AppTypography.titleMedium()),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${l10n.translate('agreedFare')}: ${AppConstants.currencySymbol} ${record.agreedFare.toStringAsFixed(0)}\n'
-                    '${l10n.translate('recordedReceived')}: ${AppConstants.currencySymbol} ${record.amountPaid.toStringAsFixed(0)}\n'
-                    '${l10n.translate('balance')}: ${AppConstants.currencySymbol} ${record.balance.toStringAsFixed(0)}',
-                    style: AppTypography.bodySmall(),
-                  ),
-                  if (record.status != PaymentStatus.disputed)
-                    Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      TextButton(onPressed: payments.isLoading ? null : () => _dispute(context, record), child: Text(l10n.translate('raiseDispute'))),
-                      if (isDriver && record.status != PaymentStatus.recordedPaid)
-                        FilledButton(onPressed: payments.isLoading ? null : () => _record(context, record), child: Text(l10n.translate('recordPayment'))),
+              child: InkWell(
+                onTap: () => _showDetail(context, record),
+                child: Padding(
+                  padding: AppShapes.cardPadding,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Text(record.trackingNumber, style: AppTypography.telematicCode(color: AppColors.primary)),
+                      Text(l10n.translate(_statusKey(record.status)), style: AppTypography.labelLarge()),
                     ]),
-                ]),
+                    const SizedBox(height: 4),
+                    Text(record.route, style: AppTypography.titleMedium()),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${l10n.translate('agreedFare')}: ${AppConstants.currencySymbol} ${record.agreedFare.toStringAsFixed(0)}\n'
+                      '${l10n.translate('recordedReceived')}: ${AppConstants.currencySymbol} ${record.amountPaid.toStringAsFixed(0)}\n'
+                      '${l10n.translate('balance')}: ${AppConstants.currencySymbol} ${record.balance.toStringAsFixed(0)}',
+                      style: AppTypography.bodySmall(),
+                    ),
+                    if (record.dispute != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '${l10n.translate('disputeStatus')} ${record.dispute!.reference}: ${l10n.translate(disputeKey(record.dispute!.status))}',
+                        style: AppTypography.labelMedium(color: record.dispute!.isOpen ? AppColors.error : AppColors.textSecondary),
+                      ),
+                    ],
+                    if (record.status != PaymentStatus.disputed)
+                      Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                        TextButton(onPressed: payments.isLoading ? null : () => _dispute(context, record), child: Text(l10n.translate('raiseDispute'))),
+                        if (isDriver && record.status != PaymentStatus.recordedPaid)
+                          FilledButton(onPressed: payments.isLoading ? null : () => _record(context, record), child: Text(l10n.translate('recordPayment'))),
+                      ]),
+                  ]),
+                ),
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Route, agreed fare, status, completion date, dispute and the dated history of one record (FR-PM-3, FR-PM-7).
+class _PaymentDetailSheet extends StatelessWidget {
+  const _PaymentDetailSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final payments = context.watch<PaymentProvider>();
+    final detail = payments.detail;
+    String date(DateTime d) => d.toIso8601String().substring(0, 10);
+    String money(double v) => '${AppConstants.currencySymbol} ${v.toStringAsFixed(0)}';
+
+    return SafeArea(
+      child: Padding(
+        padding: AppShapes.screenPadding,
+        child: detail == null
+            ? SizedBox(
+                height: 160,
+                child: Center(
+                  child: payments.error != null ? ErrorBanner(message: payments.error!) : const CircularProgressIndicator(),
+                ),
+              )
+            : ListView(
+                shrinkWrap: true,
+                children: [
+                  Text(detail.record.trackingNumber, style: AppTypography.telematicCode(color: AppColors.primary)),
+                  const SizedBox(height: 4),
+                  Text(detail.record.route, style: AppTypography.titleMedium()),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${l10n.translate('agreedFare')}: ${money(detail.record.agreedFare)}\n'
+                    '${l10n.translate('recordedReceived')}: ${money(detail.record.amountPaid)}\n'
+                    '${l10n.translate('completedOn')}: ${detail.record.completedAt == null ? l10n.translate('notCompletedYet') : date(detail.record.completedAt!)}',
+                    style: AppTypography.bodySmall(),
+                  ),
+                  if (detail.record.dispute != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '${l10n.translate('disputeStatus')} ${detail.record.dispute!.reference}: '
+                      '${l10n.translate(AuditLedgerWalletScreen.disputeKey(detail.record.dispute!.status))}',
+                      style: AppTypography.labelLarge(),
+                    ),
+                    if (detail.record.dispute!.remarks != null)
+                      Text(detail.record.dispute!.remarks!, style: AppTypography.bodySmall(color: AppColors.textSecondary)),
+                  ],
+                  const SizedBox(height: 16),
+                  Text(l10n.translate('paymentHistory'), style: AppTypography.titleMedium()),
+                  if (detail.history.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(l10n.translate('noPaymentHistory'), style: AppTypography.bodySmall(color: AppColors.textSecondary)),
+                    ),
+                  for (final entry in detail.history)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.history),
+                      title: Text('${entry.previousStatus} → ${entry.newStatus} · ${money(entry.amountReceived)}'),
+                      subtitle: Text([date(entry.at), if (entry.changedBy != null) entry.changedBy!, if (entry.note != null) entry.note!].join(' · ')),
+                    ),
+                ],
+              ),
       ),
     );
   }

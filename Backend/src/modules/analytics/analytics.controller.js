@@ -225,6 +225,45 @@ async function getEmptyRunningReport(req, res, next) {
 }
 
 /**
+ * Payment records and settled amounts, for an optional period of booking dates (read-only)
+ * Requirement: FR-PM-8, FR-AR-7
+ */
+async function getPaymentSummary(req, res, next) {
+  try {
+    const period = parsePeriod(req.query);
+    if (period.error) return errorResponse(res, 'INVALID_DATE_FILTER', period.error, 400);
+    const where = period.range ? { createdAt: period.range } : {};
+
+    const [totals, byStatus, frozen] = await Promise.all([
+      prisma.paymentRecord.aggregate({ where, _count: { _all: true }, _sum: { agreedFare: true, amountReceived: true } }),
+      prisma.paymentRecord.groupBy({ by: ['status'], where, _count: { _all: true } }),
+      prisma.paymentRecord.count({ where: { ...where, isFrozen: true } }),
+    ]);
+
+    const agreed = totals._sum.agreedFare || 0;
+    const received = totals._sum.amountReceived || 0;
+    const counts = { PENDING: 0, PARTIAL: 0, PAID: 0 };
+    for (const row of byStatus) counts[row.status] = row._count._all;
+
+    return successResponse(
+      res,
+      {
+        recordCount: totals._count._all,
+        agreedFarePKR: agreed,
+        recordedReceivedPKR: received,
+        outstandingPKR: Math.max(0, agreed - received),
+        byStatus: counts,
+        frozenByDispute: frozen,
+        period: { from: req.query.from || null, to: req.query.to || null },
+      },
+      'Payment summary retrieved (FR-PM-8)'
+    );
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
  * Export data to CSV format
  * Requirement: FR-AR-5, FR-AR-5
  */
@@ -294,5 +333,6 @@ module.exports = {
   getVerificationThroughput,
   getRouteDemand,
   getEmptyRunningReport,
+  getPaymentSummary,
   exportReport,
 };

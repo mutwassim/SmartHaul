@@ -15,6 +15,20 @@ function payeeOf(record) {
   return record.payeeId || record.fleetOwnerId || record.driverId || null;
 }
 
+// The latest payment dispute on the record's shipment, shown to both parties (FR-PM-7)
+const latestDispute = {
+  where: { category: COMPLAINT_CATEGORIES.PAYMENT_DISPUTE },
+  orderBy: { createdAt: 'desc' },
+  take: 1,
+  select: { id: true, referenceCode: true, status: true, adminRemarks: true, createdAt: true, resolvedAt: true },
+};
+
+/** Moves the shipment's dispute list up to record.dispute (null when none was ever raised) */
+function withDispute(record) {
+  const { complaints, ...shipment } = record.shipment || {};
+  return { ...record, shipment, dispute: complaints && complaints.length ? complaints[0] : null };
+}
+
 /**
  * List payment records by role
  * Requirement: FR-PM-5, SEC-10
@@ -58,6 +72,8 @@ async function listPaymentRecords(req, res, next) {
               pickupAddress: true,
               dropoffAddress: true,
               cargoType: true,
+              completedAt: true,
+              complaints: latestDispute,
             },
           },
         },
@@ -67,7 +83,7 @@ async function listPaymentRecords(req, res, next) {
 
     return successResponse(
       res,
-      records,
+      records.map(withDispute),
       'Payment records retrieved (FR-PM-5)',
       200,
       buildPaginationMeta(total, page, limit)
@@ -88,7 +104,7 @@ async function getPaymentRecordById(req, res, next) {
     const record = await prisma.paymentRecord.findUnique({
       where: { id },
       include: {
-        shipment: true,
+        shipment: { include: { complaints: latestDispute } },
         statusLogs: {
           include: {
             changedBy: { select: { id: true, name: true, role: true } },
@@ -111,7 +127,8 @@ async function getPaymentRecordById(req, res, next) {
       return errorResponse(res, 'FORBIDDEN', 'You are not authorized to view this payment record', 403);
     }
 
-    return successResponse(res, record, 'Payment record retrieved');
+    // Route, agreed fare, current status, completion date, dated history and dispute status (FR-PM-3, FR-PM-7)
+    return successResponse(res, withDispute(record), 'Payment record retrieved');
   } catch (error) {
     next(error);
   }

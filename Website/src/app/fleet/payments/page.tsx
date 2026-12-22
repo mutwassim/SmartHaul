@@ -19,7 +19,16 @@ import {
   Lock,
   Edit3,
   FileText,
+  History,
 } from 'lucide-react';
+
+const DISPUTE_LABEL: Record<string, string> = {
+  PENDING: 'Pending',
+  UNDER_REVIEW: 'Under review',
+  RESOLVED: 'Resolved',
+  REJECTED: 'Rejected',
+  WITHDRAWN: 'Withdrawn',
+};
 
 export default function FleetPaymentsPage() {
   const { t, isRTL } = useLanguage();
@@ -36,6 +45,23 @@ export default function FleetPaymentsPage() {
   const [activePayment, setActivePayment] = useState<PaymentRecord | null>(null);
   const [newStatus, setNewStatus] = useState<PaymentStatus>('PAID');
   const [newAmountReceived, setNewAmountReceived] = useState<number>(0);
+
+  // Payment history and dispute status (FR-PM-3, FR-PM-7)
+  const [historyRecord, setHistoryRecord] = useState<PaymentRecord | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  const openHistory = async (p: PaymentRecord) => {
+    setHistoryRecord(p);
+    setHistoryLoading(true);
+    try {
+      const detail = await api.get<PaymentRecord>(`/payments/${p.id}`);
+      setHistoryRecord(detail);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load payment history');
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
 
   // Raise Dispute / Freeze Modal
   const [disputePayment, setDisputePayment] = useState<PaymentRecord | null>(null);
@@ -184,6 +210,11 @@ export default function FleetPaymentsPage() {
               Frozen
             </span>
           )}
+          {p.dispute && (
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              Dispute {p.dispute.referenceCode}: {DISPUTE_LABEL[p.dispute.status] || p.dispute.status}
+            </span>
+          )}
         </div>
       ),
     },
@@ -192,9 +223,27 @@ export default function FleetPaymentsPage() {
       accessor: (p) => (
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           <button
+            onClick={() => openHistory(p)}
+            style={{
+              padding: '0.35rem 0.65rem',
+              borderRadius: '6px',
+              border: '1px solid var(--border-color)',
+              background: 'var(--bg-card)',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              fontSize: '0.8rem',
+            }}
+          >
+            <History size={13} />
+            History
+          </button>
+          <button
             onClick={() => {
               setActivePayment(p);
-              setNewStatus(p.status);
+              setNewStatus(p.status === 'PENDING' ? 'PARTIAL' : p.status);
               setNewAmountReceived(p.amountReceived || 0);
             }}
             disabled={p.isFrozen}
@@ -429,7 +478,6 @@ export default function FleetPaymentsPage() {
               }}
               required
             >
-              <option value="PENDING">PENDING - No payment received yet</option>
               <option value="PARTIAL">PARTIAL - Partial advance / token received</option>
               <option value="PAID">PAID - Fully settled offline</option>
             </select>
@@ -568,6 +616,72 @@ export default function FleetPaymentsPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Payment History & Dispute Status (FR-PM-3, FR-PM-7) */}
+      <Modal
+        isOpen={!!historyRecord}
+        onClose={() => setHistoryRecord(null)}
+        title={`Payment History: ${historyRecord?.shipment?.shipmentNumber || ''}`}
+      >
+        {historyRecord && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontSize: '0.875rem' }}>
+            <div style={{ padding: '0.85rem', background: 'var(--bg-card-hover)', borderRadius: '8px', display: 'grid', gap: '0.35rem' }}>
+              <div>
+                <strong>Route:</strong> {historyRecord.shipment?.pickupAddress} &rarr; {historyRecord.shipment?.dropoffAddress}
+              </div>
+              <div>
+                <strong>Agreed Fare:</strong> Rs. {historyRecord.agreedFare.toLocaleString()} &middot; <strong>Received:</strong> Rs.{' '}
+                {historyRecord.amountReceived.toLocaleString()}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <strong>Status:</strong> <StatusBadge status={historyRecord.status} />
+                {historyRecord.isFrozen && <span style={{ color: '#ef4444', fontWeight: 600 }}>Frozen</span>}
+              </div>
+              <div>
+                <strong>Completed:</strong>{' '}
+                {historyRecord.shipment?.completedAt ? new Date(historyRecord.shipment.completedAt).toLocaleDateString() : 'Not completed yet'}
+              </div>
+              {historyRecord.dispute && (
+                <div>
+                  <strong>Dispute {historyRecord.dispute.referenceCode}:</strong>{' '}
+                  {DISPUTE_LABEL[historyRecord.dispute.status] || historyRecord.dispute.status}
+                  {historyRecord.dispute.adminRemarks ? ` (${historyRecord.dispute.adminRemarks})` : ''}
+                </div>
+              )}
+            </div>
+
+            {historyLoading ? (
+              <p style={{ color: 'var(--text-muted)' }}>Loading history...</p>
+            ) : !historyRecord.statusLogs || historyRecord.statusLogs.length === 0 ? (
+              <p style={{ color: 'var(--text-muted)' }}>No payment has been recorded yet.</p>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', color: 'var(--text-muted)' }}>
+                    <th style={{ padding: '6px' }}>Date</th>
+                    <th style={{ padding: '6px' }}>Change</th>
+                    <th style={{ padding: '6px' }}>Received to Date</th>
+                    <th style={{ padding: '6px' }}>By</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {historyRecord.statusLogs.map((log) => (
+                    <tr key={log.id} style={{ borderTop: '1px solid var(--border-color)' }}>
+                      <td style={{ padding: '6px' }}>{new Date(log.timestamp).toLocaleString()}</td>
+                      <td style={{ padding: '6px' }}>
+                        {log.previousStatus} &rarr; {log.newStatus}
+                        {log.note ? <div style={{ color: 'var(--text-muted)' }}>{log.note}</div> : null}
+                      </td>
+                      <td style={{ padding: '6px' }}>Rs. {log.amountReceived.toLocaleString()}</td>
+                      <td style={{ padding: '6px' }}>{log.changedBy?.name || '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
       </Modal>
     </div>
   );

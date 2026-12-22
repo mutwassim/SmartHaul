@@ -12,7 +12,11 @@ class PaymentRepository {
   Future<List<PaymentRecordModel>> list() async =>
       asMapList(await _api.get('/payments', query: {'limit': '100'})).map(PaymentRecordModel.fromJson).toList();
 
-  /// [status] is PARTIAL or PAID; only the payee may record it.
+  /// One record with its dated history and dispute status (FR-PM-3, FR-PM-7).
+  Future<PaymentDetail> detail(String id) async => PaymentDetail.fromJson(asMap(await _api.get('/payments/$id')));
+
+  /// [status] is PARTIAL or PAID; only the payee may record it. For PARTIAL, [amountReceived]
+  /// is the total received so far, not this instalment: the server refuses an amount that does not grow.
   Future<void> recordPayment(String id, {required String status, double? amountReceived, String? note}) =>
       _api.post('/payments/$id/status', body: {
         'status': status,

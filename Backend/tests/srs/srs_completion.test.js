@@ -25,6 +25,63 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+describe('MOD-6 Payment Record Management', () => {
+  const record = (user, id, body) => request(app).post(`${API}/payments/${id}/status`).set(auth(user.token)).send(body);
+  const detail = (token, id) => request(app).get(`${API}/payments/${id}`).set(auth(token));
+
+  test('FR-PM-2, FR-PM-3: partial instalments grow a running total; the dated history is shown with the record', async () => {
+    const job = await bookedJob();
+    const id = job.payment.id;
+    expect((await record(job.driver, id, { status: 'PARTIAL', amountReceived: 10000 })).status).toBe(200);
+    expect((await record(job.driver, id, { status: 'PARTIAL', amountReceived: 25000 })).status).toBe(200);
+    expect((await record(job.driver, id, { status: 'PAID' })).status).toBe(200);
+    expect((await record(job.owner, id, { status: 'PAID' })).status).toBe(403);
+
+    const res = await detail(job.owner.token, id);
+    expect(res.status).toBe(200);
+    expect(res.body.data.statusLogs.map((l) => [l.newStatus, l.amountReceived])).toEqual([
+      ['PARTIAL', 10000],
+      ['PARTIAL', 25000],
+      ['PAID', job.bid.proposedFare],
+    ]);
+    expect(res.body.data.shipment.pickupAddress).toBeTruthy();
+    expect('completedAt' in res.body.data.shipment).toBe(true);
+    expect(res.body.data.dispute).toBeNull();
+  });
+
+  test('FR-PM-7: both parties see the dispute status as it moves from Pending to Resolved', async () => {
+    const job = await bookedJob();
+    const id = job.payment.id;
+    const raised = await request(app).post(`${API}/payments/${id}/dispute`).set(auth(job.owner.token)).send({ description: 'Fare recorded wrongly' });
+    expect(raised.status).toBe(201);
+
+    const list = await request(app).get(`${API}/payments`).set(auth(job.driver.token));
+    const mine = list.body.data.find((r) => r.id === id);
+    expect(mine.dispute.status).toBe('PENDING');
+    expect(mine.dispute.referenceCode).toBe(raised.body.data.referenceCode);
+
+    const resolved = await request(app)
+      .post(`${API}/admin/complaints/${mine.dispute.id}/resolve`)
+      .set(auth(ctx.adminToken))
+      .send({ decision: 'RESOLVED', adminRemarks: 'Fare confirmed as agreed' });
+    expect(resolved.status).toBe(200);
+    const after = await detail(job.owner.token, id);
+    expect(after.body.data.dispute.status).toBe('RESOLVED');
+    expect(after.body.data.dispute.adminRemarks).toBe('Fare confirmed as agreed');
+    expect(after.body.data.isFrozen).toBe(false);
+  });
+
+  test('FR-PM-8: payment records and settled amounts are reported to administrators only', async () => {
+    const job = await bookedJob();
+    const res = await request(app).get(`${API}/analytics/payments?from=${today()}`).set(auth(ctx.adminToken));
+    expect(res.status).toBe(200);
+    expect(res.body.data.recordCount).toBeGreaterThanOrEqual(1);
+    expect(res.body.data.agreedFarePKR).toBeGreaterThanOrEqual(job.bid.proposedFare);
+    expect(Object.keys(res.body.data.byStatus)).toEqual(['PENDING', 'PARTIAL', 'PAID']);
+    expect((await request(app).get(`${API}/analytics/payments`).set(auth(job.owner.token))).status).toBe(403);
+  });
+});
+
 describe('MOD-9 Analytics and Reporting', () => {
   test('FR-AR-3: corridor demand is counted over a selected period', async () => {
     const owner = await register('CARGO_OWNER', 'ar3o');

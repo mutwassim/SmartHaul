@@ -229,5 +229,57 @@ void main() {
       await t.services.payments.load();
       expect(t.services.payments.records.single.status, PaymentStatus.disputed);
     });
+
+    Map<String, dynamic> recordJson({double received = 30000, String status = 'PARTIAL', Map<String, dynamic>? dispute}) => {
+          'id': 'p1',
+          'shipmentId': 's1',
+          'agreedFare': 100000,
+          'amountReceived': received,
+          'status': status,
+          'isFrozen': false,
+          'dispute': dispute,
+          'shipment': {'shipmentNumber': 'SH-1001', 'pickupAddress': 'A, Lahore', 'dropoffAddress': 'B, Islamabad', 'completedAt': '2026-12-20T10:00:00.000Z'},
+        };
+
+    test('a second instalment sends the running total, and Paid once the fare is covered (FR-PM-2)', () async {
+      final t = await buildServices();
+      final sent = <Object?>[];
+      t.api.on('GET /payments', (_, __) => [recordJson()]);
+      t.api.on('POST /payments/p1/status', (body, _) {
+        sent.add(body);
+        return null;
+      });
+      await t.services.payments.load();
+      final record = t.services.payments.records.single;
+
+      expect(await t.services.payments.recordReceived(record, 20000), isTrue);
+      expect(sent.last, {'status': 'PARTIAL', 'amountReceived': 50000.0});
+
+      expect(await t.services.payments.recordReceived(record, 70000), isTrue);
+      expect(sent.last, {'status': 'PAID'});
+    });
+
+    test('the detail carries history, completion date and dispute status (FR-PM-3, FR-PM-7)', () async {
+      final t = await buildServices();
+      t.api.on('GET /payments/p1', (_, __) => {
+            ...recordJson(dispute: {'referenceCode': 'CMP-2026-0007', 'status': 'UNDER_REVIEW', 'adminRemarks': null}),
+            'statusLogs': [
+              {
+                'timestamp': '2026-12-21T09:00:00.000Z',
+                'previousStatus': 'PENDING',
+                'newStatus': 'PARTIAL',
+                'amountReceived': 30000,
+                'changedBy': {'name': 'Asif Driver'},
+              }
+            ],
+          });
+      expect(await t.services.payments.openDetail('p1'), isTrue);
+      final detail = t.services.payments.detail!;
+      expect(detail.history.single.newStatus, 'PARTIAL');
+      expect(detail.history.single.changedBy, 'Asif Driver');
+      expect(detail.record.completedAt, isNotNull);
+      expect(detail.record.dispute!.status, 'UNDER_REVIEW');
+      expect(detail.record.dispute!.isOpen, isTrue);
+    });
   });
 }
