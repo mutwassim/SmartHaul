@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { api } from '@/services/api';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { decodePolyline } from '@/components/ui/RouteMap';
 import {
   MapPin,
   Truck,
@@ -25,6 +26,12 @@ interface LiveTripData {
     status: string;
     pickupAddress: string;
     dropoffAddress: string;
+    pickupLat: number;
+    pickupLng: number;
+    dropoffLat: number;
+    dropoffLng: number;
+    routePolyline: string | null;
+    isDistanceApproximate: boolean;
   };
   driver: {
     id: string;
@@ -116,6 +123,29 @@ export default function FleetLiveMapPage() {
       const bounds: any[] = [];
 
       trips.forEach((trip) => {
+        // Planned route with pickup and drop-off under each truck (FR-RT-3)
+        const s = trip.shipment;
+        if (s.pickupLat != null && s.dropoffLat != null) {
+          const road = s.routePolyline ? decodePolyline(s.routePolyline) : [];
+          const line: [number, number][] = road.length > 1 ? road : [[s.pickupLat, s.pickupLng], [s.dropoffLat, s.dropoffLng]];
+          markersRef.current[`route-${trip.tripId}`] = L.polyline(line, {
+            color: '#64748b',
+            weight: 3,
+            opacity: 0.8,
+            ...(road.length > 1 ? {} : { dashArray: '8 8' }),
+          }).addTo(map);
+          const end = (color: string) =>
+            L.divIcon({
+              className: '',
+              html: `<div style="background:${color};width:12px;height:12px;border-radius:50%;border:2px solid white"></div>`,
+              iconSize: [12, 12],
+              iconAnchor: [6, 6],
+            });
+          markersRef.current[`pickup-${trip.tripId}`] = L.marker([s.pickupLat, s.pickupLng], { icon: end('#16a34a'), title: 'Pickup' }).addTo(map);
+          markersRef.current[`dropoff-${trip.tripId}`] = L.marker([s.dropoffLat, s.dropoffLng], { icon: end('#dc2626'), title: 'Drop-off' }).addTo(map);
+          bounds.push([s.pickupLat, s.pickupLng], [s.dropoffLat, s.dropoffLng]);
+        }
+
         if (!trip.lastKnownPosition) return;
 
         const { latitude, longitude } = trip.lastKnownPosition;

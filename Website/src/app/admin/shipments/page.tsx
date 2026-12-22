@@ -8,6 +8,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
+import RouteMap from '@/components/ui/RouteMap';
 import {
   Package,
   Truck,
@@ -574,6 +575,23 @@ export default function AdminShipmentsPage() {
             {!detail && !detailError && <p style={{ color: 'var(--text-muted)' }}>Loading full record...</p>}
             {detail && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
+                {/* Planned road route with pickup and drop-off (FR-RT-3) */}
+                {detail.pickupLat != null && detail.dropoffLat != null && (
+                  <section>
+                    <strong style={{ color: 'var(--primary)' }}>Route</strong>
+                    <p style={{ fontSize: '0.82rem', margin: '0.2rem 0 0.4rem' }}>
+                      {detail.distanceKm != null ? `${Math.round(detail.distanceKm)} km` : ''}
+                      {detail.isDistanceApproximate ? ' (approximate)' : ''}
+                    </p>
+                    <RouteMap
+                      pickup={[detail.pickupLat, detail.pickupLng]}
+                      dropoff={[detail.dropoffLat, detail.dropoffLng]}
+                      polyline={detail.routePolyline}
+                      height={220}
+                    />
+                  </section>
+                )}
+
                 <section>
                   <strong style={{ color: 'var(--primary)' }}>Status History &amp; Trip Log</strong>
                   {detail.trip?.statusLogs?.length ? (

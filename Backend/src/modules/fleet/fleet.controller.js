@@ -665,6 +665,13 @@ async function getFleetLiveMap(req, res, next) {
             status: true,
             pickupAddress: true,
             dropoffAddress: true,
+            // The planned route drawn under the truck (FR-RT-3)
+            pickupLat: true,
+            pickupLng: true,
+            dropoffLat: true,
+            dropoffLng: true,
+            routePolyline: true,
+            isDistanceApproximate: true,
           },
         },
         driver: { select: { id: true, name: true, phone: true } },
