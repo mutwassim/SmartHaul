@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Modal } from './Modal';
 import { ZoomIn, ZoomOut, RotateCw, ExternalLink } from 'lucide-react';
 import { VerificationDocument } from '../../types';
+import { assetUrl } from '../../services/api';
 
 interface DocumentViewerModalProps {
   isOpen: boolean;
@@ -25,7 +26,9 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   const handleZoomOut = () => setZoom((z) => Math.max(z - 0.25, 0.5));
   const handleRotate = () => setRotation((r) => (r + 90) % 360);
 
-  const fileUrl = document.signedUrl || document.viewUrl || '';
+  const signedPath = document.signedUrl || document.viewUrl || '';
+  // Signed links are paths on the backend; resolve them against the configured API address (FR-AD-3)
+  const fileUrl = signedPath ? assetUrl(signedPath) : '';
 
   return (
     <Modal
@@ -64,7 +67,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
           {fileUrl && (
             <a
-              href={`http://localhost:5000${fileUrl}`}
+              href={fileUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-secondary"
@@ -93,7 +96,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           {fileUrl ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
-              src={`http://localhost:5000${fileUrl}`}
+              src={fileUrl}
               alt={document.documentType}
               style={{
                 transform: `scale(${zoom}) rotate(${rotation}deg)`,

@@ -34,9 +34,10 @@ export default function AnalyticsPage() {
 
   const handleExportCSV = async () => {
     try {
-      window.open('http://localhost:5000/api/v1/analytics/export?reportType=shipments', '_blank');
+      // Sent with the session token; the export route is for administrators only (FR-AR-5)
+      await api.download('/analytics/export?reportType=shipments', 'shipments_report.csv');
     } catch (err) {
-      alert('Failed to trigger export');
+      alert('Failed to export the shipment report');
     }
   };
 
