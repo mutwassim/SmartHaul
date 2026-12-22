@@ -2,6 +2,7 @@ const prisma = require('../../config/db');
 const { successResponse, errorResponse } = require('../../utils/response');
 const { ROLES, SHIPMENT_STATUS, ACCOUNT_STATUS } = require('../../config/constants');
 const { computeEmptyRunning, EMPTY_RUNNING_BASIS } = require('../../services/emptyRunning.service');
+const { parsePeriod } = require('../../utils/period');
 
 /**
  * Platform headline statistics
@@ -84,17 +85,21 @@ async function getVerificationThroughput(req, res, next) {
 }
 
 /**
- * Route demand analysis (Corridors)
+ * Route demand analysis (Corridors) over an optional period of shipment creation dates
  * Requirement: FR-AR-3
  */
 async function getRouteDemand(req, res, next) {
   try {
+    const period = parsePeriod(req.query);
+    if (period.error) return errorResponse(res, 'INVALID_DATE_FILTER', period.error, 400);
+
+    // Only the two address columns are read, so every shipment in the period is counted (no sample)
     const shipments = await prisma.shipment.findMany({
+      where: { isDraft: false, ...(period.range ? { createdAt: period.range } : {}) },
       select: {
         pickupAddress: true,
         dropoffAddress: true,
       },
-      take: 500,
     });
 
     const routeCounts = {};
@@ -116,22 +121,87 @@ async function getRouteDemand(req, res, next) {
   }
 }
 
+/** Empty-running figures for one group of trips, in the report's field names */
+function utilisationFigures(trips) {
+  const r = computeEmptyRunning(trips);
+  return {
+    completedTrips: r.tripCount,
+    loadedDistanceKm: r.loadedDistanceKm,
+    emptyDistanceKm: r.emptyDistanceKm,
+    totalDistanceKm: r.totalDistanceKm,
+    emptyRunningPercentage: r.emptyRunningPercentage,
+    measuredLegs: r.measuredLegs,
+  };
+}
+
 /**
- * Empty running & vehicle utilisation report
+ * Empty running & vehicle utilisation report for an optional period (by completion date),
+ * with the figures for each vehicle and each fleet
  * Requirement: FR-AR-6
  */
 async function getEmptyRunningReport(req, res, next) {
   try {
+    const period = parsePeriod(req.query);
+    if (period.error) return errorResponse(res, 'INVALID_DATE_FILTER', period.error, 400);
+
     // Admins see the whole platform; a fleet owner sees only their own vehicles
     const trips = await prisma.trip.findMany({
       where: {
-        shipment: { status: SHIPMENT_STATUS.COMPLETED },
+        shipment: { status: SHIPMENT_STATUS.COMPLETED, ...(period.range ? { completedAt: period.range } : {}) },
         ...(req.user.role === ROLES.FLEET_OWNER ? { vehicle: { ownerId: req.user.id } } : {}),
       },
-      include: { shipment: true },
+      include: {
+        shipment: true,
+        vehicle: {
+          select: {
+            id: true,
+            model: true,
+            vehicleType: true,
+            ownerId: true,
+            owner: { select: { id: true, name: true, businessName: true, role: true } },
+          },
+        },
+      },
     });
 
     const result = computeEmptyRunning(trips);
+
+    // Group by vehicle and by fleet (the vehicle's owner: a fleet owner, or an owner-driver's own one-vehicle fleet)
+    const byVehicleMap = new Map();
+    const byFleetMap = new Map();
+    for (const trip of trips) {
+      if (!byVehicleMap.has(trip.vehicleId)) byVehicleMap.set(trip.vehicleId, []);
+      byVehicleMap.get(trip.vehicleId).push(trip);
+      const ownerId = trip.vehicle ? trip.vehicle.ownerId : null;
+      if (!ownerId) continue;
+      if (!byFleetMap.has(ownerId)) byFleetMap.set(ownerId, []);
+      byFleetMap.get(ownerId).push(trip);
+    }
+
+    const byVehicle = [...byVehicleMap.entries()].map(([vehicleId, list]) => {
+      const v = list[0].vehicle || {};
+      return {
+        vehicleId,
+        model: v.model || null,
+        vehicleType: v.vehicleType || null,
+        ownerName: v.owner ? v.owner.businessName || v.owner.name : null,
+        ...utilisationFigures(list),
+      };
+    });
+
+    const byFleet = [...byFleetMap.entries()].map(([ownerId, list]) => {
+      const owner = list[0].vehicle.owner || {};
+      return {
+        ownerId,
+        ownerName: owner.businessName || owner.name || null,
+        ownerRole: owner.role || null,
+        vehicleCount: new Set(list.map((t) => t.vehicleId)).size,
+        ...utilisationFigures(list),
+      };
+    });
+
+    byVehicle.sort((a, b) => b.totalDistanceKm - a.totalDistanceKm);
+    byFleet.sort((a, b) => b.totalDistanceKm - a.totalDistanceKm);
 
     return successResponse(
       res,
@@ -143,6 +213,9 @@ async function getEmptyRunningReport(req, res, next) {
         emptyRunningPercentage: result.emptyRunningPercentage,
         measuredLegs: result.measuredLegs,
         basis: EMPTY_RUNNING_BASIS,
+        period: { from: req.query.from || null, to: req.query.to || null },
+        byVehicle,
+        byFleet,
       },
       'Vehicle utilisation & empty running report retrieved (FR-AR-6)'
     );

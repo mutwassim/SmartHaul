@@ -100,10 +100,18 @@ export default function AdminDashboardPage() {
         <StatsCard
           title="Registered Users"
           value={totalUsers}
-          subtitle={`${stats?.users?.drivers ?? 0} drivers, ${stats?.users?.cargoOwners ?? 0} shippers`}
+          subtitle={`${stats?.users?.cargoOwners ?? 0} cargo owners, ${stats?.users?.drivers ?? 0} drivers, ${stats?.users?.fleetOwners ?? 0} fleet owners`}
           icon={Users}
           color="purple"
           href="/admin/users"
+        />
+        <StatsCard
+          title="Registered Vehicles"
+          value={stats?.vehicles?.total ?? 0}
+          subtitle="Owner-driver and fleet vehicles (FR-AR-4)"
+          icon={Package}
+          color="blue"
+          href="/admin/analytics"
         />
       </div>
 

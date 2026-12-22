@@ -7,7 +7,9 @@ jest.mock('../../src/middleware/rateLimiter.middleware', () => {
   return { apiLimiter: pass, authLimiter: pass };
 });
 
-const { ctx, app, prisma, request, API, auth, register, newShipment } = require('./srsHelpers');
+const { ctx, app, prisma, request, API, auth, register, newShipment, bookedJob, deliver, confirm } = require('./srsHelpers');
+
+const today = () => new Date().toISOString().slice(0, 10);
 
 jest.setTimeout(120000);
 
@@ -21,6 +23,39 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await prisma.$disconnect();
+});
+
+describe('MOD-9 Analytics and Reporting', () => {
+  test('FR-AR-3: corridor demand is counted over a selected period', async () => {
+    const owner = await register('CARGO_OWNER', 'ar3o');
+    await newShipment(owner);
+    const corridor = 'Thokar Niaz Baig -> Islamabad';
+    const now = await request(app).get(`${API}/analytics/route-demand?from=${today()}&to=${today()}`).set(auth(ctx.adminToken));
+    expect(now.status).toBe(200);
+    expect(now.body.data.find((r) => r.corridor === corridor).shipmentCount).toBeGreaterThanOrEqual(1);
+    const past = await request(app).get(`${API}/analytics/route-demand?from=2000-01-01&to=2000-01-31`).set(auth(ctx.adminToken));
+    expect(past.status).toBe(200);
+    expect(past.body.data).toEqual([]);
+    expect((await request(app).get(`${API}/analytics/route-demand?from=bad`).set(auth(ctx.adminToken))).status).toBe(400);
+  });
+
+  test('FR-AR-6: utilisation is reported for a period, per vehicle and per fleet', async () => {
+    const job = await bookedJob();
+    await deliver(job);
+    expect((await confirm(job.owner, job.shipmentId)).status).toBe(200);
+
+    const res = await request(app).get(`${API}/analytics/empty-running?from=${today()}`).set(auth(ctx.adminToken));
+    expect(res.status).toBe(200);
+    const vehicle = res.body.data.byVehicle.find((v) => v.vehicleId === job.trip.vehicleId);
+    expect(vehicle.completedTrips).toBe(1);
+    expect(vehicle.totalDistanceKm).toBeGreaterThanOrEqual(vehicle.loadedDistanceKm);
+    const fleet = res.body.data.byFleet.find((f) => f.ownerId === job.driver.id);
+    expect(fleet.vehicleCount).toBe(1);
+
+    const past = await request(app).get(`${API}/analytics/empty-running?to=2000-01-31`).set(auth(ctx.adminToken));
+    expect(past.body.data.totalCompletedTrips).toBe(0);
+    expect(past.body.data.byVehicle).toEqual([]);
+  });
 });
 
 describe('MOD-10 Security and Verification', () => {

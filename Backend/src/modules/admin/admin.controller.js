@@ -6,6 +6,7 @@ const { hashToken } = require('../../utils/token');
 const { generateSignedReadUrl } = require('../../services/storage.service');
 const { dispatchNotification } = require('../../services/fcm.service');
 const { getPaginationParams, buildPaginationMeta } = require('../../utils/pagination');
+const { parsePeriod } = require('../../utils/period');
 const { successResponse, errorResponse } = require('../../utils/response');
 const {
   ROLES,
@@ -486,15 +487,6 @@ const AUTH_ACTIONS = [
   'ACCOUNT_LOCKED',
 ];
 
-/** Start or end of a YYYY-MM-DD (or ISO) date from a query string; null when absent or invalid. */
-function queryDate(value, endOfDay = false) {
-  if (typeof value !== 'string' || !value) return null;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return null;
-  if (endOfDay && /^\d{4}-\d{2}-\d{2}$/.test(value)) d.setUTCHours(23, 59, 59, 999);
-  return d;
-}
-
 /**
  * Authentication records: every login attempt with its outcome and network address, and
  * account events such as registration and password reset (FR-SV-13, FR-SV-14).
@@ -511,18 +503,13 @@ async function listAuthLogs(req, res, next) {
     if (role && !Object.values(ROLES).includes(role)) {
       return errorResponse(res, 'INVALID_ROLE_FILTER', 'Role is not a platform role', 400);
     }
-    const fromDate = queryDate(from);
-    const toDate = queryDate(to, true);
-    if ((from && !fromDate) || (to && !toDate)) {
-      return errorResponse(res, 'INVALID_DATE_FILTER', 'Dates must be in YYYY-MM-DD format', 400);
-    }
+    const period = parsePeriod({ from, to });
+    if (period.error) return errorResponse(res, 'INVALID_DATE_FILTER', period.error, 400);
 
     const whereClause = {
       ...(action ? { action } : {}),
       ...(role ? { user: { role } } : {}),
-      ...(fromDate || toDate
-        ? { timestamp: { ...(fromDate ? { gte: fromDate } : {}), ...(toDate ? { lte: toDate } : {}) } }
-        : {}),
+      ...(period.range ? { timestamp: period.range } : {}),
       ...(search
         ? {
             OR: [
