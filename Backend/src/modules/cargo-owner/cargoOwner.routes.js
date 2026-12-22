@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const cargoOwnerController = require('./cargoOwner.controller');
 const { authenticate } = require('../../middleware/auth.middleware');
-const { blockSuspended } = require('../../middleware/verification.middleware');
+const { blockSuspendedWrites } = require('../../middleware/verification.middleware');
 const { requireRole } = require('../../middleware/rbac.middleware');
 const { validateRequest } = require('../../middleware/validate.middleware');
 const { ROLES } = require('../../config/constants');
@@ -15,7 +15,8 @@ const {
 } = require('./cargoOwner.validation');
 
 router.use(authenticate);
-router.use(blockSuspended);
+// A suspended user may still view their own records (FR-SV-7)
+router.use(blockSuspendedWrites);
 
 router.post(
   '/preview-route',

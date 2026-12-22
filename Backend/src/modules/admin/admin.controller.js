@@ -474,6 +474,82 @@ async function listUsers(req, res, next) {
   }
 }
 
+const AUTH_ACTIONS = [
+  'LOGIN_SUCCESS',
+  'LOGIN_FAILED',
+  'REGISTERED',
+  'PROFILE_UPDATED',
+  'DOCUMENT_UPLOADED',
+  'LOGOUT',
+  'PASSWORD_RESET_REQUESTED',
+  'PASSWORD_RESET_SUCCESS',
+  'ACCOUNT_LOCKED',
+];
+
+/** Start or end of a YYYY-MM-DD (or ISO) date from a query string; null when absent or invalid. */
+function queryDate(value, endOfDay = false) {
+  if (typeof value !== 'string' || !value) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  if (endOfDay && /^\d{4}-\d{2}-\d{2}$/.test(value)) d.setUTCHours(23, 59, 59, 999);
+  return d;
+}
+
+/**
+ * Authentication records: every login attempt with its outcome and network address, and
+ * account events such as registration and password reset (FR-SV-13, FR-SV-14).
+ * Filters: action, role (of the account), search (identifier or address), from and to (dates).
+ */
+async function listAuthLogs(req, res, next) {
+  try {
+    const { page, limit, skip } = getPaginationParams(req.query);
+    const { action, role, search, from, to } = req.query;
+
+    if (action && !AUTH_ACTIONS.includes(action)) {
+      return errorResponse(res, 'INVALID_ACTION_FILTER', `Action must be one of ${AUTH_ACTIONS.join(', ')}`, 400);
+    }
+    if (role && !Object.values(ROLES).includes(role)) {
+      return errorResponse(res, 'INVALID_ROLE_FILTER', 'Role is not a platform role', 400);
+    }
+    const fromDate = queryDate(from);
+    const toDate = queryDate(to, true);
+    if ((from && !fromDate) || (to && !toDate)) {
+      return errorResponse(res, 'INVALID_DATE_FILTER', 'Dates must be in YYYY-MM-DD format', 400);
+    }
+
+    const whereClause = {
+      ...(action ? { action } : {}),
+      ...(role ? { user: { role } } : {}),
+      ...(fromDate || toDate
+        ? { timestamp: { ...(fromDate ? { gte: fromDate } : {}), ...(toDate ? { lte: toDate } : {}) } }
+        : {}),
+      ...(search
+        ? {
+            OR: [
+              { identifier: { contains: String(search), mode: 'insensitive' } },
+              { ipAddress: { contains: String(search) } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, logs] = await Promise.all([
+      prisma.authLog.count({ where: whereClause }),
+      prisma.authLog.findMany({
+        where: whereClause,
+        skip,
+        take: limit,
+        include: { user: { select: { id: true, name: true, role: true } } },
+        orderBy: { timestamp: 'desc' },
+      }),
+    ]);
+
+    return successResponse(res, logs, 'Authentication records retrieved (FR-SV-13)', 200, buildPaginationMeta(total, page, limit));
+  } catch (error) {
+    next(error);
+  }
+}
+
 /**
  * Monitor exceptional shipments (delayed, unassigned, disputed)
  * Requirement: FR-AD-8
@@ -904,5 +980,6 @@ module.exports = {
   listComplaints,
   resolveComplaint,
   getAuditLogs,
+  listAuthLogs,
   broadcastAnnouncement,
 };

@@ -65,6 +65,9 @@ router.post(
 // Immutable audit logs (FR-AD-13, BR-28)
 router.get('/audit-logs', adminController.getAuditLogs);
 
+// Authentication records: logins, failures, lockouts and account events (FR-SV-13)
+router.get('/auth-logs', adminController.listAuthLogs);
+
 // Announcements (FR-AD-14)
 router.post(
   '/announcements',

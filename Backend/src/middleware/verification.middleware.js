@@ -66,7 +66,17 @@ function blockSuspended(req, res, next) {
   next();
 }
 
+/**
+ * Lets a suspended user read their own history and the complaints concerning them, but not act (FR-SV-7).
+ * Read-only requests pass; every other method is blocked as in blockSuspended.
+ */
+function blockSuspendedWrites(req, res, next) {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  return blockSuspended(req, res, next);
+}
+
 module.exports = {
   requireVerifiedAccount,
   blockSuspended,
+  blockSuspendedWrites,
 };
