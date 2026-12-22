@@ -269,5 +269,10 @@ class UrStrings {
     'publishDraft': 'شائع کریں',
     'confirmDelivery': 'ترسیل کی تصدیق کریں',
     'repeatShipment': 'دوبارہ بھیجیں',
+
+    // Features scheduled for FYP 3
+    'coveredInFyp3': 'یہ FYP 3 میں شامل کیا جائے گا',
+    'feature_liveTracking': 'لائیو ٹریکنگ',
+    'feature_tripExecution': 'سفر کی تکمیل اور ترسیل کا ثبوت',
   };
 }

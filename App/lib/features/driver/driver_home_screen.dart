@@ -14,7 +14,7 @@ import '../../core/state/driver_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
-import 'driver_trip_progress_screen.dart';
+import '../../common/widgets/fyp3_placeholder.dart';
 import 'vehicle_screen.dart';
 
 /// Driver dashboard: vehicle and availability, earnings, penalties and the
@@ -160,7 +160,9 @@ class DriverHomeScreen extends StatelessWidget {
             const SizedBox(height: 8),
             ShipmentCard(
               shipment: trip,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DriverTripProgressScreen())),
+              // Running the trip is scheduled for FYP 3
+              onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const Fyp3PlaceholderScreen(featureKey: 'feature_tripExecution'))),
               footer: Text(l10n.translate('openTrip'), style: AppTypography.labelLarge(color: AppColors.secondary)),
             ),
           ] else

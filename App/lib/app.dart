@@ -24,7 +24,7 @@ import 'features/driver/available_loads_screen.dart';
 import 'features/driver/driver_home_screen.dart';
 import 'features/onboarding/welcome_language_role_screen.dart';
 import 'features/payments/audit_ledger_wallet_screen.dart';
-import 'features/tracking/live_tracking_map_screen.dart';
+import 'common/widgets/fyp3_placeholder.dart';
 
 class SmartHaulApp extends StatelessWidget {
   const SmartHaulApp({super.key, required this.services});
@@ -141,7 +141,8 @@ class _SignedInShellState extends State<_SignedInShell> {
         children: [
           isCargoOwner ? const CargoHomeScreen() : const DriverHomeScreen(),
           isCargoOwner ? const MyShipmentsScreen() : const AvailableLoadsScreen(),
-          const LiveTrackingMapScreen(),
+          // Live tracking is scheduled for FYP 3
+          const Fyp3Placeholder(featureKey: 'feature_liveTracking'),
           const AuditLedgerWalletScreen(),
         ],
       ),
@@ -150,7 +151,7 @@ class _SignedInShellState extends State<_SignedInShell> {
           if (isCargoOwner) {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreateShipmentScreen()));
           } else {
-            state.setNavIndex(2);
+            state.setNavIndex(1); // Available loads
           }
         },
       ),

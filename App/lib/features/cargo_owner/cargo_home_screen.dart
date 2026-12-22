@@ -6,7 +6,6 @@ import '../../common/widgets/verification_banner.dart';
 import '../../common/widgets/shipment_card.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
-import '../../core/models/shipment_model.dart';
 import '../../core/state/app_state_provider.dart';
 import '../../core/state/auth_provider.dart';
 import '../../core/state/cargo_provider.dart';
@@ -29,7 +28,6 @@ class CargoHomeScreen extends StatelessWidget {
     final user = context.watch<AuthProvider>().user;
     final cargo = context.watch<CargoProvider>();
     final payments = context.watch<PaymentProvider>();
-    final moving = cargo.inProgress;
     final awaitingBids = cargo.shipments.where((s) => s.isOpenForBids).toList();
     final openBids = awaitingBids.fold<int>(0, (sum, s) => sum + s.bids.where((b) => b.status == 'ACTIVE').length);
 
@@ -75,15 +73,6 @@ class CargoHomeScreen extends StatelessWidget {
           const SizedBox(height: 16),
           if (cargo.isLoading && cargo.shipments.isEmpty)
             const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (moving != null) ...[
-            Text(l10n.translate('trackLiveGps'), style: AppTypography.titleMedium()),
-            const SizedBox(height: 8),
-            ShipmentCard(
-              shipment: moving,
-              onTap: () => context.read<AppStateProvider>().setNavIndex(2),
-              footer: _MovingFooter(shipment: moving),
-            ),
-          ],
           if (awaitingBids.isNotEmpty) ...[
             Text(l10n.translate('marketplaceBids'), style: AppTypography.titleMedium()),
             const SizedBox(height: 8),
@@ -159,24 +148,4 @@ class _Stat extends StatelessWidget {
           Text(value, style: AppTypography.headlineMedium(color: AppColors.primary)),
         ]),
       );
-}
-
-class _MovingFooter extends StatelessWidget {
-  const _MovingFooter({required this.shipment});
-
-  final ShipmentModel shipment;
-
-  @override
-  Widget build(BuildContext context) {
-    final driver = shipment.assignedDriver;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      LinearProgressIndicator(value: shipment.progressPercentage, color: AppColors.secondary),
-      const SizedBox(height: 8),
-      Text(
-        [if (driver != null) driver.fullName, if (shipment.status == ShipmentStatus.inTransit) shipment.expectedEta]
-            .join(' · '),
-        style: AppTypography.bodySmall(color: AppColors.textSecondary),
-      ),
-    ]);
-  }
 }

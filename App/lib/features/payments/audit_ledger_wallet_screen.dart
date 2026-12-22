@@ -13,7 +13,7 @@ import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
 
 /// Payment records. SmartHaul holds no money: the driver records what was
-/// received and either party can dispute a record (FR-PM-2, FR-PM-5 to FR-PM-9).
+/// received and both parties see the record and its history (FR-PM-1 to FR-PM-5, FR-PM-9).
 class AuditLedgerWalletScreen extends StatelessWidget {
   const AuditLedgerWalletScreen({super.key});
 
@@ -51,27 +51,6 @@ class AuditLedgerWalletScreen extends StatelessWidget {
       isScrollControlled: true,
       builder: (_) => ChangeNotifierProvider<PaymentProvider>.value(value: provider, child: const _PaymentDetailSheet()),
     );
-  }
-
-  Future<void> _dispute(BuildContext context, PaymentRecordModel record) async {
-    final l10n = AppLocalizations.of(context);
-    final provider = context.read<PaymentProvider>();
-    final description = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(l10n.translate('raiseDispute')),
-        content: TextField(controller: description, maxLines: 3, decoration: InputDecoration(labelText: l10n.translate('disputeDescription'))),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l10n.translate('cancel'))),
-          FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: Text(l10n.translate('submit'))),
-        ],
-      ),
-    );
-    final text = description.text.trim();
-    disposeLater([description]);
-    if (confirmed != true || text.isEmpty) return;
-    await provider.dispute(record.id, text);
   }
 
   static String disputeKey(String status) => 'dispute_$status';
@@ -137,7 +116,6 @@ class AuditLedgerWalletScreen extends StatelessWidget {
                     ],
                     if (record.status != PaymentStatus.disputed)
                       Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                        TextButton(onPressed: payments.isLoading ? null : () => _dispute(context, record), child: Text(l10n.translate('raiseDispute'))),
                         if (isDriver && record.status != PaymentStatus.recordedPaid)
                           FilledButton(onPressed: payments.isLoading ? null : () => _record(context, record), child: Text(l10n.translate('recordPayment'))),
                       ]),

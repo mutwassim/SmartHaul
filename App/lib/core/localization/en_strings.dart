@@ -269,5 +269,10 @@ class EnStrings {
     'publishDraft': 'Publish',
     'confirmDelivery': 'Confirm delivery',
     'repeatShipment': 'Repeat',
+
+    // Features scheduled for FYP 3
+    'coveredInFyp3': 'Will be covered in FYP 3',
+    'feature_liveTracking': 'Live tracking',
+    'feature_tripExecution': 'Trip execution and proof of delivery',
   };
 }
