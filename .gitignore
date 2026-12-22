@@ -165,14 +165,29 @@ $RECYCLE.BIN/
 tmp/
 temp/
 *.tmp
-/SmartHaul_SRS_v1.0 (Revised).pdf
 # Firebase service-account credentials
 *firebase*adminsdk*.json
 firebase-service-account*.json
+# Firebase client config files (per-project keys)
+App/android/app/google-services.json
+App/ios/Runner/GoogleService-Info.plist
 
+# ------------------------------------------
+# Project Documents (kept locally, not in Git)
+# ------------------------------------------
+/*.docx
+/*.pdf
+/*.pptx
+/*.xlsx
+~$*
 
-# App Folder
-/App/
+# ------------------------------------------
+# Coursework & Generated Reports
+# ------------------------------------------
+/SE442_Testing/
+Backend/*-results.json
+/verify_facts.js
+
 
 # ------------------------------------------
 # Claude Generated / Audit Folders

@@ -1,0 +1,125 @@
+import '../models/json_utils.dart';
+import '../models/shipment_model.dart';
+import '../network/api_client.dart';
+
+/// What the cargo owner sends to create a shipment (FR-CO-2).
+class NewShipment {
+  const NewShipment({
+    required this.pickupAddress,
+    required this.pickupLat,
+    required this.pickupLng,
+    required this.dropoffAddress,
+    required this.dropoffLat,
+    required this.dropoffLng,
+    required this.cargoType,
+    required this.cargoWeight,
+    required this.requiredVehicleType,
+    required this.expectedDeliveryDate,
+    this.cargoDimensions,
+    this.pickupContactName,
+    this.pickupContactPhone,
+    this.dropoffContactName,
+    this.dropoffContactPhone,
+  });
+
+  final String pickupAddress;
+  final double pickupLat;
+  final double pickupLng;
+  final String dropoffAddress;
+  final double dropoffLat;
+  final double dropoffLng;
+  final String cargoType;
+  final double cargoWeight;
+  final String requiredVehicleType;
+  final DateTime expectedDeliveryDate;
+  final String? cargoDimensions;
+  final String? pickupContactName;
+  final String? pickupContactPhone;
+  final String? dropoffContactName;
+  final String? dropoffContactPhone;
+
+  Map<String, dynamic> toJson({required bool isDraft}) => {
+        'pickupAddress': pickupAddress,
+        'pickupLat': pickupLat,
+        'pickupLng': pickupLng,
+        'dropoffAddress': dropoffAddress,
+        'dropoffLat': dropoffLat,
+        'dropoffLng': dropoffLng,
+        'cargoType': cargoType,
+        'cargoWeight': cargoWeight,
+        'requiredVehicleType': requiredVehicleType,
+        'expectedDeliveryDate': expectedDeliveryDate.toUtc().toIso8601String(),
+        if (cargoDimensions != null && cargoDimensions!.isNotEmpty) 'cargoDimensions': cargoDimensions,
+        if (pickupContactName != null && pickupContactName!.isNotEmpty) 'pickupContactName': pickupContactName,
+        if (pickupContactPhone != null && pickupContactPhone!.isNotEmpty) 'pickupContactPhone': pickupContactPhone,
+        if (dropoffContactName != null && dropoffContactName!.isNotEmpty) 'dropoffContactName': dropoffContactName,
+        if (dropoffContactPhone != null && dropoffContactPhone!.isNotEmpty) 'dropoffContactPhone': dropoffContactPhone,
+        'isDraft': isDraft,
+      };
+}
+
+class RoutePreview {
+  const RoutePreview({required this.distanceKm, required this.durationMinutes, required this.isApproximate});
+
+  final double distanceKm;
+  final int durationMinutes;
+  final bool isApproximate;
+}
+
+/// The cargo owner's side of a shipment: create, publish, compare bids,
+/// book, confirm or cancel (FR-CO-2 to FR-CO-18).
+class ShipmentRepository {
+  ShipmentRepository(this._api);
+
+  final ApiClient _api;
+
+  Future<List<ShipmentModel>> listMine() async {
+    final data = await _api.get('/shipments', query: {'limit': '100'});
+    return asMapList(data).map(ShipmentModel.fromJson).toList();
+  }
+
+  Future<ShipmentModel> getById(String id) async =>
+      ShipmentModel.fromJson(asMap(await _api.get('/shipments/$id')));
+
+  Future<RoutePreview> previewRoute({
+    required double pickupLat,
+    required double pickupLng,
+    required double dropoffLat,
+    required double dropoffLng,
+  }) async {
+    final data = asMap(await _api.post('/shipments/preview-route', body: {
+      'pickupLat': pickupLat,
+      'pickupLng': pickupLng,
+      'dropoffLat': dropoffLat,
+      'dropoffLng': dropoffLng,
+    }));
+    return RoutePreview(
+      distanceKm: asDouble(data['distanceKm']),
+      durationMinutes: asInt(data['durationMinutes']),
+      isApproximate: data['isDistanceApproximate'] == true,
+    );
+  }
+
+  /// Creates the shipment; with [publish] it is also published as Pending (FR-CO-5).
+  Future<ShipmentModel> create(NewShipment shipment, {required bool publish}) async {
+    final created = asMap(await _api.post('/shipments', body: shipment.toJson(isDraft: !publish)));
+    return ShipmentModel.fromJson(created);
+  }
+
+  Future<void> publish(String id) => _api.post('/shipments/$id/publish');
+
+  /// [expectedFare] is the fare the owner saw; the server refuses if the bid changed (FR-CO-7).
+  Future<void> acceptBid(String shipmentId, String bidId, double expectedFare) =>
+      _api.post('/shipments/$shipmentId/accept-bid', body: {'bidId': bidId, 'expectedFare': expectedFare});
+
+  Future<void> confirmDelivery(String id) => _api.post('/shipments/$id/confirm-delivery');
+
+  Future<void> cancel(String id, String reason) => _api.put('/shipments/$id/cancel', body: {'reason': reason});
+
+  /// The owner reports that the booked driver did not arrive (no-show penalty).
+  Future<void> flagNoShow(String id, {String? reason}) =>
+      _api.post('/shipments/$id/no-show', body: {if (reason != null && reason.isNotEmpty) 'reason': reason});
+
+  Future<ShipmentModel> repeat(String id) async =>
+      ShipmentModel.fromJson(asMap(await _api.post('/shipments/$id/repeat')));
+}
