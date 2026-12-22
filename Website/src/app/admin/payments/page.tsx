@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
@@ -21,7 +20,7 @@ const rs = (n: number | undefined) => `Rs. ${(n ?? 0).toLocaleString()}`;
 
 /**
  * Every payment record on the platform with its status, freeze and dispute, and the dated history.
- * Disputes are decided, and records corrected or released, from the complaints page (FR-AD-11, FR-PM-5).
+ * Administrators see every record (FR-PM-5); SmartHaul only records payments made outside the platform (FR-PM-9).
  */
 export default function AdminPaymentsPage() {
   const [records, setRecords] = useState<PaymentRecord[]>([]);
@@ -101,11 +100,6 @@ export default function AdminPaymentsPage() {
             <History size={14} />
             <span>History</span>
           </button>
-          {r.dispute && (r.dispute.status === 'PENDING' || r.dispute.status === 'UNDER_REVIEW') && (
-            <Link href="/admin/complaints" className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
-              Decide Dispute
-            </Link>
-          )}
         </div>
       ),
     },
@@ -114,10 +108,10 @@ export default function AdminPaymentsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>Payment Records (FR-AD-11, FR-PM-5)</h1>
+        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>Payment Records (FR-PM-5)</h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-          Every payment record and its status. SmartHaul records payments made outside the platform; a dispute freezes the
-          record until it is decided on the complaints page, where the fare or status can be corrected.
+          Every payment record, its status and its dated history. SmartHaul records payments made outside the
+          platform; it never holds or moves money.
         </p>
       </div>
 

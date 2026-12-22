@@ -27,9 +27,9 @@ export default function LoginPage() {
     try {
       await login(identifier, password, role);
       if (role === 'ADMIN') {
-        router.push('/admin');
+        router.push('/admin/verifications');
       } else if (role === 'FLEET_OWNER') {
-        router.push('/fleet');
+        router.push('/fleet/profile');
       } else {
         router.push('/');
       }

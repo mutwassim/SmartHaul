@@ -76,10 +76,10 @@ export default function HomePage() {
             <span>Enter Portal</span>
             <ArrowRight size={18} />
           </Link>
-          <Link href="/admin" className="btn btn-secondary" style={{ padding: '14px 24px', fontSize: '1rem' }}>
+          <Link href="/admin/verifications" className="btn btn-secondary" style={{ padding: '14px 24px', fontSize: '1rem' }}>
             <span>Admin Control Room</span>
           </Link>
-          <Link href="/fleet" className="btn btn-secondary" style={{ padding: '14px 24px', fontSize: '1rem' }}>
+          <Link href="/fleet/profile" className="btn btn-secondary" style={{ padding: '14px 24px', fontSize: '1rem' }}>
             <span>Fleet Operations</span>
           </Link>
         </div>
