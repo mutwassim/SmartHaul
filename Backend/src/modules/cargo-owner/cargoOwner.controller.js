@@ -268,6 +268,7 @@ async function getShipmentById(req, res, next) {
                 phone: true,
                 role: true,
                 avgRating: true,
+                totalRatings: true, // "No ratings yet" when zero (FR-CO-6)
                 completedTripsCount: true,
               },
             },

@@ -22,6 +22,8 @@ import 'vehicle_screen.dart';
 class DriverHomeScreen extends StatelessWidget {
   const DriverHomeScreen({super.key});
 
+  static String _day(DateTime d) => d.toIso8601String().substring(0, 10);
+
   static String _fleetName(Map<String, dynamic> invitation) {
     final owner = invitation['fleetOwner'];
     if (owner is! Map) return '';
@@ -107,6 +109,36 @@ class DriverHomeScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          // Earnings over a chosen period (FR-DR-16)
+          Row(children: [
+            Expanded(
+              child: Text(
+                driver.earningsFrom == null
+                    ? l10n.translate('earningsAllTime')
+                    : '${l10n.translate('earningsPeriod')}: ${_day(driver.earningsFrom!)} – ${_day(driver.earningsTo ?? driver.earningsFrom!)}',
+                style: AppTypography.labelLarge(),
+              ),
+            ),
+            TextButton(
+              onPressed: driver.isLoading
+                  ? null
+                  : () async {
+                      final now = DateTime.now();
+                      final range = await showDateRangePicker(
+                        context: context,
+                        firstDate: DateTime(now.year - 5),
+                        lastDate: now,
+                      );
+                      if (range != null) await driver.loadEarnings(from: range.start, to: range.end);
+                    },
+              child: Text(l10n.translate('choosePeriod')),
+            ),
+            if (driver.earningsFrom != null)
+              TextButton(
+                onPressed: driver.isLoading ? null : () => driver.loadEarnings(),
+                child: Text(l10n.translate('allTime')),
+              ),
+          ]),
           if (earnings != null)
             Row(children: [
               Expanded(child: _Stat(label: l10n.translate('completedTrips'), value: '${earnings.completedTrips}')),

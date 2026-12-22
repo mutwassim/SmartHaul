@@ -30,6 +30,10 @@ class DriverRepository {
   Future<List<ShipmentModel>> matchedShipments() async =>
       asMapList(await _api.get('/driver/matched-shipments')).map(ShipmentModel.fromJson).toList();
 
+  /// One matched load with all its details and the route (FR-DR-5, FR-RT-3).
+  Future<ShipmentModel> matchedShipment(String id) async =>
+      ShipmentModel.fromJson(asMap(await _api.get('/driver/matched-shipments/$id')));
+
   /// The Accepting bids switch as the server holds it (FR-DR-19). True when the profile does not say.
   Future<bool> fetchAcceptingBids() async => asMap(await _api.get('/users/me'))['isAcceptingBids'] == true;
 
@@ -100,8 +104,12 @@ class DriverRepository {
     );
   }
 
-  Future<DriverEarnings> earnings() async {
-    final data = asMap(await _api.get('/driver/earnings'));
+  /// Earnings for trips completed between [from] and [to], or all time (FR-DR-16).
+  Future<DriverEarnings> earnings({DateTime? from, DateTime? to}) async {
+    final data = asMap(await _api.get('/driver/earnings', query: {
+      if (from != null) 'from': _day(from),
+      if (to != null) 'to': _day(to),
+    }));
     return DriverEarnings(
       completedTrips: asInt(data['totalCompletedTrips']),
       totalEarned: asDouble(data['totalEarningsPKR']),
@@ -132,6 +140,13 @@ class DriverRepository {
         'model': model,
         'year': year,
       });
+
+  /// Model and year can change after registration; type, plate and capacity cannot (FR-DR-2).
+  Future<void> updateVehicleDetails(String vehicleId, {required String model, required int year}) =>
+      _api.put('/driver/vehicles/$vehicleId', body: {'model': model, 'year': year});
+
+  static String _day(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   /// Available or Unavailable (FR-DR-2); an Unavailable vehicle is not matched.
   Future<void> setVehicleAvailability(String vehicleId, bool available) =>

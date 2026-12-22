@@ -4,6 +4,17 @@ import '../repositories/feedback_repository.dart';
 import '../repositories/shipment_repository.dart';
 import 'async_notifier.dart';
 
+/// History filters (FR-CO-18). Active means Booked to Delivered.
+enum HistoryFilter { all, pending, booked, active, completed, cancelled }
+
+/// A place the cargo owner has used before, offered when creating a shipment (FR-CO-2).
+class KnownPlace {
+  const KnownPlace(this.address, this.lat, this.lng);
+  final String address;
+  final double lat;
+  final double lng;
+}
+
 /// The cargo owner's shipments, bids and bookings (FR-CO-2 to FR-CO-18).
 class CargoProvider extends AsyncNotifier {
   CargoProvider(this._shipments, this._feedback);
@@ -18,6 +29,53 @@ class CargoProvider extends AsyncNotifier {
 
   /// Route estimate shown while the owner fills the create form (FR-CO-3).
   RoutePreview? routePreview;
+
+  /// Ratings of the bidder whose summary is open (FR-CO-6).
+  List<RatingEntry> bidderRatings = const [];
+
+  /// Filter chosen on the history screen (FR-CO-18).
+  HistoryFilter historyFilter = HistoryFilter.all;
+
+  void setHistoryFilter(HistoryFilter filter) {
+    historyFilter = filter;
+    notifyListeners();
+  }
+
+  /// Whether [shipment] belongs under [filter] in the history (FR-CO-18).
+  static bool matchesHistory(ShipmentModel shipment, HistoryFilter filter) => switch (filter) {
+        HistoryFilter.all => true,
+        HistoryFilter.pending => shipment.status == ShipmentStatus.pending && !shipment.isDraft,
+        HistoryFilter.booked => shipment.status == ShipmentStatus.assigned,
+        HistoryFilter.active => const {
+            ShipmentStatus.assigned,
+            ShipmentStatus.atPickup,
+            ShipmentStatus.loaded,
+            ShipmentStatus.inTransit,
+            ShipmentStatus.atDestination,
+            ShipmentStatus.delivered,
+          }.contains(shipment.status),
+        HistoryFilter.completed => shipment.status == ShipmentStatus.completed,
+        HistoryFilter.cancelled => shipment.status == ShipmentStatus.cancelled,
+      };
+
+  List<ShipmentModel> history(HistoryFilter filter) =>
+      shipments.where((s) => matchesHistory(s, filter)).toList(growable: false);
+
+  /// Pickup and drop-off places from earlier shipments, newest first, each once (FR-CO-2).
+  List<KnownPlace> get previousPlaces {
+    final seen = <String>{};
+    final places = <KnownPlace>[];
+    for (final s in shipments) {
+      for (final place in [
+        KnownPlace(s.pickupAddress, s.pickupLat, s.pickupLng),
+        KnownPlace(s.dropoffAddress, s.dropoffLat, s.dropoffLng),
+      ]) {
+        if (place.address.isEmpty || !seen.add(place.address.toLowerCase())) continue;
+        places.add(place);
+      }
+    }
+    return places;
+  }
 
   List<ShipmentModel> get active =>
       shipments.where((s) => !s.isDraft && !_isFinished(s.status)).toList(growable: false);
@@ -95,6 +153,12 @@ class CargoProvider extends AsyncNotifier {
         shipments = await _shipments.listMine();
       });
 
+  /// Loads the ratings shown in the bidder summary (FR-CO-6).
+  Future<bool> loadRatings(String userId) => run(() async {
+        bidderRatings = const [];
+        bidderRatings = await _feedback.ratingsOf(userId);
+      });
+
   Future<bool> rate(String shipmentId, int score, {String? review}) =>
       run(() => _feedback.rate(shipmentId, score, review: review));
 
@@ -115,6 +179,8 @@ class CargoProvider extends AsyncNotifier {
     shipments = const [];
     selected = null;
     routePreview = null;
+    bidderRatings = const [];
+    historyFilter = HistoryFilter.all;
     clearError();
   }
 

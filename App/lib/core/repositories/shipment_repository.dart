@@ -59,11 +59,14 @@ class NewShipment {
 }
 
 class RoutePreview {
-  const RoutePreview({required this.distanceKm, required this.durationMinutes, required this.isApproximate});
+  const RoutePreview({required this.distanceKm, required this.durationMinutes, required this.isApproximate, this.polyline});
 
   final double distanceKm;
   final int durationMinutes;
   final bool isApproximate;
+
+  /// Encoded OSRM road route drawn on the preview map; null when only an estimate exists (FR-CO-4).
+  final String? polyline;
 }
 
 /// The cargo owner's side of a shipment: create, publish, compare bids,
@@ -97,6 +100,7 @@ class ShipmentRepository {
       distanceKm: asDouble(data['distanceKm']),
       durationMinutes: asInt(data['durationMinutes']),
       isApproximate: data['isDistanceApproximate'] == true,
+      polyline: data['polyline'] as String?,
     );
   }
 

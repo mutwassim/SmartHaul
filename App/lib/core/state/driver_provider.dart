@@ -26,6 +26,40 @@ class _QueuedStatus {
 }
 
 /// The driver's loads, bids, active trip, vehicle and earnings (FR-DR-2 to FR-DR-16).
+/// Filters on the matched list, applied in the app (FR-DR-4). Empty fields do not filter;
+/// set fields combine with AND.
+class LoadFilter {
+  const LoadFilter({this.pickup = '', this.dropoff = '', this.cargoType = '', this.vehicleType = '', this.deliverBy});
+
+  final String pickup;
+  final String dropoff;
+  final String cargoType;
+  final String vehicleType;
+
+  /// Loads whose expected delivery date is on or before this day.
+  final DateTime? deliverBy;
+
+  bool get isEmpty => pickup.isEmpty && dropoff.isEmpty && cargoType.isEmpty && vehicleType.isEmpty && deliverBy == null;
+
+  bool matches(ShipmentModel load) {
+    bool contains(String text, String part) => part.isEmpty || text.toLowerCase().contains(part.trim().toLowerCase());
+    if (!contains(load.pickupAddress, pickup)) return false;
+    if (!contains(load.dropoffAddress, dropoff)) return false;
+    if (cargoType.isNotEmpty && load.cargoTypeCode != cargoType) return false;
+    if (vehicleType.isNotEmpty && load.vehicleTypeCode != vehicleType) return false;
+    final by = deliverBy;
+    if (by != null) {
+      final due = load.expectedDeliveryDate;
+      if (due == null) return false;
+      final endOfDay = DateTime(by.year, by.month, by.day).add(const Duration(days: 1));
+      if (!due.toLocal().isBefore(endOfDay)) return false;
+    }
+    return true;
+  }
+
+  List<ShipmentModel> apply(List<ShipmentModel> loads) => [for (final load in loads) if (matches(load)) load];
+}
+
 class DriverProvider extends AsyncNotifier {
   DriverProvider(this._drivers, this._location, [this._availability]);
 
@@ -48,6 +82,17 @@ class DriverProvider extends AsyncNotifier {
   List<Map<String, dynamic>> invitations = const [];
   DriverEarnings? earnings;
   PenaltySummary? penalties;
+
+  /// Period the earnings cover; both null means all time (FR-DR-16).
+  DateTime? earningsFrom;
+  DateTime? earningsTo;
+
+  /// Filters on the matched list (FR-DR-4).
+  LoadFilter loadFilter = const LoadFilter();
+  List<ShipmentModel> get filteredMatched => loadFilter.apply(matched);
+
+  /// The load open on the detail screen (FR-DR-5).
+  ShipmentModel? openedLoad;
 
   /// The Accepting bids switch (FR-DR-19). While it is on and no trip is active the position is shared.
   bool isAcceptingBids = false;
@@ -76,7 +121,7 @@ class DriverProvider extends AsyncNotifier {
         activeTrip = await _drivers.activeTrip();
         vehicles = await _drivers.vehicles();
         invitations = await _drivers.fleetInvitations();
-        earnings = await _drivers.earnings();
+        earnings = await _drivers.earnings(from: earningsFrom, to: earningsTo);
         penalties = await _drivers.penalties();
         try {
           isAcceptingBids = await _drivers.fetchAcceptingBids();
@@ -104,6 +149,34 @@ class DriverProvider extends AsyncNotifier {
   Future<bool> loadMatched() => run(() async {
         matched = await _drivers.matchedShipments();
       });
+
+  void setLoadFilter(LoadFilter filter) {
+    loadFilter = filter;
+    notifyListeners();
+  }
+
+  /// Loads one matched load with its route (FR-DR-5, FR-RT-3).
+  Future<bool> openLoad(String id) => run(() async {
+        openedLoad = null;
+        openedLoad = await _drivers.matchedShipment(id);
+      });
+
+  /// Earnings for a period; null dates mean all time (FR-DR-16).
+  Future<bool> loadEarnings({DateTime? from, DateTime? to}) => run(() async {
+        earnings = await _drivers.earnings(from: from, to: to);
+        earningsFrom = from;
+        earningsTo = to;
+      });
+
+  /// Model and year only; the rest is fixed once registered (FR-DR-2).
+  Future<bool> updateVehicleDetails({required String model, required int year}) {
+    final current = vehicle;
+    if (current == null) return Future.value(false);
+    return run(() async {
+      await _drivers.updateVehicleDetails(current.id, model: model, year: year);
+      vehicles = await _drivers.vehicles();
+    });
+  }
 
   Future<bool> submitBid({
     required String shipmentId,
@@ -259,6 +332,10 @@ class DriverProvider extends AsyncNotifier {
     vehicles = const [];
     invitations = const [];
     earnings = null;
+    earningsFrom = null;
+    earningsTo = null;
+    loadFilter = const LoadFilter();
+    openedLoad = null;
     penalties = null;
     locationProblem = null;
     _queue.clear();

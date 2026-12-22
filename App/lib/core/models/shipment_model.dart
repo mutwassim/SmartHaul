@@ -37,6 +37,26 @@ class ShipmentModel {
   final bool isReturnLoad;
   final double progressPercentage;
 
+  /// Full addresses, as entered by the cargo owner (FR-DR-5, FR-CO-18).
+  final String pickupAddress;
+  final String dropoffAddress;
+
+  /// Free text such as "4 x 2 x 2 m" (FR-CO-2, FR-DR-5).
+  final String cargoDimensions;
+
+  /// True when the distance is a straight-line estimate, not a road route (FR-RT-5).
+  final bool isDistanceApproximate;
+
+  /// Encoded OSRM road route; only on detail payloads (FR-RT-3).
+  final String? routePolyline;
+
+  /// Payment record status code (PENDING, PARTIAL, PAID) or null before booking (FR-CO-18).
+  final String? paymentStatus;
+
+  /// The selected driver or fleet in the history (FR-CO-18): name and DRIVER or FLEET.
+  final String? carrierName;
+  final String? carrierType;
+
   const ShipmentModel({
     required this.id,
     required this.trackingNumber,
@@ -66,6 +86,14 @@ class ShipmentModel {
     this.activeMilestoneIndex = -1,
     this.progressPercentage = 0,
     this.isReturnLoad = false,
+    this.pickupAddress = '',
+    this.dropoffAddress = '',
+    this.cargoDimensions = '',
+    this.isDistanceApproximate = false,
+    this.routePolyline,
+    this.paymentStatus,
+    this.carrierName,
+    this.carrierType,
   });
 
   /// Reads a shipment from any of the backend's shipment payloads (list,
@@ -93,6 +121,7 @@ class ShipmentModel {
     }
 
     final myBidJson = asMap(json['myBid']);
+    final carrier = asMap(json['carrier']);
     final milestone = milestoneIndexOf(status);
 
     return ShipmentModel(
@@ -144,6 +173,14 @@ class ShipmentModel {
       activeMilestoneIndex: milestone,
       progressPercentage: milestone < 0 ? 0 : (milestone + 1) / 5,
       isReturnLoad: asMap(json['recommendation'])['isReturnLoad'] == true,
+      pickupAddress: pickup,
+      dropoffAddress: dropoff,
+      cargoDimensions: asString(json['cargoDimensions']),
+      isDistanceApproximate: json['isDistanceApproximate'] == true,
+      routePolyline: json['routePolyline'] as String?,
+      paymentStatus: payment['status'] as String?,
+      carrierName: carrier['name'] as String? ?? (driver.isEmpty ? null : asString(driver['name'])),
+      carrierType: carrier['type'] as String? ?? (driver.isEmpty ? null : 'DRIVER'),
     );
   }
 
@@ -182,6 +219,14 @@ class ShipmentModel {
       activeMilestoneIndex: status == null ? activeMilestoneIndex : milestoneIndexOf(status),
       progressPercentage: progressPercentage ?? this.progressPercentage,
       isReturnLoad: isReturnLoad,
+      pickupAddress: pickupAddress,
+      dropoffAddress: dropoffAddress,
+      cargoDimensions: cargoDimensions,
+      isDistanceApproximate: isDistanceApproximate,
+      routePolyline: routePolyline,
+      paymentStatus: paymentStatus,
+      carrierName: carrierName,
+      carrierType: carrierType,
     );
   }
 

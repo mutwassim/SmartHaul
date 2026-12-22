@@ -1,6 +1,9 @@
 import '../constants/freight_catalog.dart';
 import 'json_utils.dart';
 
+/// Sort keys for the bid comparison (FR-CO-6).
+enum BidSort { fare, deliveryTime, rating }
+
 class BidModel {
   final String id;
   final String shipmentId;
@@ -9,6 +12,12 @@ class BidModel {
   final String bidderCompany;
   final double bidderRating;
   final int bidderTotalTrips;
+
+  /// Ratings received; zero shows "No ratings yet" (FR-CO-6).
+  final int bidderRatingCount;
+
+  /// DRIVER or FLEET_OWNER (FR-CO-6).
+  final String bidderType;
   final double amount;
   final String estimatedDeliveryTime;
   final DateTime estimatedDeliveryAt;
@@ -26,6 +35,8 @@ class BidModel {
     this.bidderCompany = '',
     this.bidderRating = 0,
     this.bidderTotalTrips = 0,
+    this.bidderRatingCount = 0,
+    this.bidderType = 'DRIVER',
     required this.amount,
     required this.estimatedDeliveryTime,
     required this.estimatedDeliveryAt,
@@ -47,6 +58,8 @@ class BidModel {
       bidderCompany: asString(bidder['businessName']),
       bidderRating: asDouble(bidder['avgRating']),
       bidderTotalTrips: asInt(bidder['completedTripsCount']),
+      bidderRatingCount: asInt(bidder['totalRatings']),
+      bidderType: asString(bidder['role'], 'DRIVER'),
       amount: asDouble(json['proposedFare']),
       estimatedDeliveryTime: formatEta(eta),
       estimatedDeliveryAt: eta,
@@ -54,6 +67,22 @@ class BidModel {
       status: asString(json['status'], 'ACTIVE'),
       createdAt: asDate(json['createdAt']),
     );
+  }
+
+  bool get isFleet => bidderType == 'FLEET_OWNER';
+
+  /// Cheapest first, soonest delivery first, or best rated first (FR-CO-6).
+  static List<BidModel> sorted(List<BidModel> bids, BidSort sort) {
+    final list = [...bids];
+    switch (sort) {
+      case BidSort.fare:
+        list.sort((a, b) => a.amount.compareTo(b.amount));
+      case BidSort.deliveryTime:
+        list.sort((a, b) => a.estimatedDeliveryAt.compareTo(b.estimatedDeliveryAt));
+      case BidSort.rating:
+        list.sort((a, b) => b.bidderRating.compareTo(a.bidderRating));
+    }
+    return list;
   }
 
   BidModel copyWith({bool? isLowestBid}) => BidModel(
@@ -64,6 +93,8 @@ class BidModel {
         bidderCompany: bidderCompany,
         bidderRating: bidderRating,
         bidderTotalTrips: bidderTotalTrips,
+        bidderRatingCount: bidderRatingCount,
+        bidderType: bidderType,
         amount: amount,
         estimatedDeliveryTime: estimatedDeliveryTime,
         estimatedDeliveryAt: estimatedDeliveryAt,

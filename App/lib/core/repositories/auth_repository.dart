@@ -72,6 +72,10 @@ class AuthRepository {
 
   Future<UserModel> fetchProfile() async => UserModel.fromJson(asMap(await _api.get('/users/me')));
 
+  /// Saves the fields given; others are left as they are (FR-CO-1, FR-DR-2).
+  Future<UserModel> updateProfile(Map<String, dynamic> changes) async =>
+      UserModel.fromJson(asMap(await _api.put('/users/me', body: changes)));
+
   Future<void> registerDeviceToken(String token) =>
       _api.post('/notifications/device-token', body: {'token': token, 'platform': 'android'});
 

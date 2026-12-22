@@ -8,7 +8,9 @@ import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/models/shipment_model.dart';
 import '../../core/state/cargo_provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
+import '../../core/theme/app_typography.dart';
 import 'bids_comparison_screen.dart';
 
 /// Every shipment the owner has, with the action that fits its state
@@ -25,14 +27,18 @@ class MyShipmentsScreen extends StatelessWidget {
     'OTHER',
   ];
 
-  Future<String?> _ask(BuildContext context, String title, String label) async {
+  /// [note] explains the consequence before the owner confirms (FR-CO-8).
+  Future<String?> _ask(BuildContext context, String title, String label, {String? note}) async {
     final l10n = AppLocalizations.of(context);
     final controller = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(title),
-        content: TextField(controller: controller, maxLines: 3, decoration: InputDecoration(labelText: label)),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (note != null) ...[Text(note), const SizedBox(height: 12)],
+          TextField(controller: controller, maxLines: 3, decoration: InputDecoration(labelText: label)),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l10n.translate('cancel'))),
           FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: Text(l10n.translate('submit'))),
@@ -114,7 +120,8 @@ class MyShipmentsScreen extends StatelessWidget {
         return [
           button('compareBids', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BidsComparisonScreen(shipmentId: s.id)))),
           button('cancelShipment', () async {
-            final reason = await _ask(context, l10n.translate('cancelShipment'), l10n.translate('cancelReason'));
+            final reason = await _ask(context, l10n.translate('cancelShipment'), l10n.translate('cancelReason'),
+                note: l10n.translate('cancelPendingConsequence'));
             if (reason != null) await cargo.cancel(s.id, reason);
           }),
         ];
@@ -125,7 +132,8 @@ class MyShipmentsScreen extends StatelessWidget {
             await cargo.flagNoShow(s.id, reason: reason);
           }),
           button('cancelShipment', () async {
-            final reason = await _ask(context, l10n.translate('cancelShipment'), l10n.translate('cancelReason'));
+            final reason = await _ask(context, l10n.translate('cancelShipment'), l10n.translate('cancelReason'),
+                note: l10n.translate('cancelBookedConsequence'));
             if (reason != null) await cargo.cancel(s.id, reason);
           }),
         ];
@@ -142,23 +150,71 @@ class MyShipmentsScreen extends StatelessWidget {
     }
   }
 
+  /// The six history fields (FR-CO-18): route, carrier, fare and payment status; the card shows the shipment status.
+  Widget _details(BuildContext context, ShipmentModel s) {
+    final l10n = AppLocalizations.of(context);
+    final payment = switch (s.paymentStatus) {
+      'PARTIAL' => l10n.translate('paymentPartial'),
+      'PAID' => l10n.translate('paymentRecordedPaid'),
+      'PENDING' => l10n.translate('paymentPending'),
+      _ => '—',
+    };
+    final carrier = s.carrierName == null
+        ? l10n.translate('noCarrierYet')
+        : '${s.carrierName} (${l10n.translate(s.carrierType == 'FLEET' ? 'bidderFleet' : 'bidderDriver')})';
+    Widget line(IconData icon, String text) => Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 16, color: AppColors.textSecondary),
+            const SizedBox(width: 6),
+            Expanded(child: Text(text, style: AppTypography.bodySmall())),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      line(Icons.trip_origin, s.pickupAddress),
+      line(Icons.place, s.dropoffAddress),
+      line(Icons.local_shipping, carrier),
+      line(Icons.payments_outlined,
+          '${l10n.translate('agreedFare')}: ${s.agreedFare > 0 ? '${AppConstants.currencySymbol} ${s.agreedFare.toStringAsFixed(0)}' : '—'} · $payment'),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final cargo = context.watch<CargoProvider>();
+    final shown = cargo.history(cargo.historyFilter);
 
     return RefreshIndicator(
       onRefresh: cargo.load,
       child: ListView(
         padding: AppShapes.screenPadding,
         children: [
+          // History filters (FR-CO-18)
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final filter in HistoryFilter.values)
+              ChoiceChip(
+                label: Text(l10n.translate('history_${filter.name}')),
+                selected: cargo.historyFilter == filter,
+                onSelected: (_) => cargo.setHistoryFilter(filter),
+              ),
+          ]),
+          const SizedBox(height: 8),
           if (cargo.error != null) ErrorBanner(message: cargo.error!, onRetry: cargo.load),
           if (cargo.shipments.isEmpty && !cargo.isLoading)
             Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(l10n.translate('noShipmentsYet')))),
-          for (final shipment in cargo.shipments)
+          if (cargo.shipments.isNotEmpty && shown.isEmpty && !cargo.isLoading)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(child: Text(l10n.translate('noShipmentsInFilter'), textAlign: TextAlign.center)),
+            ),
+          for (final shipment in shown)
             ShipmentCard(
               shipment: shipment,
-              footer: Wrap(alignment: WrapAlignment.end, children: _actions(context, shipment, cargo)),
+              footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _details(context, shipment),
+                Wrap(alignment: WrapAlignment.end, children: _actions(context, shipment, cargo)),
+              ]),
             ),
         ],
       ),

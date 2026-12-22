@@ -9,6 +9,7 @@ import '../../core/state/auth_provider.dart';
 import '../../core/state/notification_provider.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/profile/documents_screen.dart';
+import '../../features/profile/profile_screen.dart';
 
 class SmartHaulAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -166,6 +167,9 @@ class SmartHaulAppBar extends StatelessWidget implements PreferredSizeWidget {
             onSelected: (value) {
               if (value == 'documents') {
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DocumentsScreen()));
+              } else if (value == 'profile') {
+                // Contact, business and service-area details (FR-CO-1, FR-DR-2)
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
               } else {
                 context.read<AuthProvider>().logout();
               }
@@ -175,6 +179,11 @@ class SmartHaulAppBar extends StatelessWidget implements PreferredSizeWidget {
                 enabled: false,
                 child: Text(context.read<AuthProvider>().user?.fullName ?? ''),
               ),
+              if (context.read<AuthProvider>().role != UserRole.admin)
+                PopupMenuItem(
+                  value: 'profile',
+                  child: Text(isUrdu ? 'میری پروفائل' : 'My profile'),
+                ),
               if (context.read<AuthProvider>().role != UserRole.admin)
                 PopupMenuItem(
                   value: 'documents',

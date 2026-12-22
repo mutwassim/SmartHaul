@@ -24,6 +24,19 @@ class BidsComparisonScreen extends StatefulWidget {
 }
 
 class _BidsComparisonScreenState extends State<BidsComparisonScreen> {
+  BidSort _sort = BidSort.fare;
+
+  /// The bidder's rating summary, opened from their name (FR-CO-6).
+  Future<void> _showRatings(BidModel bid) async {
+    final cargo = context.read<CargoProvider>();
+    cargo.loadRatings(bid.bidderId);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => _RatingsSheet(bid: bid),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -38,6 +51,7 @@ class _BidsComparisonScreenState extends State<BidsComparisonScreen> {
         title: Text(l10n.translate('confirmBooking')),
         content: Text(
           '${bid.bidderName}\n${AppConstants.currencySymbol} ${bid.amount.toStringAsFixed(0)}\n\n'
+          '${l10n.translate('acceptanceFinal')}\n\n'
           '${l10n.translate('confirmBookingNote')}',
         ),
         actions: [
@@ -62,7 +76,7 @@ class _BidsComparisonScreenState extends State<BidsComparisonScreen> {
     final l10n = AppLocalizations.of(context);
     final cargo = context.watch<CargoProvider>();
     final shipment = cargo.selected?.id == widget.shipmentId ? cargo.selected : null;
-    final bids = shipment?.bids.where((b) => b.status == 'ACTIVE').toList() ?? const <BidModel>[];
+    final bids = BidModel.sorted(shipment?.bids.where((b) => b.status == 'ACTIVE').toList() ?? const <BidModel>[], _sort);
 
     return Scaffold(
       appBar: SmartHaulAppBar(title: l10n.translate('compareBids'), showBackButton: true),
@@ -79,6 +93,19 @@ class _BidsComparisonScreenState extends State<BidsComparisonScreen> {
                   _Summary(shipment: shipment, activeBids: bids.length),
                   const SizedBox(height: 16),
                   if (cargo.error != null) ErrorBanner(message: cargo.error!),
+                  if (bids.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        Text(l10n.translate('sortBy'), style: AppTypography.labelLarge()),
+                        for (final option in BidSort.values)
+                          ChoiceChip(
+                            label: Text(l10n.translate('sort_${option.name}')),
+                            selected: _sort == option,
+                            onSelected: (_) => setState(() => _sort = option),
+                          ),
+                      ]),
+                    ),
                   if (bids.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(24),
@@ -89,6 +116,7 @@ class _BidsComparisonScreenState extends State<BidsComparisonScreen> {
                       bid: bid,
                       busy: cargo.isLoading,
                       onAccept: () => _confirmAndAccept(shipment, bid),
+                      onShowRatings: () => _showRatings(bid),
                     ),
                 ],
               ),
@@ -125,11 +153,12 @@ class _Summary extends StatelessWidget {
 }
 
 class _BidCard extends StatelessWidget {
-  const _BidCard({required this.bid, required this.busy, required this.onAccept});
+  const _BidCard({required this.bid, required this.busy, required this.onAccept, required this.onShowRatings});
 
   final BidModel bid;
   final bool busy;
   final VoidCallback onAccept;
+  final VoidCallback onShowRatings;
 
   @override
   Widget build(BuildContext context) {
@@ -149,13 +178,23 @@ class _BidCard extends StatelessWidget {
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(child: Text(bid.bidderName, style: AppTypography.titleMedium())),
-                if (bid.isVerified) ...[
-                  const SizedBox(width: 4),
-                  const Icon(Icons.verified, color: AppColors.secondary, size: 16),
-                ],
-              ]),
+              InkWell(
+                onTap: onShowRatings,
+                child: Row(children: [
+                  Flexible(
+                    child: Text(
+                      bid.bidderName,
+                      style: AppTypography.titleMedium().copyWith(decoration: TextDecoration.underline),
+                    ),
+                  ),
+                  if (bid.isVerified) ...[
+                    const SizedBox(width: 4),
+                    const Icon(Icons.verified, color: AppColors.secondary, size: 16),
+                  ],
+                ]),
+              ),
+              // Driver or fleet (FR-CO-6)
+              Text(l10n.translate(bid.isFleet ? 'bidderFleet' : 'bidderDriver'), style: AppTypography.labelSmall()),
               if (bid.bidderCompany.isNotEmpty) Text(bid.bidderCompany, style: AppTypography.bodySmall()),
             ]),
           ),
@@ -174,7 +213,8 @@ class _BidCard extends StatelessWidget {
         ]),
         const SizedBox(height: 12),
         Wrap(spacing: 16, runSpacing: 4, children: [
-          _Fact(Icons.star, '${bid.bidderRating} (${bid.bidderTotalTrips})'),
+          _Fact(Icons.star, bid.bidderRatingCount == 0 ? l10n.translate('noRatingsYet') : bid.bidderRating.toStringAsFixed(1)),
+          _Fact(Icons.done_all, '${bid.bidderTotalTrips} ${l10n.translate('completedTrips')}'),
           _Fact(Icons.schedule, bid.estimatedDeliveryTime),
           if (bid.vehicleType.isNotEmpty) _Fact(Icons.local_shipping, bid.vehicleType),
         ]),
@@ -189,6 +229,49 @@ class _BidCard extends StatelessWidget {
           child: Text(l10n.translate('bookCarrier')),
         ),
       ]),
+    );
+  }
+}
+
+/// The bidder's average rating and latest reviews (FR-CO-6).
+class _RatingsSheet extends StatelessWidget {
+  const _RatingsSheet({required this.bid});
+
+  final BidModel bid;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final cargo = context.watch<CargoProvider>();
+    final ratings = cargo.bidderRatings;
+    return SafeArea(
+      child: Padding(
+        padding: AppShapes.screenPadding,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(bid.bidderName, style: AppTypography.titleMedium()),
+          const SizedBox(height: 4),
+          Text(
+            bid.bidderRatingCount == 0
+                ? l10n.translate('noRatingsYet')
+                : '${bid.bidderRating.toStringAsFixed(1)} / 5 · ${bid.bidderRatingCount} ${l10n.translate('ratingsCount')}',
+            style: AppTypography.bodyMedium(),
+          ),
+          const SizedBox(height: 12),
+          if (cargo.isLoading) const Center(child: CircularProgressIndicator()),
+          if (!cargo.isLoading && ratings.isEmpty) Text(l10n.translate('noReviewsYet'), style: AppTypography.bodySmall()),
+          Flexible(
+            child: ListView(shrinkWrap: true, children: [
+              for (final r in ratings)
+                ListTile(
+                  dense: true,
+                  leading: Text('${r.score}★', style: AppTypography.titleMedium(color: AppColors.secondary)),
+                  title: Text(r.review.isEmpty ? '—' : r.review),
+                  subtitle: Text(r.fromName),
+                ),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }

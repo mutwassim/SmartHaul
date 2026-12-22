@@ -72,6 +72,11 @@ class AuthProvider extends AsyncNotifier {
     notifyListeners();
   }
 
+  /// Saves profile changes and keeps the signed-in user in step (FR-CO-1, FR-DR-2).
+  Future<bool> updateProfile(Map<String, dynamic> changes) => run(() async {
+        user = await _auth.updateProfile(changes);
+      });
+
   Future<bool> login(String identifier, String password) => run(() async {
         final session = await _auth.login(
           identifier: identifier.trim(),

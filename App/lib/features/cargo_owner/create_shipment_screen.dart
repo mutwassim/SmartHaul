@@ -3,6 +3,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/route_map.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
 import '../../core/constants/freight_catalog.dart';
 import '../../core/localization/app_localizations.dart';
@@ -11,6 +12,7 @@ import '../../core/state/cargo_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
+import 'location_picker_screen.dart';
 
 /// Create a shipment, preview its route, then save it as a draft or publish it
 /// (FR-CO-2 to FR-CO-5).
@@ -26,6 +28,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
   final _pickupHub = TextEditingController();
   final _dropoffHub = TextEditingController();
   final _weight = TextEditingController();
+  final _dimensions = TextEditingController();
 
   CityPoint _pickupCity = FreightCatalog.cities[0];
   CityPoint _dropoffCity = FreightCatalog.cities[1];
@@ -33,9 +36,13 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
   String? _cargo;
   DateTime? _deliveryDate;
 
-  /// Pickup taken from the phone's position instead of the city's centre (FR-CO-2).
+  /// Pickup taken from the phone's position, the map or a previous place instead of the city's centre (FR-CO-2).
   double? _gpsLat;
   double? _gpsLng;
+
+  /// Drop-off chosen on the map or from a previous place (FR-CO-2).
+  double? _dropLat;
+  double? _dropLng;
 
   @override
   void initState() {
@@ -49,6 +56,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
     _pickupHub.dispose();
     _dropoffHub.dispose();
     _weight.dispose();
+    _dimensions.dispose();
     super.dispose();
   }
 
@@ -57,20 +65,61 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
         pickupLat: _gpsLat ?? _pickupCity.lat,
         pickupLng: _gpsLng ?? _pickupCity.lng,
         dropoffAddress: '${_dropoffHub.text.trim()}, ${_dropoffCity.name}',
-        dropoffLat: _dropoffCity.lat,
-        dropoffLng: _dropoffCity.lng,
+        dropoffLat: _dropLat ?? _dropoffCity.lat,
+        dropoffLng: _dropLng ?? _dropoffCity.lng,
         cargoType: _cargo!,
         cargoWeight: double.parse(_weight.text),
         requiredVehicleType: _vehicle.code,
         expectedDeliveryDate: _deliveryDate!,
+        cargoDimensions: _dimensions.text.trim(),
       );
 
   Future<void> _preview() => context.read<CargoProvider>().previewRoute(
         pickupLat: _gpsLat ?? _pickupCity.lat,
         pickupLng: _gpsLng ?? _pickupCity.lng,
-        dropoffLat: _dropoffCity.lat,
-        dropoffLng: _dropoffCity.lng,
+        dropoffLat: _dropLat ?? _dropoffCity.lat,
+        dropoffLng: _dropLng ?? _dropoffCity.lng,
       );
+
+  /// Opens the map and previous places; a previous place also fills the address (FR-CO-2).
+  Future<void> _choosePlace({required bool pickup}) async {
+    final l10n = AppLocalizations.of(context);
+    final cargo = context.read<CargoProvider>();
+    final city = pickup ? _pickupCity : _dropoffCity;
+    final picked = await Navigator.of(context).push<PickedLocation>(MaterialPageRoute(
+      builder: (_) => LocationPickerScreen(
+        title: l10n.translate(pickup ? 'choosePickup' : 'chooseDropoff'),
+        initialLat: (pickup ? _gpsLat : _dropLat) ?? city.lat,
+        initialLng: (pickup ? _gpsLng : _dropLng) ?? city.lng,
+      ),
+    ));
+    if (picked == null || !mounted) return;
+    setState(() {
+      final address = picked.address;
+      if (address != null) {
+        // "Street, City": the city goes to the city list when it is one we know
+        final cut = address.lastIndexOf(',');
+        final street = cut < 0 ? address : address.substring(0, cut).trim();
+        final cityName = cut < 0 ? '' : address.substring(cut + 1).trim().toLowerCase();
+        final known = FreightCatalog.cities.where((c) => c.name.toLowerCase() == cityName);
+        if (pickup) {
+          _pickupHub.text = street;
+          if (known.isNotEmpty) _pickupCity = known.first;
+        } else {
+          _dropoffHub.text = street;
+          if (known.isNotEmpty) _dropoffCity = known.first;
+        }
+      }
+      if (pickup) {
+        _gpsLat = picked.lat;
+        _gpsLng = picked.lng;
+      } else {
+        _dropLat = picked.lat;
+        _dropLng = picked.lng;
+      }
+    });
+    cargo.clearRoutePreview();
+  }
 
   Future<void> _useCurrentLocation() async {
     final l10n = AppLocalizations.of(context);
@@ -146,14 +195,36 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
               _text(_pickupHub, l10n.translate('pickupAddress')),
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: OutlinedButton.icon(
-                  icon: Icon(_gpsLat == null ? Icons.my_location : Icons.check_circle),
-                  label: Text(l10n.translate(_gpsLat == null ? 'useMyLocation' : 'locationFilled')),
-                  onPressed: _useCurrentLocation,
+                child: Wrap(spacing: 8, runSpacing: 8, children: [
+                  OutlinedButton.icon(
+                    icon: Icon(_gpsLat == null ? Icons.my_location : Icons.check_circle),
+                    label: Text(l10n.translate(_gpsLat == null ? 'useMyLocation' : 'locationFilled')),
+                    onPressed: _useCurrentLocation,
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.map_outlined),
+                    label: Text(l10n.translate('chooseOnMap')),
+                    onPressed: () => _choosePlace(pickup: true),
+                  ),
+                ]),
+              ),
+              _cityPicker(l10n.translate('dropoffCity'), _dropoffCity, (c) => setState(() {
+                    _dropoffCity = c;
+                    _dropLat = null;
+                    _dropLng = null;
+                  })),
+              _text(_dropoffHub, l10n.translate('dropoffAddress')),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    icon: Icon(_dropLat == null ? Icons.map_outlined : Icons.check_circle),
+                    label: Text(l10n.translate(_dropLat == null ? 'chooseOnMap' : 'placeChosen')),
+                    onPressed: () => _choosePlace(pickup: false),
+                  ),
                 ),
               ),
-              _cityPicker(l10n.translate('dropoffCity'), _dropoffCity, (c) => setState(() => _dropoffCity = c)),
-              _text(_dropoffHub, l10n.translate('dropoffAddress')),
               DropdownButtonFormField<VehicleSpec>(
                 value: _vehicle,
                 decoration: InputDecoration(labelText: l10n.translate('vehicleRequired'), border: const OutlineInputBorder()),
@@ -186,12 +257,25 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                   border: const OutlineInputBorder(),
                 ),
                 validator: (value) {
-                  final weight = double.tryParse(value ?? '');
+                  final text = (value ?? '').trim();
+                  // Up to two decimals (FR-CO-2)
+                  if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(text)) return l10n.translate('weightDecimals');
+                  final weight = double.tryParse(text);
                   if (weight == null || weight <= 0 || weight > _vehicle.maxCapacity) {
                     return '${l10n.translate('weightRange')} ${_vehicle.maxCapacity} MT';
                   }
                   return null;
                 },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _dimensions,
+                decoration: InputDecoration(
+                  labelText: l10n.translate('cargoDimensions'),
+                  hintText: l10n.translate('cargoDimensionsHint'),
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (v) => (v ?? '').trim().length > 100 ? l10n.translate('dimensionsTooLong') : null,
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
@@ -214,6 +298,18 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                     '${preview.distanceKm.toStringAsFixed(0)} km · ${preview.durationMinutes ~/ 60} h ${preview.durationMinutes % 60} min'
                     '${preview.isApproximate ? ' (${l10n.translate('approximate')})' : ''}',
                     style: AppTypography.titleMedium(color: AppColors.primary),
+                  ),
+                ),
+              // Road route on the map before publishing (FR-CO-4, FR-RT-3)
+              if (preview != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: RouteMap(
+                    pickupLat: _gpsLat ?? _pickupCity.lat,
+                    pickupLng: _gpsLng ?? _pickupCity.lng,
+                    dropoffLat: _dropLat ?? _dropoffCity.lat,
+                    dropoffLng: _dropLng ?? _dropoffCity.lng,
+                    polyline: preview.polyline,
                   ),
                 ),
               const SizedBox(height: 16),

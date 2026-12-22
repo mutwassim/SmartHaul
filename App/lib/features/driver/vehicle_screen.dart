@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/utils/dispose_later.dart';
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
 import '../../core/constants/freight_catalog.dart';
@@ -45,6 +46,57 @@ class _VehicleScreenState extends State<VehicleScreen> {
     if (ok && mounted) Navigator.of(context).pop();
   }
 
+  /// Model and year can change later; type, plate and capacity are fixed (FR-DR-2).
+  Future<void> _editDetails() async {
+    final l10n = AppLocalizations.of(context);
+    final driver = context.read<DriverProvider>();
+    final vehicle = driver.vehicle;
+    if (vehicle == null) return;
+    final model = TextEditingController(text: vehicle.model);
+    final year = TextEditingController(text: '${vehicle.year}');
+    final formKey = GlobalKey<FormState>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(l10n.translate('editVehicle')),
+        content: Form(
+          key: formKey,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(l10n.translate('vehicleFixedFields')),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: model,
+              decoration: InputDecoration(labelText: l10n.translate('modelLabel')),
+              validator: (v) => (v ?? '').trim().length >= 2 ? null : l10n.translate('fieldRequired'),
+            ),
+            TextFormField(
+              controller: year,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: l10n.translate('vehicleYear')),
+              validator: (v) {
+                final y = int.tryParse(v ?? '');
+                return y != null && y >= 1980 && y <= DateTime.now().year + 1 ? null : l10n.translate('fieldRequired');
+              },
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l10n.translate('cancel'))),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.of(dialog).pop(true);
+            },
+            child: Text(l10n.translate('submit')),
+          ),
+        ],
+      ),
+    );
+    final newModel = model.text.trim();
+    final newYear = int.tryParse(year.text) ?? vehicle.year;
+    disposeLater([model, year]);
+    if (confirmed == true) await driver.updateVehicleDetails(model: newModel, year: newYear);
+  }
+
   String? _required(String? value) =>
       (value == null || value.trim().isEmpty) ? AppLocalizations.of(context).translate('fieldRequired') : null;
 
@@ -66,6 +118,11 @@ class _VehicleScreenState extends State<VehicleScreen> {
                 leading: const Icon(Icons.local_shipping),
                 title: Text(vehicle.registrationNumber),
                 subtitle: Text('${FreightCatalog.vehicleLabel(vehicle.vehicleType)} · ${vehicle.ratedCapacity} MT · ${vehicle.model} ${vehicle.year}'),
+                trailing: IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  tooltip: l10n.translate('editVehicle'),
+                  onPressed: driver.isLoading ? null : _editDetails,
+                ),
               ),
               SwitchListTile(
                 title: Text(l10n.translate('availableForLoads')),
