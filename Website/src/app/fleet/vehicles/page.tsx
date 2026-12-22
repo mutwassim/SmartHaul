@@ -122,6 +122,16 @@ export default function FleetVehiclesPage() {
       render: (item) => <strong>{item.ratedCapacity} tonnes</strong>,
     },
     {
+      header: 'Remaining Capacity',
+      accessor: 'remainingCapacity',
+      sortable: true,
+      render: (item) => (
+        <span title={`${item.assignedCargoTonnes ?? 0} t on active shipments (FR-RM-9)`}>
+          {(item.remainingCapacity ?? item.ratedCapacity).toLocaleString()} tonnes
+        </span>
+      ),
+    },
+    {
       header: 'Availability',
       accessor: 'availabilityStatus',
       sortable: true,

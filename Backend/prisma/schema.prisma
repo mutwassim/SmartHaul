@@ -758,6 +758,7 @@ model RecommendationLog {
   matchReasons String[]
   isReturnLoad Boolean  @default(false)
   isSharedLoad Boolean  @default(false)
+  deadheadKm   Float?   // Estimated empty km from the candidate's reference location to the pickup (FR-RM-8 tie-break)
   computedAt   DateTime @default(now())
 
   @@index([shipmentId])

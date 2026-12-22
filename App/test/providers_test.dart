@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smarthaul/core/constants/app_constants.dart';
+import 'package:smarthaul/core/models/shipment_model.dart';
 import 'package:smarthaul/core/network/api_exception.dart';
 import 'package:smarthaul/core/state/auth_provider.dart';
 
@@ -208,6 +209,18 @@ void main() {
       final updates = (sent as Map)['statusUpdates'] as List;
       expect((updates.single as Map)['status'], 'REACHED_PICKUP');
       expect((updates.single as Map)['timestamp'], isA<String>());
+    });
+  });
+
+  group('ShipmentModel', () {
+    test('a matched load carries the Return load label from its recommendation (FR-RM-8)', () {
+      final load = ShipmentModel.fromJson({
+        ...shipmentJson(),
+        'recommendation': {'score': 80, 'reasons': [], 'isReturnLoad': true, 'isSharedLoad': false, 'deadheadKm': 12.5},
+      });
+      expect(load.isReturnLoad, isTrue);
+      expect(ShipmentModel.fromJson(shipmentJson()).isReturnLoad, isFalse);
+      expect(load.copyWith(status: ShipmentStatus.pending).isReturnLoad, isTrue);
     });
   });
 

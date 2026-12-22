@@ -1,6 +1,11 @@
 const prisma = require('../../config/db');
 const { isBidExpired } = require('../../utils/bids');
-const { getMatchedShipmentsForUser, isCargoCompatibleWithVehicle } = require('../matching/matching.service');
+const {
+  getMatchedShipmentsForUser,
+  isCargoCompatibleWithVehicle,
+  recomputeForUsers,
+  computeRecommendationsForShipment,
+} = require('../matching/matching.service');
 const { uploadProofOfDelivery, generateSignedReadUrl } = require('../../services/storage.service');
 const { dispatchNotification } = require('../../services/fcm.service');
 const { successResponse, errorResponse } = require('../../utils/response');
@@ -340,6 +345,10 @@ async function reopenAfterDriverCancel(trip, driver, reason) {
     if (error.code && error.status) return { error };
     throw error;
   }
+
+  // The vehicle is free and the shipment is open again: re-evaluate both, without notifying (FR-RM-11)
+  await recomputeForUsers([trip.driverId, trip.fleetOwnerId]);
+  await computeRecommendationsForShipment(trip.shipmentId, { notify: false });
 
   const number = trip.shipment.shipmentNumber;
   await dispatchNotification({
@@ -931,6 +940,7 @@ async function setAvailability(req, res, next) {
       ? { isAcceptingBids: true }
       : { isAcceptingBids: false, lastLat: null, lastLng: null, lastLocationAt: null };
     await prisma.user.update({ where: { id: req.user.id }, data });
+    await recomputeForUsers([req.user.id]); // the driver joins or leaves the matched lists (FR-RM-11)
     return successResponse(res, { isAcceptingBids: accepting }, accepting ? 'Accepting bids' : 'Not accepting bids');
   } catch (error) {
     next(error);

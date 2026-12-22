@@ -104,6 +104,9 @@ export interface Vehicle {
   model: string;
   year: number;
   availabilityStatus: VehicleAvailability;
+  // Rated capacity less the cargo on its active shipments, in tonnes (FR-RM-9)
+  remainingCapacity?: number;
+  assignedCargoTonnes?: number;
   defaultDriver?: {
     id: string;
     name: string;
@@ -142,6 +145,8 @@ export interface Shipment {
   trip?: Trip | null;
   paymentRecord?: PaymentRecord | null;
   complaints?: Complaint[];
+  // Matching result for the viewing driver or fleet, on the matched-shipments list (FR-RM-8, FR-RM-10)
+  recommendation?: { score: number; reasons: string[]; isReturnLoad: boolean; isSharedLoad: boolean; deadheadKm?: number | null } | null;
   completedAt?: string | null;
   createdAt: string;
 }

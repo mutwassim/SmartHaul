@@ -5,6 +5,7 @@ const { logAdminAction } = require('../../services/audit.service');
 const { hashToken } = require('../../utils/token');
 const { generateSignedReadUrl } = require('../../services/storage.service');
 const { dispatchNotification } = require('../../services/fcm.service');
+const { recomputeForUsers } = require('../matching/matching.service');
 const { getPaginationParams, buildPaginationMeta } = require('../../utils/pagination');
 const { parsePeriod } = require('../../utils/period');
 const { successResponse, errorResponse } = require('../../utils/response');
@@ -259,6 +260,8 @@ async function processVerificationDecision(req, res, next) {
       return errorResponse(res, 'NOT_PENDING_VERIFICATION', 'Another administrator has already decided this request.', 409);
     }
 
+    await recomputeForUsers([userId]); // verification changes who is eligible (FR-RM-11)
+
     // Record immutable admin audit log (BR-28, SEC-15)
     await logAdminAction({
       adminId: req.user.id,
@@ -354,6 +357,8 @@ async function updateUserAccountStatus(req, res, next) {
         select: { id: true, role: true, name: true, accountStatus: true },
       });
     });
+
+    await recomputeForUsers([userId]); // suspension and reinstatement change who is eligible (FR-RM-11)
 
     // Immutable audit log
     await logAdminAction({

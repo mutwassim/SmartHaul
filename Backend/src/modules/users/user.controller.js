@@ -3,6 +3,7 @@ const { logAuthEvent } = require('../../services/audit.service');
 const { uploadVerificationDocument, generateSignedReadUrl } = require('../../services/storage.service');
 const { successResponse, errorResponse } = require('../../utils/response');
 const { ROLES, ACCOUNT_STATUS } = require('../../config/constants');
+const { recomputeForUsers } = require('../matching/matching.service');
 
 const MAX_DOCUMENTS_PER_USER = 20;
 
@@ -104,6 +105,9 @@ async function updateProfile(req, res, next) {
         preferredLanguage: true,
       },
     });
+
+    // A new service area or a return to Pending changes the matched lists (FR-RM-4, FR-RM-11)
+    if (needsReverification || serviceArea) await recomputeForUsers([req.user.id]);
 
     await logAuthEvent({
       userId: req.user.id,

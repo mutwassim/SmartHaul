@@ -17,6 +17,7 @@ jest.mock('../../src/services/fcm.service', () => ({ dispatchNotification: jest.
 jest.mock('../../src/services/osrm.service', () => ({ getRoute: jest.fn() }));
 jest.mock('../../src/modules/matching/matching.service', () => ({
   computeRecommendationsForShipment: jest.fn(),
+  recomputeForUsers: jest.fn(),
   getMatchedShipmentsForUser: jest.fn(),
   isCargoCompatibleWithVehicle: (type, cargo) =>
     require('../../src/config/constants').VEHICLE_TYPES[type]?.compatibleCargos.includes(cargo) ?? false,

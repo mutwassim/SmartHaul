@@ -1,7 +1,7 @@
 const prisma = require('../../config/db');
 const { getRoute } = require('../../services/osrm.service');
 const { dispatchNotification } = require('../../services/fcm.service');
-const { computeRecommendationsForShipment, isCargoCompatibleWithVehicle } = require('../matching/matching.service');
+const { computeRecommendationsForShipment, isCargoCompatibleWithVehicle, recomputeForUsers } = require('../matching/matching.service');
 const { generateSignedReadUrl } = require('../../services/storage.service');
 const { getPaginationParams, buildPaginationMeta } = require('../../utils/pagination');
 const { isBidExpired, bidCutoff } = require('../../utils/bids');
@@ -460,6 +460,8 @@ async function acceptBid(req, res, next) {
       return { updatedShipment, bid, paymentRecord, trip, losingBidderIds };
     });
 
+    await recomputeForUsers([result.bid.bidderId]); // the bidder's vehicle is now Assigned (FR-RM-11)
+
     // Asynchronously dispatch notifications (outside transaction block)
     // Notify winning bidder (FR-NC-5)
     await dispatchNotification({
@@ -564,6 +566,8 @@ async function confirmDelivery(req, res, next) {
     if (!confirmed) {
       return errorResponse(res, 'STATUS_CHANGED', 'The shipment status changed. Refresh and try again.', 409);
     }
+
+    await recomputeForUsers([shipment.trip.driverId, shipment.trip.fleetOwnerId]); // the vehicle is Available again (FR-RM-11)
 
     // Notify driver
     await dispatchNotification({
@@ -672,6 +676,10 @@ async function flagNoShow(req, res, next) {
       if (error.code && error.status) return errorResponse(res, error.code, error.message, error.status);
       throw error;
     }
+
+    // Vehicle released, account possibly suspended, shipment open again: re-evaluate, without notifying (FR-RM-11)
+    await recomputeForUsers([targetId, shipment.trip && shipment.trip.driverId]);
+    await computeRecommendationsForShipment(shipmentId, { notify: false });
 
     const number = shipment.shipmentNumber;
     await dispatchNotification({
@@ -801,6 +809,8 @@ async function cancelShipment(req, res, next) {
       if (error.code && error.status) return errorResponse(res, error.code, error.message, error.status);
       throw error;
     }
+
+    if (shipment.trip) await recomputeForUsers([shipment.trip.driverId, shipment.trip.fleetOwnerId]); // vehicle released (FR-RM-11)
 
     const recipients = new Set(bidderIds);
     if (shipment.trip) {

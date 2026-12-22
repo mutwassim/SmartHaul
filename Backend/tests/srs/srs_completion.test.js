@@ -7,7 +7,7 @@ jest.mock('../../src/middleware/rateLimiter.middleware', () => {
   return { apiLimiter: pass, authLimiter: pass };
 });
 
-const { ctx, app, prisma, request, API, auth, register, newShipment, bookedJob, deliver, confirm } = require('./srsHelpers');
+const { ctx, app, prisma, request, API, auth, register, newShipment, bookedJob, deliver, confirm, verify, giveVehicle, verifiedDriver } = require('./srsHelpers');
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -79,6 +79,71 @@ describe('MOD-6 Payment Record Management', () => {
     expect(res.body.data.agreedFarePKR).toBeGreaterThanOrEqual(job.bid.proposedFare);
     expect(Object.keys(res.body.data.byStatus)).toEqual(['PENDING', 'PARTIAL', 'PAID']);
     expect((await request(app).get(`${API}/analytics/payments`).set(auth(job.owner.token))).status).toBe(403);
+  });
+});
+
+describe('MOD-5 Recommendation and Matching', () => {
+  const rowFor = (shipmentId, userId) => prisma.recommendationLog.findFirst({ where: { shipmentId, candidateId: userId } });
+  const setAccepting = (d, accepting) => request(app).put(`${API}/driver/availability`).set(auth(d.token)).send({ accepting });
+
+  test('FR-RM-11: switching Accepting bids on and off re-evaluates open shipments without re-publishing them', async () => {
+    const owner = await register('CARGO_OWNER', 'rm11o');
+    const driver = await verifiedDriver('rm11d');
+    expect((await setAccepting(driver, false)).status).toBe(200);
+    const id = await newShipment(owner);
+    expect(await rowFor(id, driver.id)).toBeNull();
+
+    expect((await setAccepting(driver, true)).status).toBe(200);
+    expect(await rowFor(id, driver.id)).not.toBeNull();
+    const notes = await prisma.notification.count({ where: { recipientId: driver.id, relatedShipmentId: id, type: 'NEW_MATCHING_SHIPMENT' } });
+    expect(notes).toBe(0); // re-evaluation does not notify (FR-NC-3)
+
+    expect((await setAccepting(driver, false)).status).toBe(200);
+    expect(await rowFor(id, driver.id)).toBeNull();
+  });
+
+  test('FR-RM-11: an account verified after publication is matched to the open shipment', async () => {
+    const owner = await register('CARGO_OWNER', 'rm11vo');
+    const driver = await register('DRIVER', 'rm11vd');
+    await giveVehicle(driver.id);
+    await prisma.user.update({ where: { id: driver.id }, data: { isAcceptingBids: true } });
+    const id = await newShipment(owner);
+    expect(await rowFor(id, driver.id)).toBeNull(); // still Pending verification
+
+    await verify(driver);
+    expect(await rowFor(id, driver.id)).not.toBeNull();
+  });
+
+  test('FR-RM-3: an owner-driver already committed to a booking is not recommended with another vehicle', async () => {
+    const job = await bookedJob();
+    await giveVehicle(job.driver.id); // a second, Available vehicle
+    const owner = await register('CARGO_OWNER', 'rm3o');
+    // Far from the booked route, so it cannot be offered as a shared load either
+    const id = await newShipment(owner, {
+      pickupAddress: 'Saddar, Karachi', pickupLat: 24.86, pickupLng: 67.01,
+      dropoffAddress: 'Jinnah Road, Quetta', dropoffLat: 30.19, dropoffLng: 67.0,
+    });
+    expect(await rowFor(id, job.driver.id)).toBeNull();
+  });
+
+  test('FR-RM-8: the matched list carries the empty distance to the pickup used to break ties', async () => {
+    const owner = await register('CARGO_OWNER', 'rm8o');
+    const driver = await verifiedDriver('rm8d');
+    expect((await request(app).post(`${API}/driver/location`).set(auth(driver.token)).send({ latitude: 31.5, longitude: 74.3 })).status).toBe(200);
+    const id = await newShipment(owner);
+    const stored = await rowFor(id, driver.id);
+    expect(typeof stored.deadheadKm).toBe('number');
+    const feed = await request(app).get(`${API}/driver/matched-shipments`).set(auth(driver.token));
+    const mine = feed.body.data.find((s) => s.id === id);
+    expect(mine.recommendation.deadheadKm).toBe(stored.deadheadKm);
+  });
+
+  test('FR-RM-9: a vehicle on an active shipment shows its remaining load capacity', async () => {
+    const job = await bookedJob();
+    const res = await request(app).get(`${API}/driver/vehicles`).set(auth(job.driver.token));
+    expect(res.status).toBe(200);
+    const v = res.body.data.find((x) => x.id === job.trip.vehicleId);
+    expect(v.remainingCapacity).toBe(v.ratedCapacity - 2.5);
   });
 });
 

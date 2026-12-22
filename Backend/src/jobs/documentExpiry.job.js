@@ -1,6 +1,7 @@
 const prisma = require('../config/db');
 const { dispatchNotification } = require('../services/fcm.service');
 const { ACCOUNT_STATUS } = require('../config/constants');
+const { recomputeForUsers } = require('../modules/matching/matching.service');
 const logger = require('../utils/logger');
 
 /**
@@ -26,6 +27,8 @@ async function runDocumentExpiryCheck() {
 
     logger.info(`[JOB] Found ${expiredDocs.length} expired document(s). Reverting account verifications.`);
 
+    const reverted = []; // accounts returned to Pending leave the matched lists (FR-RM-11)
+
     for (const doc of expiredDocs) {
       // Revert doc status to PENDING
       await prisma.verificationDocument.update({
@@ -39,6 +42,7 @@ async function runDocumentExpiryCheck() {
           where: { id: doc.userId },
           data: { accountStatus: ACCOUNT_STATUS.PENDING },
         });
+        reverted.push(doc.userId);
 
         // Dispatch expiry notification
         await dispatchNotification({
@@ -49,6 +53,7 @@ async function runDocumentExpiryCheck() {
         });
       }
     }
+    await recomputeForUsers(reverted);
   } catch (error) {
     logger.error('[JOB] Error in runDocumentExpiryCheck:', error);
   }

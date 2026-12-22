@@ -12,6 +12,8 @@ const { dispatchNotification } = require('../../services/fcm.service');
 
 // Shipment states in which a vehicle is committed to a route (BR-33)
 const ACTIVE_TRIP_STATUSES = ['BOOKED', 'REACHED_PICKUP', 'CARGO_LOADED', 'IN_TRANSIT'];
+// A driver is committed to a shipment until it is delivered (FR-RM-3)
+const COMMITTED_STATUSES = [...ACTIVE_TRIP_STATUSES, 'REACHED_DESTINATION'];
 const { ROAD_FACTOR, AVERAGE_SPEED_KMH } = LIMITS; // One speed and road factor for every estimate (C-52)
 // Cargo that must not be mixed with a different cargo type on the same vehicle
 const SAME_CARGO_ONLY_VEHICLES = ['TANKER', 'REFRIGERATED'];
@@ -139,11 +141,262 @@ function isCargoCompatibleWithVehicle(vehicleType, cargoType) {
   return spec.compatibleCargos.includes(cargoType);
 }
 
+/** Smaller empty distance first; an unknown distance sorts after a known one */
+function compareDeadhead(a, b) {
+  if (a === b) return 0;
+  if (a === null || a === undefined) return 1;
+  if (b === null || b === undefined) return -1;
+  return a - b;
+}
+
+/**
+ * Loads the vehicles that may be recommended, with what ranking needs to know about each: active and
+ * recent trips, and which owner-drivers are busy. userIds limits it to vehicles those users own or drive.
+ */
+async function loadCandidates(userIds = null) {
+  // 1. Fetch all verified and available vehicles (BR-32)
+  const candidates = await prisma.vehicle.findMany({
+    where: {
+      // ASSIGNED vehicles are kept only so they can be offered shared loads (Algorithm 3 (deferred shared loads))
+      availabilityStatus: { in: ['AVAILABLE', 'ASSIGNED'] },
+      owner: {
+        accountStatus: ACCOUNT_STATUS.VERIFIED,
+      },
+      // Limited to the vehicles a user owns or drives by default, when re-evaluating that user (FR-RM-11)
+      ...(userIds ? { OR: [{ ownerId: { in: userIds } }, { defaultDriverId: { in: userIds } }] } : {}),
+    },
+    include: {
+      owner: {
+        select: {
+          id: true,
+          role: true,
+          name: true,
+          phone: true,
+          avgRating: true,
+          completedTripsCount: true,
+          serviceArea: true,
+          isAcceptingBids: true,
+          lastLat: true,
+          lastLng: true,
+          lastLocationAt: true,
+        },
+      },
+      defaultDriver: { select: { accountStatus: true, isAcceptingBids: true, lastLat: true, lastLng: true, lastLocationAt: true } },
+    },
+  });
+
+  // 2. Two queries for every vehicle, not two per vehicle (C-34)
+  const vehicleIds = candidates.map((v) => v.id);
+  const windowStart = new Date(Date.now() - LIMITS.RETURN_LOAD_WINDOW_HOURS * 60 * 60 * 1000);
+
+  const activeTrips = candidates.some((v) => v.availabilityStatus === 'ASSIGNED')
+    ? await prisma.trip.findMany({
+        where: { vehicleId: { in: vehicleIds }, shipment: { status: { in: ACTIVE_TRIP_STATUSES } } },
+        include: { shipment: true },
+      })
+    : [];
+  const activeByVehicle = new Map();
+  for (const trip of activeTrips) {
+    if (!activeByVehicle.has(trip.vehicleId)) activeByVehicle.set(trip.vehicleId, []);
+    activeByVehicle.get(trip.vehicleId).push(trip.shipment);
+  }
+
+  // Only a recent trip can make a new load a return load (FR-RM-4, C-34)
+  const recentTrips = await prisma.trip.findMany({
+    where: {
+      vehicleId: { in: vehicleIds },
+      updatedAt: { gte: windowStart },
+      shipment: { status: { in: ['IN_TRANSIT', 'REACHED_DESTINATION', 'COMPLETED'] } },
+    },
+    include: { shipment: true },
+    orderBy: { updatedAt: 'desc' },
+  });
+  const latestTripByVehicle = new Map();
+  for (const trip of recentTrips) {
+    if (!latestTripByVehicle.has(trip.vehicleId)) latestTripByVehicle.set(trip.vehicleId, trip);
+  }
+
+  // Owner-drivers already committed to another shipment are not available (FR-RM-3)
+  const ownerDriverIds = [...new Set(candidates.filter((v) => v.owner.role === ROLES.DRIVER).map((v) => v.owner.id))];
+  const busyDrivers = new Set(
+    ownerDriverIds.length
+      ? (
+          await prisma.trip.findMany({
+            where: { driverId: { in: ownerDriverIds }, shipment: { status: { in: COMMITTED_STATUSES } } },
+            select: { driverId: true },
+          })
+        ).map((t) => t.driverId)
+      : []
+  );
+
+  return { candidates, activeByVehicle, latestTripByVehicle, busyDrivers };
+}
+
+/**
+ * Ranks the loaded candidates for one shipment, best vehicle per candidate, best first (FR-RM-2 to FR-RM-8).
+ * Pure: reads nothing from the database.
+ */
+function rankCandidates(shipment, { candidates, activeByVehicle, latestTripByVehicle, busyDrivers }) {
+  const recommendations = [];
+
+  for (const vehicle of candidates) {
+    const reasons = [];
+
+    // A driver who switched Accepting bids off is not offered loads (FR-DR-19)
+    const driverUser = vehicle.defaultDriver || vehicle.owner;
+    // The owner's switch counts only for an owner-driver; a fleet owner has no switch (FR-FO-9)
+    const ownerOff = vehicle.owner.role === ROLES.DRIVER && vehicle.owner.isAcceptingBids === false;
+    if (ownerOff || (vehicle.defaultDriver && vehicle.defaultDriver.isAcceptingBids === false)) {
+      continue;
+    }
+
+    // The driver who would drive must be verified: a fleet vehicle's default driver too (FR-RM-3)
+    if (vehicle.defaultDriver && vehicle.defaultDriver.accountStatus !== ACCOUNT_STATUS.VERIFIED) {
+      continue;
+    }
+
+    // A free vehicle of an owner-driver who is on another trip is not available; a partly loaded
+    // vehicle is still considered below as a shared load (FR-RM-3)
+    if (vehicle.availabilityStatus === 'AVAILABLE' && vehicle.owner.role === ROLES.DRIVER && busyDrivers.has(vehicle.owner.id)) {
+      continue;
+    }
+
+    // Physical capacity filter (BR-4)
+    if (vehicle.ratedCapacity < shipment.cargoWeight) {
+      continue;
+    }
+    reasons.push(`Rated capacity (${vehicle.ratedCapacity}t) satisfies cargo weight (${shipment.cargoWeight}t)`);
+
+    // The vehicle body must be able to carry this cargo type (BR-5); the exact requested type ranks higher
+    if (!isCargoCompatibleWithVehicle(vehicle.vehicleType, shipment.cargoType)) {
+      continue;
+    }
+    const isExactType = vehicle.vehicleType === shipment.requiredVehicleType;
+    if (isExactType) reasons.push('Exact vehicle type match');
+
+    // Service area corridor check (FR-RM-4)
+    if (vehicle.owner.serviceArea && vehicle.owner.serviceArea.length > 0) {
+      const matchesArea = vehicle.owner.serviceArea.some(
+        (area) =>
+          shipment.pickupAddress.toLowerCase().includes(area.toLowerCase()) ||
+          shipment.dropoffAddress.toLowerCase().includes(area.toLowerCase())
+      );
+      if (!matchesArea) {
+        continue;
+      }
+      reasons.push('Service area covers shipment corridor');
+    }
+
+    // Partially loaded vehicle: only eligible as a shared load (Algorithm 3 (deferred shared loads), BR-33)
+    let sharedLoad = null;
+    if (vehicle.availabilityStatus === 'ASSIGNED') {
+      sharedLoad = evaluateSharedLoadEligibility({
+        vehicle,
+        activeShipments: activeByVehicle.get(vehicle.id) || [],
+        candidate: shipment,
+      });
+
+      if (!sharedLoad) {
+        continue;
+      }
+      reasons.push(
+        `Shared load: ${sharedLoad.remainingCapacity}t spare, route similarity ${sharedLoad.similarity}, detour ${sharedLoad.detourKm}km`
+      );
+    }
+    const isSharedLoad = sharedLoad !== null;
+
+    // Return-load opportunity (FR-RM-7, FR-RM-8)
+    let isReturnLoad = false;
+    const recentTrip = latestTripByVehicle.get(vehicle.id);
+    if (recentTrip && recentTrip.shipment) {
+      const destDist = calculateHaversineDistance(
+        recentTrip.shipment.dropoffLat,
+        recentTrip.shipment.dropoffLng,
+        shipment.pickupLat,
+        shipment.pickupLng
+      );
+
+      if (destDist.distanceKm <= LIMITS.RETURN_LOAD_RADIUS_KM) {
+        isReturnLoad = true;
+        reasons.push(`Return-load match: completing previous delivery within ${destDist.distanceKm}km`);
+      }
+    }
+
+    // Proximity (FR-RM-4): distance from where the vehicle will be free to this pickup. The reference is the
+    // destination of its current trip; else the driver's shared live position (Accepting bids on, not older than
+    // LIVE_LOCATION_MAX_AGE_MINUTES); else the destination of its latest trip. No known reference: no points.
+    let proximityScore = 0;
+    let deadheadKm = null; // Estimated empty kilometres to reach the pickup (FR-RM-8 tie-break)
+    const activeShipment = (activeByVehicle.get(vehicle.id) || [])[0] || null;
+    const liveMaxAgeMs = LIMITS.LIVE_LOCATION_MAX_AGE_MINUTES * 60 * 1000;
+    const liveSource = [driverUser, vehicle.owner].find(
+      (u) => u && u.lastLat != null && u.lastLng != null && u.lastLocationAt && Date.now() - new Date(u.lastLocationAt).getTime() <= liveMaxAgeMs
+    );
+    let reference = null;
+    let referenceLabel = 'its next free point';
+    if (activeShipment) {
+      reference = { lat: activeShipment.dropoffLat, lng: activeShipment.dropoffLng };
+    } else if (liveSource) {
+      reference = { lat: liveSource.lastLat, lng: liveSource.lastLng };
+      referenceLabel = 'its current position';
+    } else if (recentTrip && recentTrip.shipment) {
+      reference = { lat: recentTrip.shipment.dropoffLat, lng: recentTrip.shipment.dropoffLng };
+    }
+    if (reference) {
+      const roadKm = straightKm(reference, { lat: shipment.pickupLat, lng: shipment.pickupLng }) * ROAD_FACTOR;
+      deadheadKm = Math.round(roadKm * 10) / 10;
+      proximityScore = computeProximityScore(roadKm);
+      if (proximityScore > 0) reasons.push(`Proximity: about ${Math.round(roadKm)}km from ${referenceLabel} to pickup`);
+    }
+
+    // Composite ranking score (FR-RM-5, Algorithm 1)
+    const totalScore = computeMatchScore({
+      avgRating: vehicle.owner.avgRating,
+      completedTrips: vehicle.owner.completedTripsCount,
+      isReturnLoad,
+      isExactType,
+      proximityPoints: proximityScore,
+      sharedSimilarity: isSharedLoad ? sharedLoad.similarity : null,
+    });
+
+    recommendations.push({
+      candidateId: vehicle.owner.id,
+      vehicleId: vehicle.id,
+      vehicleType: vehicle.vehicleType,
+      ratedCapacity: vehicle.ratedCapacity,
+      owner: vehicle.owner,
+      matchScore: totalScore,
+      matchReasons: reasons,
+      isReturnLoad,
+      isSharedLoad,
+      deadheadKm,
+    });
+  }
+
+  // Best vehicle per candidate, highest score first (FR-RM-5)
+  // Equal scores: fewer kilometres driven empty to the pickup (FR-RM-8), then the higher average rating (Algorithm 1)
+  recommendations.sort(
+    (a, b) =>
+      b.matchScore - a.matchScore ||
+      compareDeadhead(a.deadheadKm, b.deadheadKm) ||
+      (b.owner.avgRating || 0) - (a.owner.avgRating || 0)
+  );
+  const seen = new Set();
+  const ranked = recommendations.filter((rec) => {
+    if (seen.has(rec.candidateId)) return false;
+    seen.add(rec.candidateId);
+    return true;
+  });
+
+  return ranked;
+}
+
 /**
  * Computes recommendations for a shipment, stores them, and notifies the best candidates
  * Requirement: MOD-5, FR-RM-1 to FR-RM-10, FR-NC-3
+ * notify: false when re-evaluating after a change (FR-RM-11); only publication notifies (FR-NC-3).
  */
-async function computeRecommendationsForShipment(shipmentId) {
+async function computeRecommendationsForShipment(shipmentId, { notify = true } = {}) {
   try {
     const shipment = await prisma.shipment.findUnique({
       where: { id: shipmentId },
@@ -153,199 +406,7 @@ async function computeRecommendationsForShipment(shipmentId) {
       return [];
     }
 
-    // 1. Fetch all verified and available vehicles (BR-32)
-    const candidates = await prisma.vehicle.findMany({
-      where: {
-        // ASSIGNED vehicles are kept only so they can be offered shared loads (Algorithm 3 (deferred shared loads))
-        availabilityStatus: { in: ['AVAILABLE', 'ASSIGNED'] },
-        owner: {
-          accountStatus: ACCOUNT_STATUS.VERIFIED,
-        },
-      },
-      include: {
-        owner: {
-          select: {
-            id: true,
-            role: true,
-            name: true,
-            phone: true,
-            avgRating: true,
-            completedTripsCount: true,
-            serviceArea: true,
-            isAcceptingBids: true,
-            lastLat: true,
-            lastLng: true,
-            lastLocationAt: true,
-          },
-        },
-        defaultDriver: { select: { isAcceptingBids: true, lastLat: true, lastLng: true, lastLocationAt: true } },
-      },
-    });
-
-    // 2. Two queries for every vehicle, not two per vehicle (C-34)
-    const vehicleIds = candidates.map((v) => v.id);
-    const windowStart = new Date(Date.now() - LIMITS.RETURN_LOAD_WINDOW_HOURS * 60 * 60 * 1000);
-
-    const activeTrips = candidates.some((v) => v.availabilityStatus === 'ASSIGNED')
-      ? await prisma.trip.findMany({
-          where: { vehicleId: { in: vehicleIds }, shipment: { status: { in: ACTIVE_TRIP_STATUSES } } },
-          include: { shipment: true },
-        })
-      : [];
-    const activeByVehicle = new Map();
-    for (const trip of activeTrips) {
-      if (!activeByVehicle.has(trip.vehicleId)) activeByVehicle.set(trip.vehicleId, []);
-      activeByVehicle.get(trip.vehicleId).push(trip.shipment);
-    }
-
-    // Only a recent trip can make a new load a return load (FR-RM-4, C-34)
-    const recentTrips = await prisma.trip.findMany({
-      where: {
-        vehicleId: { in: vehicleIds },
-        updatedAt: { gte: windowStart },
-        shipment: { status: { in: ['IN_TRANSIT', 'REACHED_DESTINATION', 'COMPLETED'] } },
-      },
-      include: { shipment: true },
-      orderBy: { updatedAt: 'desc' },
-    });
-    const latestTripByVehicle = new Map();
-    for (const trip of recentTrips) {
-      if (!latestTripByVehicle.has(trip.vehicleId)) latestTripByVehicle.set(trip.vehicleId, trip);
-    }
-
-    const recommendations = [];
-
-    for (const vehicle of candidates) {
-      const reasons = [];
-
-      // A driver who switched Accepting bids off is not offered loads (FR-DR-19)
-      const driverUser = vehicle.defaultDriver || vehicle.owner;
-      // The owner's switch counts only for an owner-driver; a fleet owner has no switch (FR-FO-9)
-      const ownerOff = vehicle.owner.role === ROLES.DRIVER && vehicle.owner.isAcceptingBids === false;
-      if (ownerOff || (vehicle.defaultDriver && vehicle.defaultDriver.isAcceptingBids === false)) {
-        continue;
-      }
-
-      // Physical capacity filter (BR-4)
-      if (vehicle.ratedCapacity < shipment.cargoWeight) {
-        continue;
-      }
-      reasons.push(`Rated capacity (${vehicle.ratedCapacity}t) satisfies cargo weight (${shipment.cargoWeight}t)`);
-
-      // The vehicle body must be able to carry this cargo type (BR-5); the exact requested type ranks higher
-      if (!isCargoCompatibleWithVehicle(vehicle.vehicleType, shipment.cargoType)) {
-        continue;
-      }
-      const isExactType = vehicle.vehicleType === shipment.requiredVehicleType;
-      if (isExactType) reasons.push('Exact vehicle type match');
-
-      // Service area corridor check (FR-RM-4)
-      if (vehicle.owner.serviceArea && vehicle.owner.serviceArea.length > 0) {
-        const matchesArea = vehicle.owner.serviceArea.some(
-          (area) =>
-            shipment.pickupAddress.toLowerCase().includes(area.toLowerCase()) ||
-            shipment.dropoffAddress.toLowerCase().includes(area.toLowerCase())
-        );
-        if (!matchesArea) {
-          continue;
-        }
-        reasons.push('Service area covers shipment corridor');
-      }
-
-      // Partially loaded vehicle: only eligible as a shared load (Algorithm 3 (deferred shared loads), BR-33)
-      let sharedLoad = null;
-      if (vehicle.availabilityStatus === 'ASSIGNED') {
-        sharedLoad = evaluateSharedLoadEligibility({
-          vehicle,
-          activeShipments: activeByVehicle.get(vehicle.id) || [],
-          candidate: shipment,
-        });
-
-        if (!sharedLoad) {
-          continue;
-        }
-        reasons.push(
-          `Shared load: ${sharedLoad.remainingCapacity}t spare, route similarity ${sharedLoad.similarity}, detour ${sharedLoad.detourKm}km`
-        );
-      }
-      const isSharedLoad = sharedLoad !== null;
-
-      // Return-load opportunity (FR-RM-7, FR-RM-8)
-      let isReturnLoad = false;
-      const recentTrip = latestTripByVehicle.get(vehicle.id);
-      if (recentTrip && recentTrip.shipment) {
-        const destDist = calculateHaversineDistance(
-          recentTrip.shipment.dropoffLat,
-          recentTrip.shipment.dropoffLng,
-          shipment.pickupLat,
-          shipment.pickupLng
-        );
-
-        if (destDist.distanceKm <= LIMITS.RETURN_LOAD_RADIUS_KM) {
-          isReturnLoad = true;
-          reasons.push(`Return-load match: completing previous delivery within ${destDist.distanceKm}km`);
-        }
-      }
-
-      // Proximity (FR-RM-4): distance from where the vehicle will be free to this pickup. The reference is the
-      // destination of its current trip; else the driver's shared live position (Accepting bids on, not older than
-      // LIVE_LOCATION_MAX_AGE_MINUTES); else the destination of its latest trip. No known reference: no points.
-      let proximityScore = 0;
-      const activeShipment = (activeByVehicle.get(vehicle.id) || [])[0] || null;
-      const liveMaxAgeMs = LIMITS.LIVE_LOCATION_MAX_AGE_MINUTES * 60 * 1000;
-      const liveSource = [driverUser, vehicle.owner].find(
-        (u) => u && u.lastLat != null && u.lastLng != null && u.lastLocationAt && Date.now() - new Date(u.lastLocationAt).getTime() <= liveMaxAgeMs
-      );
-      let reference = null;
-      let referenceLabel = 'its next free point';
-      if (activeShipment) {
-        reference = { lat: activeShipment.dropoffLat, lng: activeShipment.dropoffLng };
-      } else if (liveSource) {
-        reference = { lat: liveSource.lastLat, lng: liveSource.lastLng };
-        referenceLabel = 'its current position';
-      } else if (recentTrip && recentTrip.shipment) {
-        reference = { lat: recentTrip.shipment.dropoffLat, lng: recentTrip.shipment.dropoffLng };
-      }
-      if (reference) {
-        const roadKm = straightKm(reference, { lat: shipment.pickupLat, lng: shipment.pickupLng }) * ROAD_FACTOR;
-        proximityScore = computeProximityScore(roadKm);
-        if (proximityScore > 0) reasons.push(`Proximity: about ${Math.round(roadKm)}km from ${referenceLabel} to pickup`);
-      }
-
-      // Composite ranking score (FR-RM-5, Algorithm 1)
-      const totalScore = computeMatchScore({
-        avgRating: vehicle.owner.avgRating,
-        completedTrips: vehicle.owner.completedTripsCount,
-        isReturnLoad,
-        isExactType,
-        proximityPoints: proximityScore,
-        sharedSimilarity: isSharedLoad ? sharedLoad.similarity : null,
-      });
-
-      recommendations.push({
-        candidateId: vehicle.owner.id,
-        vehicleId: vehicle.id,
-        vehicleType: vehicle.vehicleType,
-        ratedCapacity: vehicle.ratedCapacity,
-        owner: vehicle.owner,
-        matchScore: totalScore,
-        matchReasons: reasons,
-        isReturnLoad,
-        isSharedLoad,
-      });
-    }
-
-    // Best vehicle per candidate, highest score first (FR-RM-5)
-    // Equal scores: the higher average rating first (Algorithm 1)
-    recommendations.sort(
-      (a, b) => b.matchScore - a.matchScore || (b.owner.avgRating || 0) - (a.owner.avgRating || 0)
-    );
-    const seen = new Set();
-    const ranked = recommendations.filter((rec) => {
-      if (seen.has(rec.candidateId)) return false;
-      seen.add(rec.candidateId);
-      return true;
-    });
+    const ranked = rankCandidates(shipment, await loadCandidates());
 
     // Persist the latest run for the feed and for audit (FR-RM-10)
     const kept = ranked.slice(0, 50);
@@ -359,13 +420,14 @@ async function computeRecommendationsForShipment(shipmentId) {
           matchReasons: rec.matchReasons,
           isReturnLoad: rec.isReturnLoad,
           isSharedLoad: rec.isSharedLoad,
+          deadheadKm: rec.deadheadKm,
         })),
       }),
     ]);
 
-    // Tell the best-ranked candidates (FR-NC-3)
+    // Tell the best-ranked candidates when the shipment is published (FR-NC-3)
     await Promise.allSettled(
-      kept.slice(0, LIMITS.NOTIFY_TOP_CANDIDATES).map((rec) =>
+      (notify ? kept.slice(0, LIMITS.NOTIFY_TOP_CANDIDATES) : []).map((rec) =>
         dispatchNotification({
           recipientId: rec.candidateId,
           type: 'NEW_MATCHING_SHIPMENT',
@@ -380,6 +442,54 @@ async function computeRecommendationsForShipment(shipmentId) {
   } catch (error) {
     logger.error('Error computing recommendations:', error);
     return [];
+  }
+}
+
+/**
+ * Re-evaluates the given users against every open shipment after a change to their eligibility: availability,
+ * a vehicle added or changed, a booking made or finished, verification or suspension (FR-RM-11).
+ * Only these users' recommendation rows are replaced; nobody is notified again (FR-NC-3 is for publication).
+ * Never throws: a failure is logged and the request that caused it still succeeds.
+ */
+async function recomputeForUsers(userIds) {
+  const ids = [...new Set((userIds || []).filter(Boolean))];
+  if (ids.length === 0) return 0;
+  try {
+    // The users themselves, and the fleet owners whose vehicles they drive by default. Every vehicle of
+    // those owners is loaded, so replacing an owner's rows keeps the recommendations of their other vehicles.
+    const drivenBy = await prisma.vehicle.findMany({ where: { defaultDriverId: { in: ids } }, select: { ownerId: true } });
+    const affected = [...new Set([...ids, ...drivenBy.map((v) => v.ownerId)])];
+    const context = await loadCandidates(affected);
+    const open = await prisma.shipment.findMany({
+      where: { status: 'PENDING', isDraft: false },
+      omit: { routePolyline: true },
+    });
+
+    const rows = [];
+    for (const shipment of open) {
+      for (const rec of rankCandidates(shipment, context)) {
+        rows.push({
+          shipmentId: shipment.id,
+          candidateId: rec.candidateId,
+          matchScore: rec.matchScore,
+          matchReasons: rec.matchReasons,
+          isReturnLoad: rec.isReturnLoad,
+          isSharedLoad: rec.isSharedLoad,
+          deadheadKm: rec.deadheadKm,
+        });
+      }
+    }
+
+    await prisma.$transaction([
+      prisma.recommendationLog.deleteMany({
+        where: { candidateId: { in: affected }, shipmentId: { in: open.map((s) => s.id) } },
+      }),
+      prisma.recommendationLog.createMany({ data: rows }),
+    ]);
+    return rows.length;
+  } catch (error) {
+    logger.error('Error re-evaluating recommendations:', error);
+    return 0;
   }
 }
 
@@ -428,10 +538,22 @@ async function getMatchedShipmentsForUser(user) {
       take: 200,
     });
 
+    // A shipment without a stored recommendation still needs the declared service area (FR-RM-4);
+    // the authentication middleware loads it with the user
+    const areas = Array.isArray(user.serviceArea) ? user.serviceArea : [];
+    const inArea = (s) =>
+      areas.length === 0 ||
+      areas.some(
+        (area) =>
+          s.pickupAddress.toLowerCase().includes(area.toLowerCase()) ||
+          s.dropoffAddress.toLowerCase().includes(area.toLowerCase())
+      );
+
     const eligible = shipments.filter(
       (s) =>
         recByShipment.has(s.id) ||
-        vehicles.some((v) => v.ratedCapacity >= s.cargoWeight && isCargoCompatibleWithVehicle(v.vehicleType, s.cargoType))
+        (inArea(s) &&
+          vehicles.some((v) => v.ratedCapacity >= s.cargoWeight && isCargoCompatibleWithVehicle(v.vehicleType, s.cargoType)))
     );
 
     return eligible
@@ -447,13 +569,20 @@ async function getMatchedShipmentsForUser(user) {
                 reasons: rec.matchReasons,
                 isReturnLoad: rec.isReturnLoad,
                 isSharedLoad: rec.isSharedLoad,
+                deadheadKm: rec.deadheadKm,
               }
             : null,
         };
       })
       .sort((a, b) => {
         // Ranked matches first by score, then the rest newest first
-        if (a.recommendation && b.recommendation) return b.recommendation.score - a.recommendation.score;
+        if (a.recommendation && b.recommendation) {
+          // Comparable matches: the one with fewer kilometres driven empty first (FR-RM-8)
+          return (
+            b.recommendation.score - a.recommendation.score ||
+            compareDeadhead(a.recommendation.deadheadKm, b.recommendation.deadheadKm)
+          );
+        }
         if (a.recommendation) return -1;
         if (b.recommendation) return 1;
         return new Date(b.createdAt) - new Date(a.createdAt);
@@ -473,5 +602,6 @@ module.exports = {
   computeProximityScore,
   evaluateSharedLoadEligibility,
   computeRecommendationsForShipment,
+  recomputeForUsers,
   getMatchedShipmentsForUser,
 };

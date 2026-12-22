@@ -179,6 +179,7 @@ class UrStrings {
     'agreedFare': 'طے شدہ کرایہ',
     'recordedReceived': 'وصول شدہ (درج)',
     'balance': 'بقایا',
+    'returnLoad': 'واپسی کا لوڈ',
     'amountReceivedNow': 'اس ادائیگی میں وصول شدہ رقم',
     'paymentPending': 'زیرِ التوا',
     'paymentPartial': 'جزوی',

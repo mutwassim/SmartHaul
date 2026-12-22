@@ -1,6 +1,7 @@
 const prisma = require('../config/db');
 const { dispatchNotification } = require('../services/fcm.service');
 const { SHIPMENT_STATUS, TIMING } = require('../config/constants');
+const { recomputeForUsers } = require('../modules/matching/matching.service');
 const logger = require('../utils/logger');
 
 /**
@@ -39,6 +40,8 @@ async function runAutoCompleteShipments() {
 
     logger.info(`[JOB] Running 72-hour auto-completion on ${eligibleShipments.length} shipment(s)`);
 
+    const freed = []; // drivers and fleets whose vehicles become Available (FR-RM-11)
+
     // Each shipment is handled on its own: one bad record must not stop the rest (C-35)
     for (const shipment of eligibleShipments) {
       try {
@@ -71,6 +74,7 @@ async function runAutoCompleteShipments() {
         });
 
         if (!completed) continue;
+        if (shipment.trip) freed.push(shipment.trip.driverId, shipment.trip.fleetOwnerId);
 
         // Notify Cargo Owner and Driver (FR-NC-8)
         await dispatchNotification({
@@ -94,6 +98,7 @@ async function runAutoCompleteShipments() {
         logger.error(`[JOB] Auto-completion failed for shipment ${shipment.id}:`, error);
       }
     }
+    await recomputeForUsers(freed); // completed trips free their vehicles (FR-RM-11)
   } catch (error) {
     logger.error('[JOB] Error in runAutoCompleteShipments:', error);
   } finally {

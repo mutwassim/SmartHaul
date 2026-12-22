@@ -179,6 +179,7 @@ class EnStrings {
     'agreedFare': 'Agreed fare',
     'recordedReceived': 'Recorded as received',
     'balance': 'Balance',
+    'returnLoad': 'Return load',
     'amountReceivedNow': 'Amount received with this payment',
     'paymentPending': 'Pending',
     'paymentPartial': 'Partial',

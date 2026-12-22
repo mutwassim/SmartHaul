@@ -93,7 +93,19 @@ export default function FleetBidsPage() {
       header: 'Shipment #',
       accessor: 'shipmentNumber',
       sortable: true,
-      render: (item) => <strong>{item.shipmentNumber}</strong>,
+      render: (item) => (
+        <div>
+          <strong>{item.shipmentNumber}</strong>
+          {item.recommendation?.isReturnLoad && (
+            <span
+              className="badge"
+              style={{ display: 'block', width: 'fit-content', marginTop: '4px', backgroundColor: 'var(--accent-emerald-bg)', color: 'var(--accent-emerald)' }}
+            >
+              Return load
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       header: 'Route & Distance',

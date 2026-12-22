@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/localization/app_localizations.dart';
 import '../../core/models/shipment_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
@@ -39,6 +40,17 @@ class ShipmentCard extends StatelessWidget {
                   StatusPill(status: shipment.status),
                 ],
               ),
+              if (shipment.isReturnLoad) ...[
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: AppColors.secondaryContainer, borderRadius: AppShapes.roundedMedium),
+                  child: Text(
+                    AppLocalizations.of(context).translate('returnLoad'),
+                    style: AppTypography.labelSmall(color: AppColors.secondary),
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               Text('${shipment.originCity} → ${shipment.destinationCity}', style: AppTypography.titleMedium()),
               const SizedBox(height: 2),

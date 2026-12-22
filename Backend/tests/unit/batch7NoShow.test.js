@@ -17,7 +17,7 @@ jest.mock('../../src/services/fcm.service', () => ({ dispatchNotification: jest.
 jest.mock('../../src/services/audit.service', () => ({ logAdminAction: jest.fn() }));
 jest.mock('../../src/services/storage.service', () => ({ uploadComplaintAttachment: jest.fn(), generateSignedReadUrl: jest.fn(), getAbsolutePath: jest.fn() }));
 jest.mock('../../src/utils/reference', () => ({ nextReference: jest.fn().mockResolvedValue('CMP-2026-0001'), createWithReference: jest.fn() }));
-jest.mock('../../src/modules/matching/matching.service', () => ({ computeRecommendationsForShipment: jest.fn(), isCargoCompatibleWithVehicle: jest.fn() }));
+jest.mock('../../src/modules/matching/matching.service', () => ({ computeRecommendationsForShipment: jest.fn(), recomputeForUsers: jest.fn(), isCargoCompatibleWithVehicle: jest.fn() }));
 
 const cargo = require('../../src/modules/cargo-owner/cargoOwner.controller');
 const driver = require('../../src/modules/driver/driver.controller');

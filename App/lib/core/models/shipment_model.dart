@@ -32,6 +32,9 @@ class ShipmentModel {
   final List<BidModel> bids;
   final BidModel? myBid;
   final int activeMilestoneIndex; // -1 before pickup, then 0 At Pickup .. 4 Delivered
+
+  /// On a matched load: it starts near where this driver's last trip ends (FR-RM-8).
+  final bool isReturnLoad;
   final double progressPercentage;
 
   const ShipmentModel({
@@ -62,6 +65,7 @@ class ShipmentModel {
     this.myBid,
     this.activeMilestoneIndex = -1,
     this.progressPercentage = 0,
+    this.isReturnLoad = false,
   });
 
   /// Reads a shipment from any of the backend's shipment payloads (list,
@@ -139,6 +143,7 @@ class ShipmentModel {
             ),
       activeMilestoneIndex: milestone,
       progressPercentage: milestone < 0 ? 0 : (milestone + 1) / 5,
+      isReturnLoad: asMap(json['recommendation'])['isReturnLoad'] == true,
     );
   }
 
@@ -176,6 +181,7 @@ class ShipmentModel {
       myBid: myBid,
       activeMilestoneIndex: status == null ? activeMilestoneIndex : milestoneIndexOf(status),
       progressPercentage: progressPercentage ?? this.progressPercentage,
+      isReturnLoad: isReturnLoad,
     );
   }
 

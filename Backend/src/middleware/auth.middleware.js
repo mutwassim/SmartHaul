@@ -41,6 +41,7 @@ async function authenticate(req, res, next) {
         email: true,
         accountStatus: true,
         tokenVersion: true,
+        serviceArea: true, // used by matching (FR-RM-4)
         preferredLanguage: true,
         driverFleetLink: {
           select: {

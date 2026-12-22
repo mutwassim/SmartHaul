@@ -3,6 +3,7 @@ const { encrypt, hashDeterministic, decrypt } = require('../../services/encrypti
 const { dispatchNotification } = require('../../services/fcm.service');
 const { successResponse, errorResponse } = require('../../utils/response');
 const { computeEmptyRunning, EMPTY_RUNNING_BASIS } = require('../../services/emptyRunning.service');
+const { recomputeForUsers, computeRemainingCapacity } = require('../matching/matching.service');
 const {
   ACCOUNT_STATUS,
   SHIPMENT_STATUS,
@@ -45,11 +46,26 @@ async function listVehicles(req, res, next) {
       orderBy: { createdAt: 'desc' },
     });
 
+    // Remaining load capacity: rated capacity less the cargo on its active shipments (FR-RM-9)
+    const activeTrips = vehicles.length
+      ? await prisma.trip.findMany({
+          where: { vehicleId: { in: vehicles.map((v) => v.id) }, shipment: { status: { in: ACTIVE_TRIP_STATUSES } } },
+          select: { vehicleId: true, shipment: { select: { cargoWeight: true } } },
+        })
+      : [];
+    const assignedWeights = new Map();
+    for (const trip of activeTrips) {
+      if (!assignedWeights.has(trip.vehicleId)) assignedWeights.set(trip.vehicleId, []);
+      assignedWeights.get(trip.vehicleId).push(trip.shipment.cargoWeight);
+    }
+
     const transformed = vehicles.map((v) => ({
       id: v.id,
       registrationNumber: decrypt(v.registrationNumberEncrypted, v.registrationNumberIv, v.registrationNumberTag),
       vehicleType: v.vehicleType,
       ratedCapacity: v.ratedCapacity,
+      remainingCapacity: computeRemainingCapacity(v.ratedCapacity, assignedWeights.get(v.id) || []),
+      assignedCargoTonnes: (assignedWeights.get(v.id) || []).reduce((sum, w) => sum + w, 0),
       model: v.model,
       year: v.year,
       availabilityStatus: v.availabilityStatus,
@@ -121,6 +137,8 @@ async function addVehicle(req, res, next) {
       },
     });
 
+    await recomputeForUsers([req.user.id]); // a new vehicle can take open shipments (FR-RM-11)
+
     return successResponse(
       res,
       {
@@ -186,6 +204,11 @@ async function updateVehicle(req, res, next) {
       return errorResponse(res, 'VEHICLE_CHANGED', 'The vehicle changed while you were editing it. Reload and try again.', 409);
     }
 
+    // Availability or the driver who drives it changes who is matched (FR-RM-11)
+    if (availabilityStatus !== undefined || defaultDriverId !== undefined) {
+      await recomputeForUsers([req.user.id, defaultDriverId, vehicle.defaultDriverId]);
+    }
+
     const updated = await prisma.vehicle.findUnique({ where: { id } });
     return successResponse(res, publicVehicle(updated), 'Vehicle updated successfully');
   } catch (error) {
@@ -230,6 +253,7 @@ async function deleteVehicle(req, res, next) {
         where: { id, ownerId: req.user.id },
         data: { availabilityStatus: 'INACTIVE', defaultDriverId: null },
       });
+      await recomputeForUsers([req.user.id]); // FR-RM-11
       return successResponse(
         res,
         { deactivated: true },
@@ -238,6 +262,7 @@ async function deleteVehicle(req, res, next) {
     }
 
     await prisma.vehicle.deleteMany({ where: { id, ownerId: req.user.id } });
+    await recomputeForUsers([req.user.id]); // FR-RM-11
 
     return successResponse(res, { deactivated: false }, 'Vehicle removed successfully');
   } catch (error) {
@@ -594,6 +619,8 @@ async function assignTripResources(req, res, next) {
     if (!trip) {
       return errorResponse(res, 'VEHICLE_UNAVAILABLE', 'Vehicle was taken by another booking a moment ago (BR-12).', 409);
     }
+
+    await recomputeForUsers([req.user.id, driverId]); // the vehicle and driver are now committed (FR-RM-11)
 
     // Notify Driver
     await dispatchNotification({
