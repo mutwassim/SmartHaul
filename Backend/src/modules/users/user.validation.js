@@ -1,11 +1,12 @@
 const { z } = require('zod');
-const { phoneSchema } = require('../auth/auth.validation');
+const { phoneSchema, emailSchema } = require('../auth/auth.validation');
 
 const DOCUMENT_TYPES = ['CNIC_FRONT', 'CNIC_BACK', 'DRIVING_LICENCE', 'VEHICLE_REGISTRATION', 'BUSINESS_REGISTRATION'];
 
 const updateProfileSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   phone: phoneSchema.optional(),
+  email: emailSchema.optional(),
   businessName: z.string().trim().max(150).optional(),
   businessAddress: z.string().trim().max(300).optional(),
   serviceArea: z.array(z.string().trim().min(1).max(60)).max(30).optional(),

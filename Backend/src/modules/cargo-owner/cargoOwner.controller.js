@@ -6,6 +6,7 @@ const { generateSignedReadUrl } = require('../../services/storage.service');
 const { getPaginationParams, buildPaginationMeta } = require('../../utils/pagination');
 const { isBidExpired, bidCutoff } = require('../../utils/bids');
 const { successResponse, errorResponse } = require('../../utils/response');
+const { refreshApproximateRoute } = require('../../services/routeRefresh.service');
 const { createWithReference } = require('../../utils/reference');
 const {
   VEHICLE_TYPES,
@@ -174,9 +175,22 @@ async function listMyShipments(req, res, next) {
     const { page, limit, skip } = getPaginationParams(req.query);
     const { status, isDraft } = req.query;
 
+    // History filters (FR-CO-18): Active means Booked to Delivered
+    const ACTIVE_HISTORY = [
+      SHIPMENT_STATUS.BOOKED,
+      SHIPMENT_STATUS.REACHED_PICKUP,
+      SHIPMENT_STATUS.CARGO_LOADED,
+      SHIPMENT_STATUS.IN_TRANSIT,
+      SHIPMENT_STATUS.REACHED_DESTINATION,
+      SHIPMENT_STATUS.DELIVERED,
+    ];
+    if (status && status !== 'ACTIVE' && !Object.values(SHIPMENT_STATUS).includes(status)) {
+      return errorResponse(res, 'INVALID_STATUS', 'Unknown shipment status filter', 400);
+    }
+
     const whereClause = {
       cargoOwnerId: req.user.id,
-      ...(status ? { status } : {}),
+      ...(status === 'ACTIVE' ? { status: { in: ACTIVE_HISTORY } } : status ? { status } : {}),
       ...(isDraft !== undefined ? { isDraft: isDraft === 'true' } : {}),
     };
 
@@ -196,13 +210,28 @@ async function listMyShipments(req, res, next) {
           paymentRecord: {
             select: { agreedFare: true, amountReceived: true, status: true },
           },
+          // The selected carrier shown in the history (FR-CO-18)
+          trip: {
+            select: { driverId: true, fleetOwnerId: true, driver: { select: { id: true, name: true } } },
+          },
         },
       }),
     ]);
 
+    const fleetIds = [...new Set(shipments.map((s) => s.trip && s.trip.fleetOwnerId).filter(Boolean))];
+    const fleets = fleetIds.length
+      ? await prisma.user.findMany({ where: { id: { in: fleetIds } }, select: { id: true, name: true, businessName: true } })
+      : [];
+    const fleetName = new Map(fleets.map((f) => [f.id, f.businessName || f.name]));
+
     const transformed = shipments.map((s) => ({
       ...s,
       activeBidsCount: s.bids.length,
+      carrier: s.trip
+        ? s.trip.fleetOwnerId
+          ? { type: 'FLEET', name: fleetName.get(s.trip.fleetOwnerId) || null, driverName: s.trip.driver?.name || null }
+          : { type: 'DRIVER', name: s.trip.driver?.name || null }
+        : null,
     }));
 
     return successResponse(
@@ -278,6 +307,9 @@ async function getShipmentById(req, res, next) {
     if (!isOwner && !isDriver && !isFleetOwner && !isAdmin) {
       return errorResponse(res, 'FORBIDDEN_ACCESS', 'You are not authorized to view this shipment', 403);
     }
+
+    // An approximate distance is replaced once routing answers again (FR-RT-5)
+    Object.assign(shipment, await refreshApproximateRoute(shipment));
 
     // Competing bids belong to the owner only; other parties see the winning bid (SEC-10)
     if (!isOwner && !isAdmin) {

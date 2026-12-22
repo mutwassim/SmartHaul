@@ -155,10 +155,14 @@ async function register(req, res, next) {
     });
 
     // 7. Dispatch welcome notification (FR-NC-1)
+    // Names the role registered and, for drivers and fleet owners, the steps that remain
+    const ROLE_LABEL = { CARGO_OWNER: 'cargo owner', DRIVER: 'driver', FLEET_OWNER: 'fleet owner' };
     const verificationNotice =
       role === ROLES.CARGO_OWNER
-        ? 'Welcome to SmartHaul! You can now create shipment requests.'
-        : 'Welcome to SmartHaul! Please upload your identity and vehicle documents to start bidding.';
+        ? 'Welcome to SmartHaul! Your cargo owner account is ready. You can now create shipment requests.'
+        : `Welcome to SmartHaul! Your ${ROLE_LABEL[role]} account has been created. Next steps: upload your identity` +
+          `${role === ROLES.DRIVER ? ', licence and vehicle' : ' and business'} documents, then an administrator reviews them. ` +
+          'You can bid once your account is verified.';
 
     await dispatchNotification({
       recipientId: newUser.id,

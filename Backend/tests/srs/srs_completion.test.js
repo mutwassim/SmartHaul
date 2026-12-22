@@ -340,3 +340,93 @@ describe('MOD-10 Security and Verification', () => {
     expect(blocked.body.error.code).toBe('ACCOUNT_SUSPENDED');
   });
 });
+
+describe('M1 and M2 completion', () => {
+  test('FR-CO-1: the cargo owner updates their email; a duplicate in the role or a bad format is refused', async () => {
+    const owner = await register('CARGO_OWNER', 'co1');
+    const other = await register('CARGO_OWNER', 'co1b');
+    const email = `srs_co1_new_${Date.now()}@haul.pk`;
+    const ok = await request(app).put(`${API}/users/me`).set(auth(owner.token)).send({ email: email.toUpperCase(), businessAddress: 'Plot 4, Sundar Estate, Lahore' });
+    expect(ok.status).toBe(200);
+    const me = await request(app).get(`${API}/users/me`).set(auth(owner.token));
+    expect(me.body.data.email).toBe(email);
+    expect(me.body.data.businessAddress).toBe('Plot 4, Sundar Estate, Lahore');
+    const dup = await request(app).put(`${API}/users/me`).set(auth(owner.token)).send({ email: other.body.email });
+    expect(dup.status).toBe(409);
+    expect(dup.body.error.code).toBe('EMAIL_ALREADY_EXISTS');
+    expect((await request(app).put(`${API}/users/me`).set(auth(owner.token)).send({ email: 'not-an-email' })).status).toBe(422);
+  });
+
+  test('FR-CO-18: history filters by Active (Booked to Delivered) and shows the selected carrier', async () => {
+    const job = await bookedJob();
+    const pending = await newShipment(job.owner);
+    const active = await request(app).get(`${API}/shipments?status=ACTIVE&limit=50`).set(auth(job.owner.token));
+    expect(active.status).toBe(200);
+    const ids = active.body.data.map((s) => s.id);
+    expect(ids).toContain(job.shipmentId);
+    expect(ids).not.toContain(pending);
+    const booked = active.body.data.find((s) => s.id === job.shipmentId);
+    expect(booked.carrier).toEqual({ type: 'DRIVER', name: job.driver.body.name });
+    expect(booked.paymentRecord.status).toBe('PENDING');
+    const onlyPending = await request(app).get(`${API}/shipments?status=PENDING&limit=50`).set(auth(job.owner.token));
+    expect(onlyPending.body.data.map((s) => s.id)).toEqual([pending]);
+    expect((await request(app).get(`${API}/shipments?status=SOMETHING`).set(auth(job.owner.token))).status).toBe(400);
+  });
+
+  test('FR-DR-5, FR-RT-3: a matched driver opens the load with all eight details; others cannot', async () => {
+    const owner = await register('CARGO_OWNER', 'dr5');
+    const driver = await verifiedDriver('dr5d');
+    const id = await newShipment(owner, { cargoDimensions: '4 x 2 x 2 m' });
+    const res = await request(app).get(`${API}/driver/matched-shipments/${id}`).set(auth(driver.token));
+    expect(res.status).toBe(200);
+    const d = res.body.data;
+    for (const key of ['pickupAddress', 'dropoffAddress', 'cargoType', 'cargoWeight', 'cargoDimensions', 'requiredVehicleType', 'expectedDeliveryDate', 'distanceKm']) {
+      expect(d[key]).toBeDefined();
+    }
+    expect(d.cargoDimensions).toBe('4 x 2 x 2 m');
+    expect(typeof d.isDistanceApproximate).toBe('boolean');
+    expect('routePolyline' in d).toBe(true);
+
+    // A driver whose truck cannot carry the load is not matched and cannot open it
+    const small = await register('DRIVER', 'dr5s');
+    await verify(small);
+    await giveVehicle(small.id, { ratedCapacity: 1 });
+    await prisma.user.update({ where: { id: small.id }, data: { isAcceptingBids: true } });
+    expect((await request(app).get(`${API}/driver/matched-shipments/${id}`).set(auth(small.token))).status).toBe(404);
+
+    // With Accepting bids off the load is not shown (FR-DR-19)
+    await prisma.user.update({ where: { id: driver.id }, data: { isAcceptingBids: false } });
+    expect((await request(app).get(`${API}/driver/matched-shipments/${id}`).set(auth(driver.token))).status).toBe(403);
+  });
+
+  test('FR-DR-16: earnings are the amounts recorded as received for trips completed in the period', async () => {
+    const job = await bookedJob();
+    await deliver(job);
+    expect((await confirm(job.owner, job.shipmentId)).status).toBe(200);
+    const paid = await request(app).post(`${API}/payments/${job.payment.id}/status`).set(auth(job.driver.token)).send({ status: 'PARTIAL', amountReceived: 15000 });
+    expect(paid.status).toBe(200);
+
+    const all = await request(app).get(`${API}/driver/earnings`).set(auth(job.driver.token));
+    expect(all.status).toBe(200);
+    expect(all.body.data.totalCompletedTrips).toBe(1);
+    expect(all.body.data.totalEarningsPKR).toBe(15000);
+    expect(all.body.data.pendingSettlementPKR).toBe(job.bid.proposedFare - 15000);
+
+    const future = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+    const none = await request(app).get(`${API}/driver/earnings?from=${future}`).set(auth(job.driver.token));
+    expect(none.body.data.totalCompletedTrips).toBe(0);
+    expect(none.body.data.totalEarningsPKR).toBe(0);
+    expect((await request(app).get(`${API}/driver/earnings?from=yesterday`).set(auth(job.driver.token))).status).toBe(400);
+  });
+
+  test('FR-NC-1: the welcome notification names the role and the remaining verification steps', async () => {
+    const driver = await register('DRIVER', 'nc1');
+    const note = await prisma.notification.findFirst({ where: { recipientId: driver.id, type: 'REGISTRATION_CONFIRMED' } });
+    expect(note.message).toMatch(/driver account/);
+    expect(note.message).toMatch(/upload/);
+    expect(note.message).toMatch(/administrator/);
+    const owner = await register('CARGO_OWNER', 'nc1o');
+    const ownerNote = await prisma.notification.findFirst({ where: { recipientId: owner.id, type: 'REGISTRATION_CONFIRMED' } });
+    expect(ownerNote.message).toMatch(/cargo owner account/);
+  });
+});

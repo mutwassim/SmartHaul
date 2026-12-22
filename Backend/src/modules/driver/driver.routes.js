@@ -47,6 +47,7 @@ router.post(
 
 // Matched load discovery (requires verified account, BR-3)
 router.get('/matched-shipments', canBid, requireVerifiedAccount, driverController.getMatchedShipments);
+router.get('/matched-shipments/:id', canBid, requireVerifiedAccount, driverController.getMatchedShipmentDetail);
 
 // Bidding (requires verified account, BR-3)
 router.post(

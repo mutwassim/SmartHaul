@@ -9,6 +9,8 @@ const {
 const { uploadProofOfDelivery, generateSignedReadUrl } = require('../../services/storage.service');
 const { dispatchNotification } = require('../../services/fcm.service');
 const { successResponse, errorResponse } = require('../../utils/response');
+const { refreshApproximateRoute } = require('../../services/routeRefresh.service');
+const { parsePeriod } = require('../../utils/period');
 const {
   BID_STATUS,
   SHIPMENT_STATUS,
@@ -32,6 +34,48 @@ async function getMatchedShipments(req, res, next) {
     }
     const shipments = await getMatchedShipmentsForUser(req.user);
     return successResponse(res, shipments, 'Matched shipments retrieved');
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * One matched load with everything a driver needs before quoting a fare, including the route (FR-DR-5, FR-RT-3).
+ * Only a load in the caller's own matched list, or one they have already bid on, can be opened.
+ */
+async function getMatchedShipmentDetail(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (req.user.role === ROLES.DRIVER) {
+      const me = await prisma.user.findUnique({ where: { id: req.user.id }, select: { isAcceptingBids: true } });
+      if (me && me.isAcceptingBids === false) {
+        return errorResponse(res, 'ACCEPTING_BIDS_OFF', 'Switch on Accepting bids to view loads (FR-DR-19).', 403);
+      }
+    }
+    const matched = (await getMatchedShipmentsForUser(req.user)).find((s) => s.id === id);
+    const myBid = matched
+      ? matched.myBid
+      : await prisma.bid.findFirst({
+          where: { shipmentId: id, bidderId: req.user.id },
+          select: { id: true, proposedFare: true, status: true },
+          orderBy: { createdAt: 'desc' },
+        });
+    if (!matched && !myBid) {
+      return errorResponse(res, 'LOAD_NOT_AVAILABLE', 'This load is not in your matched list.', 404);
+    }
+
+    const shipment = await prisma.shipment.findUnique({
+      where: { id },
+      include: { cargoOwner: { select: { id: true, name: true, avgRating: true } } },
+    });
+    if (!shipment) return errorResponse(res, 'SHIPMENT_NOT_FOUND', 'Shipment not found', 404);
+
+    const routed = await refreshApproximateRoute(shipment);
+    return successResponse(
+      res,
+      { ...routed, myBid: myBid || null, recommendation: matched ? matched.recommendation : null },
+      'Load retrieved'
+    );
   } catch (error) {
     next(error);
   }
@@ -839,11 +883,18 @@ async function listMyPenalties(req, res, next) {
  */
 async function getEarningsSummary(req, res, next) {
   try {
+    // Earnings over a chosen period of completion dates (FR-DR-16)
+    const period = parsePeriod(req.query);
+    if (period.error) return errorResponse(res, 'INVALID_PERIOD', period.error, 400);
+
     const trips = await prisma.trip.findMany({
       where: {
         driverId: req.user.id,
         fleetOwnerId: null, // An employee driver is not the payee: the fleet's fare is not theirs to see (C-09)
-        shipment: { status: SHIPMENT_STATUS.COMPLETED },
+        shipment: {
+          status: SHIPMENT_STATUS.COMPLETED,
+          ...(period.range ? { completedAt: period.range } : {}),
+        },
       },
       include: {
         shipment: {
@@ -856,11 +907,13 @@ async function getEarningsSummary(req, res, next) {
     let totalEarned = 0;
     let pendingSettlement = 0;
 
+    // Earnings are what the driver has recorded as received, not the fares agreed (FR-DR-16)
     trips.forEach((t) => {
       const fare = t.agreedFare || 0;
-      totalEarned += fare;
-      if (t.shipment.paymentRecord && t.shipment.paymentRecord.status !== 'PAID') {
-        pendingSettlement += fare - (t.shipment.paymentRecord.amountReceived || 0);
+      const received = (t.shipment.paymentRecord && t.shipment.paymentRecord.amountReceived) || 0;
+      totalEarned += received;
+      if (!t.shipment.paymentRecord || t.shipment.paymentRecord.status !== 'PAID') {
+        pendingSettlement += Math.max(fare - received, 0);
       }
     });
 
@@ -871,6 +924,7 @@ async function getEarningsSummary(req, res, next) {
         totalEarningsPKR: totalEarned,
         pendingSettlementPKR: pendingSettlement,
         recentTrips: trips.slice(0, 20),
+        period: { from: req.query.from || null, to: req.query.to || null },
       },
       'Earnings summary retrieved'
     );
@@ -968,6 +1022,7 @@ async function reportLivePosition(req, res, next) {
 }
 
 module.exports = {
+  getMatchedShipmentDetail,
   setAvailability,
   reportLivePosition,
   listMyPenalties,

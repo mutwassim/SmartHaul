@@ -62,7 +62,7 @@ async function getProfile(req, res, next) {
  */
 async function updateProfile(req, res, next) {
   try {
-    const { name, phone, businessName, businessAddress, serviceArea, preferredLanguage } = req.body;
+    const { name, phone, email, businessName, businessAddress, serviceArea, preferredLanguage } = req.body;
 
     // If phone is updated, check uniqueness within role (BR-1)
     if (phone && phone !== req.user.phone) {
@@ -71,6 +71,17 @@ async function updateProfile(req, res, next) {
       });
       if (existing) {
         return errorResponse(res, 'PHONE_ALREADY_EXISTS', 'Phone number is already registered by another account in this role', 409);
+      }
+    }
+
+    // An email already used in this role is refused (FR-CO-1, BR-1)
+    if (email && email !== req.user.email) {
+      const taken = await prisma.user.findFirst({
+        where: { email, role: req.user.role, NOT: { id: req.user.id } },
+        select: { id: true },
+      });
+      if (taken) {
+        return errorResponse(res, 'EMAIL_ALREADY_EXISTS', 'Email address is already registered by another account in this role', 409);
       }
     }
 
@@ -87,6 +98,7 @@ async function updateProfile(req, res, next) {
         ...(needsReverification ? { accountStatus: ACCOUNT_STATUS.PENDING } : {}),
         ...(name ? { name } : {}),
         ...(phone ? { phone } : {}),
+        ...(email ? { email } : {}),
         ...(businessName !== undefined ? { businessName } : {}),
         ...(businessAddress !== undefined ? { businessAddress } : {}),
         ...(serviceArea ? { serviceArea } : {}),
