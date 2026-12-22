@@ -1,14 +1,11 @@
 const { z } = require('zod');
-const { passwordRegex, phoneSchema, emailSchema } = require('../auth/auth.validation');
+const { passwordSchema, phoneSchema, emailSchema } = require('../auth/auth.validation');
 
 const provisionAdminSchema = z.object({
   name: z.string().min(2, 'Name is required'),
   email: emailSchema,
   phone: phoneSchema,
-  password: z.string().regex(
-    passwordRegex,
-    'Password must be at least 8 characters and contain an uppercase letter, a lowercase letter, a number and a special character'
-  ),
+  password: passwordSchema,
 });
 
 const verificationDecisionSchema = z.object({

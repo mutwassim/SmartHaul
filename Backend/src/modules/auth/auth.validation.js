@@ -8,6 +8,24 @@ const cnicRegex = /^[0-9]{5}-[0-9]{7}-[0-9]{1}$/;
 const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
 
 /**
+ * Password policy that names each condition the password fails, not only the whole rule (FR-SV-3, SEC-1).
+ * Accepts exactly what passwordRegex accepts.
+ */
+const PASSWORD_CONDITIONS = [
+  [(p) => p.length >= 8, 'Password must be at least 8 characters long'],
+  [(p) => /[A-Z]/.test(p), 'Password must contain an uppercase letter'],
+  [(p) => /[a-z]/.test(p), 'Password must contain a lowercase letter'],
+  [(p) => /\d/.test(p), 'Password must contain a number'],
+  [(p) => /[@$!%*?&#^()_+\-=\[\]{};':"\\|,.<>\/?]/.test(p), 'Password must contain a special character'],
+];
+
+const passwordSchema = z.string().superRefine((p, ctx) => {
+  for (const [ok, message] of PASSWORD_CONDITIONS) {
+    if (!ok(p)) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+  }
+});
+
+/**
  * Canonical forms so the same person is never stored twice (BR-1):
  * emails are lower-case, Pakistani numbers use the +92 format.
  */
@@ -42,10 +60,7 @@ const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   phone: phoneSchema,
   email: emailSchema,
-  password: z.string().regex(
-    passwordRegex,
-    'Password must be at least 8 characters and contain at least one uppercase letter, one lowercase letter, one number, and one special character (SEC-1)'
-  ),
+  password: passwordSchema,
   cnicNumber: z.string().regex(cnicRegex, 'CNIC must follow format XXXXX-XXXXXXX-X (e.g. 37405-1234567-1)').optional(),
   businessName: z.string().optional(),
   businessAddress: z.string().optional(),
@@ -70,10 +85,7 @@ const passwordRecoveryRequestSchema = z.object({
 
 const passwordResetSchema = z.object({
   token: z.string().min(1, 'Reset token is required'),
-  newPassword: z.string().regex(
-    passwordRegex,
-    'Password must be at least 8 characters and contain at least one uppercase letter, one lowercase letter, one number, and one special character'
-  ),
+  newPassword: passwordSchema,
 });
 
 module.exports = {
@@ -82,6 +94,7 @@ module.exports = {
   passwordRecoveryRequestSchema,
   passwordResetSchema,
   passwordRegex,
+  passwordSchema,
   normalizePhone,
   normalizeIdentifier,
   phoneSchema,

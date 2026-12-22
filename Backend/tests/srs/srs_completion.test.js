@@ -40,6 +40,15 @@ describe('MOD-10 Security and Verification', () => {
     expect((await request(app).get(`${API}/admin/auth-logs`).set(auth(owner.token))).status).toBe(403);
   });
 
+  test('FR-SV-3: a weak password is refused and each unmet condition is named', async () => {
+    const res = await request(app).post(`${API}/auth/register`).send({
+      role: 'CARGO_OWNER', name: 'SRS sv3', email: `srs_sv3_${Date.now()}@haul.pk`, phone: '+923001112233', password: 'weakpass1',
+    });
+    expect(res.status).toBe(422);
+    const messages = res.body.error.details.filter((d) => d.field === 'password').map((d) => d.message);
+    expect(messages).toEqual(['Password must contain an uppercase letter', 'Password must contain a special character']);
+  });
+
   test('FR-SV-7: a suspended user can view their own shipments, payments and complaints but cannot act', async () => {
     const owner = await register('CARGO_OWNER', 'sv7o');
     const shipmentId = await newShipment(owner);
