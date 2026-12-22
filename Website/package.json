@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "start:test": "node ../SE442_Testing/scripts/start_test.js website",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
