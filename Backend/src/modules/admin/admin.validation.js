@@ -23,11 +23,15 @@ const issueResetTokenSchema = z.object({
 });
 
 const resolveComplaintSchema = z.object({
-  decision: z.enum(['RESOLVED', 'REJECTED']),
-  adminRemarks: z.string().min(3, 'Admin written remarks are required (FR-AD-10)'),
+  // UNDER_REVIEW takes a Pending complaint up; RESOLVED and REJECTED close it (FR-AD-10)
+  decision: z.enum(['UNDER_REVIEW', 'RESOLVED', 'REJECTED']),
+  adminRemarks: z.string().trim().optional(),
   adjustedFare: z.number().positive().optional(),
   adjustedPaymentStatus: z.enum(['PENDING', 'PARTIAL', 'PAID']).optional(),
   waivePenalty: z.boolean().optional(), // Cancellation disputes only: lifts the no-show penalty
+}).refine((b) => b.decision === 'UNDER_REVIEW' || (b.adminRemarks && b.adminRemarks.length >= 3), {
+  message: 'Written remarks are required to resolve or reject a complaint (FR-AD-10)',
+  path: ['adminRemarks'],
 });
 
 const broadcastAnnouncementSchema = z.object({

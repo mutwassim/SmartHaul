@@ -6,6 +6,7 @@ import { DataTable, Column } from '../../../components/ui/DataTable';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
 import { Complaint } from '../../../types';
+import { assetUrl } from '../../../services/api';
 import { AlertTriangle, CheckCircle, XCircle, Scale, DollarSign, MessageSquare } from 'lucide-react';
 
 export default function ComplaintsPage() {
@@ -17,6 +18,8 @@ export default function ComplaintsPage() {
   const [adminRemarks, setAdminRemarks] = useState('');
   const [adjustedFare, setAdjustedFare] = useState<number | ''>('');
   const [adjustedPaymentStatus, setAdjustedPaymentStatus] = useState<'PENDING' | 'PARTIAL' | 'PAID'>('PAID');
+  // A payment record is changed only when the administrator asks for it (FR-AD-11)
+  const [adjustPayment, setAdjustPayment] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -39,12 +42,15 @@ export default function ComplaintsPage() {
     setSelectedComplaint(complaint);
     setAdminRemarks('');
     setAdjustedFare('');
+    setAdjustPayment(false);
     setErrorMessage(null);
     setIsResolveModalOpen(true);
   };
 
-  const handleResolve = async (decision: 'RESOLVED' | 'REJECTED') => {
-    if (!adminRemarks.trim()) {
+  const isOpen = (c: Complaint | null) => !!c && (c.status === 'PENDING' || c.status === 'UNDER_REVIEW');
+
+  const handleResolve = async (decision: 'UNDER_REVIEW' | 'RESOLVED' | 'REJECTED') => {
+    if (decision !== 'UNDER_REVIEW' && !adminRemarks.trim()) {
       setErrorMessage('Written remarks are mandatory for complaint decision (FR-AD-10).');
       return;
     }
@@ -53,12 +59,13 @@ export default function ComplaintsPage() {
     setErrorMessage(null);
 
     try {
+      // Adjustments go only with a Resolved payment dispute, and only when ticked (FR-AD-10, FR-AD-11)
+      const adjusting = decision === 'RESOLVED' && selectedComplaint?.category === 'PAYMENT_DISPUTE' && adjustPayment;
       await api.post(`/admin/complaints/${selectedComplaint?.id}/resolve`, {
         decision,
-        adminRemarks,
-        adjustedFare: adjustedFare !== '' ? Number(adjustedFare) : undefined,
-        adjustedPaymentStatus:
-          selectedComplaint?.category === 'PAYMENT_DISPUTE' ? adjustedPaymentStatus : undefined,
+        adminRemarks: adminRemarks.trim() || undefined,
+        adjustedFare: adjusting && adjustedFare !== '' ? Number(adjustedFare) : undefined,
+        adjustedPaymentStatus: adjusting ? adjustedPaymentStatus : undefined,
       });
 
       setIsResolveModalOpen(false);
@@ -130,7 +137,7 @@ export default function ComplaintsPage() {
           onClick={() => handleOpenArbitration(item)}
         >
           <Scale size={14} />
-          <span>Arbitrate Dispute</span>
+          <span>{isOpen(item) ? 'Arbitrate' : 'View Decision'}</span>
         </button>
       ),
     },
@@ -197,10 +204,33 @@ export default function ComplaintsPage() {
                   {selectedComplaint.description}
                 </p>
               </div>
+              {/* Attachments, opened through signed links (FR-AD-9) */}
+              {selectedComplaint.signedAttachmentUrls && selectedComplaint.signedAttachmentUrls.length > 0 && (
+                <div style={{ marginTop: '8px' }}>
+                  <span style={{ color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Attachments:</span>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {selectedComplaint.signedAttachmentUrls.map((url, i) => (
+                      <a key={url} href={assetUrl(url)} target="_blank" rel="noopener noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={assetUrl(url)}
+                          alt={`Attachment ${i + 1}`}
+                          style={{ width: '96px', height: '96px', objectFit: 'cover', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)' }}
+                        />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Status: </span>
+                <strong>{selectedComplaint.status.replace(/_/g, ' ')}</strong>
+                {selectedComplaint.adminRemarks ? ` · ${selectedComplaint.adminRemarks}` : ''}
+              </div>
             </div>
 
             {/* If Payment Dispute, Show Fare Adjustment Control (FR-AD-11, BR-23) */}
-            {selectedComplaint.category === 'PAYMENT_DISPUTE' && (
+            {selectedComplaint.category === 'PAYMENT_DISPUTE' && isOpen(selectedComplaint) && (
               <div
                 style={{
                   border: '1px solid rgba(245, 158, 11, 0.3)',
@@ -212,6 +242,11 @@ export default function ComplaintsPage() {
                 <h4 style={{ fontSize: '0.85rem', color: 'var(--accent-amber)', marginBottom: '8px' }}>
                   Payment Dispute Resolution & Fare Amendment (FR-AD-11)
                 </h4>
+                <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.8rem', marginBottom: '8px' }}>
+                  <input type="checkbox" checked={adjustPayment} onChange={(e) => setAdjustPayment(e.target.checked)} />
+                  Correct the payment record when resolving (leave unticked to only lift the freeze)
+                </label>
+                {adjustPayment && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
@@ -240,6 +275,7 @@ export default function ComplaintsPage() {
                     </select>
                   </div>
                 </div>
+                )}
               </div>
             )}
 
@@ -250,6 +286,7 @@ export default function ComplaintsPage() {
             )}
 
             {/* Written Remarks (FR-AD-10) */}
+            {isOpen(selectedComplaint) && (
             <div>
               <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
                 Administrator Resolution Remarks (Visible to both parties, FR-AD-10)
@@ -262,9 +299,22 @@ export default function ComplaintsPage() {
                 onChange={(e) => setAdminRemarks(e.target.value)}
               />
             </div>
+            )}
 
-            {/* Action Buttons */}
+            {/* Action Buttons: a closed complaint cannot be decided again (FR-AD-10) */}
+            {isOpen(selectedComplaint) && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-color)' }}>
+              {selectedComplaint.status === 'PENDING' && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={isProcessing}
+                  onClick={() => handleResolve('UNDER_REVIEW')}
+                >
+                  <MessageSquare size={16} />
+                  <span>Take Under Review</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-danger"
@@ -282,9 +332,10 @@ export default function ComplaintsPage() {
                 onClick={() => handleResolve('RESOLVED')}
               >
                 <CheckCircle size={16} />
-                <span>Resolve & Unfreeze Payment</span>
+                <span>{selectedComplaint.category === 'PAYMENT_DISPUTE' ? 'Resolve & Unfreeze Payment' : 'Resolve Complaint'}</span>
               </button>
             </div>
+            )}
           </div>
         )}
       </Modal>

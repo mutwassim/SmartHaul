@@ -19,6 +19,8 @@ async function getPlatformSummary(req, res, next) {
       activeTrips,
       completedShipments,
       openComplaints,
+      usersByRoleStatus,
+      shipmentsByStatus,
     ] = await Promise.all([
       prisma.user.count({ where: { role: ROLES.CARGO_OWNER } }),
       prisma.user.count({ where: { role: ROLES.DRIVER } }),
@@ -28,7 +30,18 @@ async function getPlatformSummary(req, res, next) {
       prisma.trip.count({ where: { isTrackingActive: true } }),
       prisma.shipment.count({ where: { status: SHIPMENT_STATUS.COMPLETED } }),
       prisma.complaint.count({ where: { status: { in: ['PENDING', 'UNDER_REVIEW'] } } }),
+      prisma.user.groupBy({ by: ['role', 'accountStatus'], _count: { _all: true } }),
+      prisma.shipment.groupBy({ by: ['status'], where: { isDraft: false }, _count: { _all: true } }),
     ]);
+
+    // Counts by role and status and by shipment status, each linked to its list on the dashboard (FR-AD-12)
+    const byRoleStatus = {};
+    for (const row of usersByRoleStatus) {
+      byRoleStatus[row.role] = byRoleStatus[row.role] || {};
+      byRoleStatus[row.role][row.accountStatus] = row._count._all;
+    }
+    const byShipmentStatus = {};
+    for (const row of shipmentsByStatus) byShipmentStatus[row.status] = row._count._all;
 
     return successResponse(
       res,
@@ -38,6 +51,7 @@ async function getPlatformSummary(req, res, next) {
           drivers: totalDrivers,
           fleetOwners: totalFleetOwners,
           pendingVerifications,
+          byRoleAndStatus: byRoleStatus,
         },
         vehicles: {
           total: totalVehicles,
@@ -45,6 +59,7 @@ async function getPlatformSummary(req, res, next) {
         shipments: {
           activeTrips,
           completedDeliveries: completedShipments,
+          byStatus: byShipmentStatus,
         },
         complaints: {
           open: openComplaints,

@@ -39,6 +39,7 @@ export const Sidebar: React.FC = () => {
     { label: t('users'), href: '/admin/users', icon: Users },
     { label: t('audit_logs'), href: '/admin/audit-logs', icon: ScrollText },
     { label: t('announcements'), href: '/admin/announcements', icon: Megaphone },
+    { label: t('payments'), href: '/admin/payments', icon: CreditCard },
     { label: t('analytics'), href: '/admin/analytics', icon: BarChart3 },
   ];
 

@@ -35,13 +35,30 @@ export default function UsersManagementPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Filters; the dashboard links here with ?role= and ?status= (FR-AD-12)
+  const [roleFilter, setRoleFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [filtersReady, setFiltersReady] = useState(false);
+
   useEffect(() => {
-    fetchUsers();
+    const params = new URLSearchParams(window.location.search);
+    setRoleFilter(params.get('role') || '');
+    setStatusFilter(params.get('status') || '');
+    setFiltersReady(true);
   }, []);
 
+  useEffect(() => {
+    if (filtersReady) fetchUsers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtersReady, roleFilter, statusFilter]);
+
   const fetchUsers = async () => {
+    setIsLoading(true);
     try {
-      const data = await api.get<User[]>('/admin/users?limit=100');
+      const query = new URLSearchParams({ limit: '100' });
+      if (roleFilter) query.set('role', roleFilter);
+      if (statusFilter) query.set('accountStatus', statusFilter);
+      const data = await api.get<User[]>(`/admin/users?${query.toString()}`);
       setUsers(data || []);
     } catch (err) {
       console.error('Error fetching users:', err);
@@ -160,7 +177,16 @@ export default function UsersManagementPage() {
       header: 'Account Status',
       accessor: 'accountStatus',
       sortable: true,
-      render: (item) => <StatusBadge status={item.accountStatus} size="sm" />,
+      render: (item) => (
+        <div>
+          <StatusBadge status={item.accountStatus} size="sm" />
+          {item.activeTripShipment && (
+            <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+              On trip {item.activeTripShipment}
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       header: 'Actions',
@@ -216,6 +242,30 @@ export default function UsersManagementPage() {
         </button>
       </div>
 
+      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
+          Role
+          <select className="form-select" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+            <option value="">All roles</option>
+            <option value="CARGO_OWNER">Cargo owner</option>
+            <option value="DRIVER">Driver</option>
+            <option value="FLEET_OWNER">Fleet owner</option>
+            <option value="ADMIN">Administrator</option>
+          </select>
+        </label>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
+          Account Status
+          <select className="form-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="PENDING">Pending</option>
+            <option value="VERIFIED">Verified</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="SUSPENDED">Suspended</option>
+          </select>
+        </label>
+      </div>
+
       <DataTable
         columns={columns}
         data={users}
@@ -232,6 +282,13 @@ export default function UsersManagementPage() {
         maxWidth="500px"
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Check for a trip in progress before suspending (FR-AD-5) */}
+          {newStatus === 'SUSPENDED' && selectedUser?.activeTripShipment && (
+            <div style={{ padding: '10px', backgroundColor: 'var(--accent-amber-bg)', color: 'var(--accent-amber)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
+              <strong>Trip in progress:</strong> shipment {selectedUser.activeTripShipment}. Suspension signs this user out, so the
+              trip cannot be updated until the account is reinstated.
+            </div>
+          )}
           <div>
             <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Target Status

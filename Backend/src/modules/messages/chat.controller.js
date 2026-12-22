@@ -37,9 +37,11 @@ async function getShipmentMessages(req, res, next) {
       return errorResponse(res, 'SHIPMENT_NOT_FOUND', 'Shipment not found', 404);
     }
 
-    // Access control: the parties to the booking, or an administrator investigating a complaint (FR-NC-11)
+    // Access control: the parties to the booking, or an administrator investigating a complaint (FR-NC-11, FR-AD-7)
     const { members } = threadParties(shipment);
-    const isAdmin = req.user.role === ROLES.ADMIN;
+    const isAdmin =
+      req.user.role === ROLES.ADMIN &&
+      (await prisma.complaint.count({ where: { shipmentId, status: { in: ['PENDING', 'UNDER_REVIEW'] } } })) > 0;
 
     if (!members.has(req.user.id) && !isAdmin) {
       return errorResponse(

@@ -18,6 +18,9 @@ const {
 } = require('../../config/constants');
 
 const COMPLAINT_STATUSES = ['PENDING', 'UNDER_REVIEW', 'RESOLVED', 'REJECTED', 'WITHDRAWN'];
+// From booking until delivery the shipment is in progress (FR-AD-5, FR-AD-8)
+const ACTIVE_SHIPMENT_STATUSES = ['BOOKED', 'REACHED_PICKUP', 'CARGO_LOADED', 'IN_TRANSIT', 'REACHED_DESTINATION'];
+const WINDOW_UNITS = { days: 1, months: 30, years: 365 };
 const OPEN_COMPLAINT_STATUSES = ['PENDING', 'UNDER_REVIEW'];
 
 /**
@@ -474,7 +477,24 @@ async function listUsers(req, res, next) {
       }),
     ]);
 
-    return successResponse(res, users, 'Users retrieved', 200, buildPaginationMeta(total, page, limit));
+    // Tell the administrator before suspending someone whose trip is in progress (FR-AD-5)
+    const ids = users.map((u) => u.id);
+    const busy = ids.length
+      ? await prisma.trip.findMany({
+          where: {
+            OR: [{ driverId: { in: ids } }, { fleetOwnerId: { in: ids } }],
+            shipment: { status: { in: ACTIVE_SHIPMENT_STATUSES } },
+          },
+          select: { driverId: true, fleetOwnerId: true, shipment: { select: { shipmentNumber: true } } },
+        })
+      : [];
+    const activeTrip = new Map();
+    for (const t of busy) {
+      for (const id of [t.driverId, t.fleetOwnerId]) if (id && !activeTrip.has(id)) activeTrip.set(id, t.shipment.shipmentNumber);
+    }
+    const withTrips = users.map((u) => ({ ...u, activeTripShipment: activeTrip.get(u.id) || null }));
+
+    return successResponse(res, withTrips, 'Users retrieved', 200, buildPaginationMeta(total, page, limit));
   } catch (error) {
     next(error);
   }
@@ -543,28 +563,36 @@ async function listAuthLogs(req, res, next) {
 }
 
 /**
- * Monitor exceptional shipments (delayed, unassigned, disputed)
+ * Shipments that need attention: delayed beyond the expected delivery date while still in progress,
+ * cancelled within a chosen window, or with an open complaint or payment dispute. Each row says why.
+ * Window: ?cancelledWithin=<n>&unit=days|months|years (default 30 days).
  * Requirement: FR-AD-8
  */
 async function getExceptionalShipments(req, res, next) {
   try {
     const now = new Date();
+    const amount = req.query.cancelledWithin === undefined ? 30 : Number(req.query.cancelledWithin);
+    const unit = req.query.unit === undefined ? 'days' : String(req.query.unit);
+    if (!Number.isInteger(amount) || amount < 1 || amount > 3650 || !WINDOW_UNITS[unit]) {
+      return errorResponse(
+        res,
+        'INVALID_WINDOW',
+        'cancelledWithin must be a whole number from 1 and unit one of days, months or years',
+        400
+      );
+    }
+    const since = new Date(now);
+    if (unit === 'days') since.setDate(since.getDate() - amount);
+    else if (unit === 'months') since.setMonth(since.getMonth() - amount);
+    else since.setFullYear(since.getFullYear() - amount);
 
-    // 1. Delayed shipments: IN_TRANSIT and delivery date in past
-    // 2. Unassigned shipments: BOOKED with no driver assigned
-    // 3. Disputed shipments: Open complaints
     const shipments = await prisma.shipment.findMany({
       where: {
         OR: [
-          {
-            status: { in: [SHIPMENT_STATUS.IN_TRANSIT, SHIPMENT_STATUS.BOOKED] },
-            expectedDeliveryDate: { lt: now },
-          },
-          {
-            complaints: {
-              some: { status: { in: ['PENDING', 'UNDER_REVIEW'] } },
-            },
-          },
+          { status: { in: ACTIVE_SHIPMENT_STATUSES }, expectedDeliveryDate: { lt: now } },
+          { status: SHIPMENT_STATUS.CANCELLED, updatedAt: { gte: since } },
+          { complaints: { some: { status: { in: OPEN_COMPLAINT_STATUSES } } } },
+          { paymentRecord: { isFrozen: true } },
         ],
       },
       include: {
@@ -575,14 +603,26 @@ async function getExceptionalShipments(req, res, next) {
             vehicle: true,
           },
         },
-        complaints: { where: { status: { in: ['PENDING', 'UNDER_REVIEW'] } } },
+        complaints: { where: { status: { in: OPEN_COMPLAINT_STATUSES } } },
+        paymentRecord: { select: { isFrozen: true, status: true, agreedFare: true } },
       },
       orderBy: { updatedAt: 'desc' },
-      take: 100,
+      take: 200,
       omit: { routePolyline: true }, // C-33
     });
 
-    return successResponse(res, shipments, 'Exceptional shipments retrieved (FR-AD-8)');
+    const withReasons = shipments.map((s) => {
+      const reasons = [];
+      if (ACTIVE_SHIPMENT_STATUSES.includes(s.status) && s.expectedDeliveryDate < now) reasons.push('DELAYED');
+      if (s.status === SHIPMENT_STATUS.CANCELLED) reasons.push('CANCELLED');
+      if (s.complaints.some((c) => c.category !== COMPLAINT_CATEGORIES.PAYMENT_DISPUTE)) reasons.push('OPEN_COMPLAINT');
+      if (s.complaints.some((c) => c.category === COMPLAINT_CATEGORIES.PAYMENT_DISPUTE) || (s.paymentRecord && s.paymentRecord.isFrozen)) {
+        reasons.push('PAYMENT_DISPUTE');
+      }
+      return { ...s, exceptionReasons: reasons };
+    });
+
+    return successResponse(res, withReasons, `Exceptional shipments retrieved; cancelled since ${since.toISOString()} (FR-AD-8)`);
   } catch (error) {
     next(error);
   }
@@ -624,9 +664,15 @@ async function listComplaints(req, res, next) {
       }),
     ]);
 
+    // Attachments are opened through short-lived signed links (FR-AD-9, SEC-8)
+    const withAttachments = complaints.map((c) => ({
+      ...c,
+      signedAttachmentUrls: (c.attachmentKeys || []).map((k) => generateSignedReadUrl(k)),
+    }));
+
     return successResponse(
       res,
-      complaints,
+      withAttachments,
       'Complaints retrieved',
       200,
       buildPaginationMeta(total, page, limit)
@@ -664,6 +710,43 @@ async function resolveComplaint(req, res, next) {
         `This complaint is already ${complaint.status} and cannot be resolved again.`,
         409
       );
+    }
+
+    // Taking a complaint under review: no outcome yet, so no adjustment and the freeze stays (FR-AD-10)
+    if (decision === 'UNDER_REVIEW') {
+      if (complaint.status !== 'PENDING') {
+        return errorResponse(res, 'ALREADY_UNDER_REVIEW', 'This complaint is already under review.', 409);
+      }
+      if (adjustedFare !== undefined || adjustedPaymentStatus !== undefined || waivePenalty === true) {
+        return errorResponse(res, 'ADJUSTMENT_NOT_ALLOWED', 'Adjustments are made only when resolving the complaint.', 400);
+      }
+      const moved = await prisma.complaint.updateMany({
+        where: { id: complaintId, status: 'PENDING' },
+        data: { status: 'UNDER_REVIEW', ...(adminRemarks ? { adminRemarks } : {}) },
+      });
+      if (moved.count !== 1) {
+        return errorResponse(res, 'ALREADY_UNDER_REVIEW', 'This complaint was taken up by someone else a moment ago.', 409);
+      }
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'COMPLAINT_UNDER_REVIEW',
+        targetType: 'COMPLAINT',
+        targetId: complaintId,
+        previousState: { status: complaint.status },
+        newState: { status: 'UNDER_REVIEW' },
+        reason: adminRemarks || 'Taken under review',
+        ipAddress: req.ip,
+      });
+      for (const recipientId of [complaint.submitterId, complaint.counterpartyId].filter(Boolean)) {
+        await dispatchNotification({
+          recipientId,
+          type: 'COMPLAINT_STATUS_CHANGED',
+          title: 'Complaint Under Review',
+          message: `Complaint ${complaint.referenceCode} is now under review by an administrator.`,
+          relatedShipmentId: complaint.shipmentId,
+        });
+      }
+      return successResponse(res, { status: 'UNDER_REVIEW' }, 'Complaint taken under review (FR-AD-10)');
     }
 
     // Adjustments belong to a resolved payment dispute only
@@ -909,19 +992,37 @@ async function broadcastAnnouncement(req, res, next) {
 async function listAllShipments(req, res, next) {
   try {
     const { page, limit, skip } = getPaginationParams(req.query);
-    const { status, search } = req.query;
+    const { status, search, pickup, dropoff, party } = req.query;
+
+    if (status && !Object.values(SHIPMENT_STATUS).includes(status)) {
+      return errorResponse(res, 'INVALID_STATUS_FILTER', 'Status is not a shipment status', 400);
+    }
+    const period = parsePeriod(req.query); // creation date (FR-AD-6)
+    if (period.error) return errorResponse(res, 'INVALID_DATE_FILTER', period.error, 400);
+
+    const like = (value) => ({ contains: String(value), mode: 'insensitive' });
+    const and = [];
+    if (search) {
+      and.push({ OR: [{ shipmentNumber: like(search) }, { pickupAddress: like(search) }, { dropoffAddress: like(search) }] });
+    }
+    // Parties: the cargo owner, the assigned driver or fleet owner, matched by name or phone (FR-AD-6)
+    if (party) {
+      const person = { OR: [{ name: like(party) }, { phone: { contains: String(party) } }, { businessName: like(party) }] };
+      and.push({
+        OR: [
+          { cargoOwner: person },
+          { trip: { driver: person } },
+          { bids: { some: { status: 'ACCEPTED', bidder: person } } },
+        ],
+      });
+    }
 
     const whereClause = {
       ...(status ? { status } : {}),
-      ...(search
-        ? {
-            OR: [
-              { shipmentNumber: { contains: search, mode: 'insensitive' } },
-              { pickupAddress: { contains: search, mode: 'insensitive' } },
-              { dropoffAddress: { contains: search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
+      ...(pickup ? { pickupAddress: like(pickup) } : {}),
+      ...(dropoff ? { dropoffAddress: like(dropoff) } : {}),
+      ...(period.range ? { createdAt: period.range } : {}),
+      ...(and.length ? { AND: and } : {}),
     };
 
     const [total, shipments] = await Promise.all([

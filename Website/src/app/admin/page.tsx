@@ -95,7 +95,7 @@ export default function AdminDashboardPage() {
           subtitle="Successful freight journeys"
           icon={CheckCircle}
           color="emerald"
-          href="/admin/shipments"
+          href="/admin/shipments?status=COMPLETED"
         />
         <StatsCard
           title="Registered Users"
@@ -115,6 +115,39 @@ export default function AdminDashboardPage() {
         />
       </div>
 
+      {/* Counts by role and status, and by shipment status, each opening its list (FR-AD-12) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+        <div className="glass-card" style={{ padding: '20px' }}>
+          <h2 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '12px' }}>Users by Role and Status</h2>
+          <table style={{ width: '100%', fontSize: '0.85rem', borderCollapse: 'collapse' }}>
+            <tbody>
+              {Object.entries((stats?.users?.byRoleAndStatus || {}) as Record<string, Record<string, number>>).map(([role, statuses]) => (
+                <tr key={role} style={{ borderTop: '1px solid var(--border-color)' }}>
+                  <td style={{ padding: '6px 0', fontWeight: 600 }}>{role.replace(/_/g, ' ')}</td>
+                  <td style={{ padding: '6px 0', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {Object.entries(statuses).map(([status, count]) => (
+                      <Link key={status} href={`/admin/users?role=${role}&status=${status}`} className="badge" style={{ backgroundColor: 'var(--primary-glow)', color: 'var(--primary)' }}>
+                        {status.toLowerCase()}: {count}
+                      </Link>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="glass-card" style={{ padding: '20px' }}>
+          <h2 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '12px' }}>Shipments by Status</h2>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {Object.entries((stats?.shipments?.byStatus || {}) as Record<string, number>).map(([status, count]) => (
+              <Link key={status} href={`/admin/shipments?status=${status}`} className="badge" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}>
+                {status.replace(/_/g, ' ').toLowerCase()}: {count}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Exceptional Shipments Attention Section (FR-AD-8) */}
       <div className="glass-card" style={{ padding: '24px' }}>
         <div
@@ -130,11 +163,11 @@ export default function AdminDashboardPage() {
               Exceptional Shipments Attention Queue (FR-AD-8)
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginTop: '2px' }}>
-              Surfacing delayed deliveries, unassigned bookings, and shipments with open disputes
+              Delayed deliveries, cancellations in the last 30 days, open complaints and payment disputes
             </p>
           </div>
-          <Link href="/admin/shipments" className="btn btn-secondary" style={{ fontSize: '0.8rem', padding: '6px 12px' }}>
-            <span>View All Shipments</span>
+          <Link href="/admin/shipments?exceptions=1" className="btn btn-secondary" style={{ fontSize: '0.8rem', padding: '6px 12px' }}>
+            <span>Open Exceptions Queue</span>
             <ArrowRight size={14} />
           </Link>
         </div>
@@ -163,18 +196,22 @@ export default function AdminDashboardPage() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <strong style={{ fontSize: '0.9rem' }}>{s.shipmentNumber}</strong>
                     <StatusBadge status={s.status} size="sm" />
-                    {s.complaints && s.complaints.length > 0 && (
-                      <span className="badge" style={{ backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)' }}>
-                        Dispute Active
+                    {(s.exceptionReasons || []).map((r: string) => (
+                      <span key={r} className="badge" style={{ backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)' }}>
+                        {r.replace(/_/g, ' ')}
                       </span>
-                    )}
+                    ))}
                   </div>
                   <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
                     {s.pickupAddress} → {s.dropoffAddress} • {s.cargoWeight}t ({s.requiredVehicleType})
                   </p>
                 </div>
 
-                <Link href={`/admin/complaints`} className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.75rem' }}>
+                <Link
+                  href={(s.exceptionReasons || []).some((r: string) => r === 'OPEN_COMPLAINT' || r === 'PAYMENT_DISPUTE') ? '/admin/complaints' : '/admin/shipments?exceptions=1'}
+                  className="btn btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: '0.75rem' }}
+                >
                   Investigate
                 </Link>
               </div>

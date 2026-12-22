@@ -284,6 +284,15 @@ async function getShipmentById(req, res, next) {
       shipment.bids = shipment.bids.filter((b) => b.status === BID_STATUS.ACCEPTED);
     }
 
+    // Administrators also see the complaints on the shipment, to know when its message thread is open (FR-AD-7)
+    if (isAdmin) {
+      shipment.complaints = await prisma.complaint.findMany({
+        where: { shipmentId: id },
+        select: { id: true, referenceCode: true, category: true, status: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+      });
+    }
+
     // Attach signed URLs for POD images if present
     if (shipment.proofOfDelivery && shipment.proofOfDelivery.imageKeys) {
       shipment.proofOfDelivery.signedUrls = shipment.proofOfDelivery.imageKeys.map((key) =>

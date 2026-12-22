@@ -71,6 +71,8 @@ export interface User {
   email: string;
   accountStatus: AccountStatus;
   statusBeforeSuspension?: AccountStatus | null;
+  // On the admin user list: the shipment number of a trip in progress, if any (FR-AD-5)
+  activeTripShipment?: string | null;
   businessName?: string | null;
   businessAddress?: string | null;
   serviceArea?: string[];

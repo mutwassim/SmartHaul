@@ -10,6 +10,7 @@ jest.mock('../../src/middleware/rateLimiter.middleware', () => {
 const { ctx, app, prisma, request, API, auth, register, newShipment, bookedJob, deliver, confirm, verify, giveVehicle, verifiedDriver } = require('./srsHelpers');
 
 const today = () => new Date().toISOString().slice(0, 10);
+const { PNG } = require('./srsHelpers');
 
 jest.setTimeout(120000);
 
@@ -23,6 +24,106 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await prisma.$disconnect();
+});
+
+describe('MOD-4 Admin Web Application', () => {
+  const adminGet = (path) => request(app).get(`${API}${path}`).set(auth(ctx.adminToken));
+  const decide = (id, body) => request(app).post(`${API}/admin/complaints/${id}/resolve`).set(auth(ctx.adminToken)).send(body);
+  const complain = (job, extra = {}) =>
+    request(app).post(`${API}/complaints`).set(auth(job.owner.token))
+      .field('shipmentId', job.shipmentId).field('category', 'DELAY').field('description', 'Truck arrived a day late')
+      .attach('attachments', PNG, 'evidence.png');
+
+  test('FR-AD-10: Pending to Under Review without remarks, then Resolved with remarks; a closed complaint is final', async () => {
+    const job = await bookedJob();
+    const id = (await complain(job)).body.data.id;
+    const review = await decide(id, { decision: 'UNDER_REVIEW' });
+    expect(review.status).toBe(200);
+    expect((await prisma.complaint.findUnique({ where: { id } })).status).toBe('UNDER_REVIEW');
+    expect(await prisma.notification.count({ where: { recipientId: job.owner.id, type: 'COMPLAINT_STATUS_CHANGED' } })).toBeGreaterThanOrEqual(1);
+    expect((await decide(id, { decision: 'UNDER_REVIEW' })).status).toBe(409);
+    expect((await decide(id, { decision: 'RESOLVED' })).status).toBe(422);
+    expect((await decide(id, { decision: 'RESOLVED', adminRemarks: 'Delay confirmed with the driver' })).status).toBe(200);
+    expect((await decide(id, { decision: 'REJECTED', adminRemarks: 'Second decision' })).status).toBe(409);
+  });
+
+  test('FR-AD-9: administrators see complaint attachments through signed links', async () => {
+    const job = await bookedJob();
+    const made = await complain(job);
+    const list = await adminGet('/admin/complaints?limit=100');
+    const mine = list.body.data.find((c) => c.id === made.body.data.id);
+    expect(mine.signedAttachmentUrls).toHaveLength(1);
+    const file = await request(app).get(mine.signedAttachmentUrls[0]);
+    expect(file.status).toBe(200);
+  });
+
+  test('FR-AD-8: exceptions show delayed and cancelled shipments with their reasons, over a chosen window', async () => {
+    const delayed = await bookedJob();
+    await prisma.shipment.update({ where: { id: delayed.shipmentId }, data: { expectedDeliveryDate: new Date(Date.now() - 86400000) } });
+    const owner = await register('CARGO_OWNER', 'ad8o');
+    const cancelled = await newShipment(owner);
+    expect((await request(app).put(`${API}/shipments/${cancelled}/cancel`).set(auth(owner.token)).send({ reason: 'No longer needed' })).status).toBe(200);
+    // Cancelled about three months ago
+    await prisma.$executeRaw`UPDATE "Shipment" SET "updatedAt" = NOW() - INTERVAL '90 days' WHERE id = ${cancelled}`;
+
+    const recent = await adminGet('/admin/shipments/exceptional');
+    expect(recent.status).toBe(200);
+    expect(recent.body.data.find((s) => s.id === delayed.shipmentId).exceptionReasons).toContain('DELAYED');
+    expect(recent.body.data.find((s) => s.id === cancelled)).toBeUndefined(); // default window is 30 days
+
+    const longer = await adminGet('/admin/shipments/exceptional?cancelledWithin=6&unit=months');
+    expect(longer.body.data.find((s) => s.id === cancelled).exceptionReasons).toEqual(['CANCELLED']);
+    expect((await adminGet('/admin/shipments/exceptional?cancelledWithin=1&unit=years')).body.data.some((s) => s.id === cancelled)).toBe(true);
+    expect((await adminGet('/admin/shipments/exceptional?cancelledWithin=1&unit=weeks')).status).toBe(400);
+  });
+
+  test('FR-AD-6: shipments filtered by date range, regions and parties', async () => {
+    const job = await bookedJob();
+    const name = encodeURIComponent(job.owner.body.name);
+    const hit = await adminGet(`/admin/shipments?limit=100&from=${today()}&pickup=Thokar&dropoff=Islamabad&party=${name}`);
+    expect(hit.status).toBe(200);
+    expect(hit.body.data.map((s) => s.id)).toContain(job.shipmentId);
+    const byDriver = await adminGet(`/admin/shipments?limit=100&party=${encodeURIComponent(job.driver.body.phone)}`);
+    expect(byDriver.body.data.map((s) => s.id)).toContain(job.shipmentId);
+    expect((await adminGet(`/admin/shipments?limit=100&to=2000-01-01`)).body.data).toEqual([]);
+    expect((await adminGet(`/admin/shipments?dropoff=Karachi&party=${name}`)).body.data).toEqual([]);
+  });
+
+  test('FR-AD-7: the shipment record shows complaints, and the message thread opens to administrators only during a complaint', async () => {
+    const job = await bookedJob();
+    await request(app).post(`${API}/messages/shipment/${job.shipmentId}`).set(auth(job.owner.token)).send({ content: 'Please call before pickup' });
+    expect((await adminGet(`/messages/shipment/${job.shipmentId}`)).status).toBe(403);
+    await complain(job);
+    const detail = await adminGet(`/shipments/${job.shipmentId}`);
+    expect(detail.body.data.complaints).toHaveLength(1);
+    expect(detail.body.data.paymentRecord).toBeTruthy();
+    const thread = await adminGet(`/messages/shipment/${job.shipmentId}`);
+    expect(thread.status).toBe(200);
+    expect(thread.body.data[0].content).toBe('Please call before pickup');
+  });
+
+  test('FR-AD-5: the user list shows a trip in progress before suspension', async () => {
+    const job = await bookedJob();
+    const res = await adminGet(`/admin/users?limit=100&search=${encodeURIComponent(job.driver.body.email)}`);
+    expect(res.body.data[0].activeTripShipment).toMatch(/^SH-/);
+  });
+
+  test('FR-AD-11: administrators see every payment record with its dispute status', async () => {
+    const job = await bookedJob();
+    await request(app).post(`${API}/payments/${job.payment.id}/dispute`).set(auth(job.owner.token)).send({ description: 'Disagree on fare' });
+    const res = await adminGet('/payments?limit=100');
+    const rec = res.body.data.find((r) => r.id === job.payment.id);
+    expect(rec.isFrozen).toBe(true);
+    expect(rec.dispute.status).toBe('PENDING');
+  });
+
+  test('FR-AD-12: the summary counts users by role and status and shipments by status, matching the database', async () => {
+    const res = await adminGet('/analytics/platform-summary');
+    expect(res.status).toBe(200);
+    const d = res.body.data;
+    expect(d.users.byRoleAndStatus.DRIVER.VERIFIED).toBe(await prisma.user.count({ where: { role: 'DRIVER', accountStatus: 'VERIFIED' } }));
+    expect(d.shipments.byStatus.PENDING).toBe(await prisma.shipment.count({ where: { status: 'PENDING', isDraft: false } }));
+  });
 });
 
 describe('MOD-6 Payment Record Management', () => {
