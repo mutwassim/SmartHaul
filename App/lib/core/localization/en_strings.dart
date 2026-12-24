@@ -28,7 +28,7 @@ class EnStrings {
     'onBreak': 'On Break / Resting',
     
     // Cargo Owner Dashboard
-    'verifiedShipper': 'Enterprise Shipper • Verified',
+    'verifiedShipper': 'Verified shipper',
     'createNewShipment': 'Create New Shipment',
     'trackLiveGps': 'Track Live GPS',
     'marketplaceBids': 'Bids & Marketplace',
