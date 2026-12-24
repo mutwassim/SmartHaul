@@ -3,67 +3,84 @@
 .page { color: var(--ink); }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
 
-/* Hero */
-.hero { padding-top: 8px; }
-.heroFrame {
+/* Hero: full-bleed photo filling the first screen */
+.hero {
   position: relative;
-  min-height: 620px;
-  border-radius: 36px;
-  overflow: hidden;
-  background: #e4dcc4;
+  min-height: max(640px, calc(100svh - 72px));
   display: flex;
   align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 24px;
-  padding: 32px;
+  overflow: hidden;
+  background: #2a2c29;
+  color: #fff;
 }
-.heroImage { object-fit: cover; }
+.heroMedia { position: absolute; inset: 0; will-change: transform; }
+.heroImage { object-fit: cover; object-position: 60% 50%; }
 .heroShade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(17, 19, 17, 0.35) 0%, rgba(17, 19, 17, 0) 55%);
+  background:
+    linear-gradient(90deg, rgba(17, 19, 17, 0.82) 0%, rgba(17, 19, 17, 0.55) 38%, rgba(17, 19, 17, 0) 70%),
+    linear-gradient(0deg, rgba(17, 19, 17, 0.7) 0%, rgba(17, 19, 17, 0) 45%);
 }
-.heroCard {
+.heroInner {
   position: relative;
-  max-width: 600px;
-  background: var(--card);
-  border-radius: 30px;
-  padding: 40px;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 120px 24px 140px;
   display: flex;
-  flex-direction: column;
-  gap: 20px;
-  box-shadow: var(--shadow-float);
-  animation: rise 420ms var(--ease-out) both;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
 }
+.heroCopy { max-width: 660px; display: flex; flex-direction: column; gap: 22px; }
 .eyebrow {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
-  padding: 0 14px;
+  height: 36px;
+  padding: 0 16px;
   border-radius: 999px;
-  background: var(--soft);
+  background: var(--ink);
+  color: #fff;
   font-size: 0.875rem;
   font-weight: 600;
 }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--saffron); }
 .heroTitle {
-  font-size: clamp(2.5rem, 6vw, 4.25rem);
-  line-height: 1;
+  font-size: clamp(2.75rem, 7vw, 5.25rem);
+  line-height: 0.98;
   font-weight: 800;
   letter-spacing: -0.045em;
+  text-wrap: balance;
 }
+.titleLine { display: block; overflow: hidden; padding-bottom: 0.06em; }
+.titleInner { display: inline-block; }
 .mark {
   background: var(--saffron);
-  padding: 0 12px;
-  border-radius: 12px;
+  color: var(--ink);
+  padding: 0 14px;
+  border-radius: 14px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.lead { font-size: 1.1875rem; line-height: 1.5; color: var(--text-body); }
+.lead { font-size: 1.25rem; line-height: 1.5; color: #ecebe4; max-width: 560px; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .bigBtn { min-height: 58px; padding: 0 26px; font-size: 1.0625rem; border-radius: 18px; }
+.ghostBtn { background: #fff; color: var(--ink); border-color: #fff; }
+
+.scrollHint {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  width: 28px; height: 44px;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  border-radius: 14px;
+  display: flex; justify-content: center; padding-top: 8px;
+}
+.scrollDot { width: 4px; height: 8px; border-radius: 2px; background: #fff; }
 
 .offer {
   position: relative;
@@ -75,8 +92,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-shadow: 0 24px 60px rgba(60, 48, 10, 0.2);
-  animation: rise 420ms var(--ease-out) 120ms both;
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
 }
 .offerTop { display: flex; justify-content: space-between; font-size: 0.8125rem; font-weight: 600; color: var(--text-meta); }
 .offerWho { display: flex; gap: 12px; align-items: center; }
@@ -96,7 +113,9 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 16px;
+  position: relative;
+  z-index: 2;
+  margin-top: -64px;
 }
 .trustItem {
   background: var(--card);
@@ -107,6 +126,7 @@
   gap: 14px;
   font-weight: 700;
   font-size: 1.0625rem;
+  box-shadow: var(--shadow-float);
 }
 .trustIcon {
   width: 44px; height: 44px; flex: none; border-radius: 14px;
@@ -166,7 +186,7 @@
   flex-direction: column;
   color: var(--ink);
 }
-.roleImage { position: relative; aspect-ratio: 4 / 3; background: var(--saffron-tint); }
+.roleImage { position: relative; overflow: hidden; aspect-ratio: 4 / 3; background: var(--saffron-tint); }
 .roleBody { padding: 28px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .roleTitle { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; }
 .roleText { font-size: 1.0625rem; line-height: 1.5; color: var(--text-body); }
@@ -280,7 +300,6 @@
   .footerCol a:hover { color: #fff; }
 }
 
-@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 
 /* Tablet */
 @media (max-width: 1024px) {
@@ -294,9 +313,10 @@
 /* Phone */
 @media (max-width: 640px) {
   .wrap { padding: 0 12px; }
-  .heroFrame { min-height: 0; padding: 220px 12px 12px; border-radius: 28px; }
-  .heroShade { background: linear-gradient(180deg, rgba(17, 19, 17, 0) 30%, rgba(17, 19, 17, 0.35) 100%); }
-  .heroCard { padding: 24px; border-radius: 24px; }
+  .heroInner { padding: 96px 16px 112px; }
+  .scrollHint { display: none; }
+  .heroShade { background: linear-gradient(0deg, rgba(17, 19, 17, 0.88) 0%, rgba(17, 19, 17, 0.55) 55%, rgba(17, 19, 17, 0.2) 100%); }
+  .lead { font-size: 1.0625rem; }
   .offer { display: none; }
   .trust, .roles, .checks { grid-template-columns: 1fr; }
   .section { padding-top: 72px; }
@@ -309,6 +329,25 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .heroCard, .offer { animation: none; }
+  .scrollHint { display: none; }
   .role:hover { transform: none; }
+}
+
+/* Hero entrance runs in CSS so it plays before the page script loads; scroll motion is GSAP (page.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .titleInner { animation: lineUp 760ms var(--ease-out) both; }
+  .titleLine:nth-child(2) .titleInner { animation-delay: 90ms; }
+  .heroIn { animation: fadeUp 640ms var(--ease-out) both; }
+  .heroIn:nth-of-type(1) { animation-delay: 0ms; }
+  .lead.heroIn { animation-delay: 220ms; }
+  .actions.heroIn { animation-delay: 320ms; }
+  .offer.heroIn { animation-delay: 460ms; }
+  .scrollDot { animation: scrollDot 1.6s ease-in-out infinite; }
+}
+@keyframes lineUp { from { transform: translateY(105%); } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } }
+@keyframes scrollDot { 0%, 100% { transform: translateY(0); opacity: 1; } 60% { transform: translateY(12px); opacity: 0.2; } }
+
+@media (max-width: 900px) {
+  .offer { display: none; }
 }
