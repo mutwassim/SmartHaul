@@ -269,5 +269,10 @@ class EnStrings {
     'publishDraft': 'Publish',
     'confirmDelivery': 'Confirm delivery',
     'repeatShipment': 'Repeat',
+    'retry': 'Try again',
+    'errorTitle': 'Something needs your attention',
+    'errorNoConnection': 'We couldn’t reach SmartHaul. Check your internet connection and try again.',
+    'errorTimeout': 'This is taking longer than usual. Check your connection and try again.',
+    'errorGeneric': 'Something went wrong on our side. Please try again in a moment.',
   };
 }

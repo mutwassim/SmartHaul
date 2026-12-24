@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/theme/app_shapes.dart';
 
+/// Shipment status as colour + icon + label (DESIGN.md "Status"). Colour is never the only signal.
 class StatusPill extends StatelessWidget {
   final ShipmentStatus status;
   final String? customText;
@@ -16,81 +18,40 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color bg;
-    Color fg;
-    IconData icon;
-    String label;
-
-    switch (status) {
-      case ShipmentStatus.inTransit:
-        bg = AppColors.secondaryContainer;
-        fg = AppColors.onSecondaryContainer;
-        icon = Icons.local_shipping;
-        label = customText ?? 'IN TRANSIT';
-        break;
-      case ShipmentStatus.loaded:
-        bg = AppColors.secondaryContainer;
-        fg = AppColors.onSecondaryContainer;
-        icon = Icons.inventory_2;
-        label = customText ?? 'CARGO LOADED';
-        break;
-      case ShipmentStatus.atPickup:
-        bg = AppColors.tertiaryContainer;
-        fg = AppColors.onTertiaryContainer;
-        icon = Icons.schedule;
-        label = customText ?? 'AT PICKUP';
-        break;
-      case ShipmentStatus.atDestination:
-        bg = AppColors.primaryContainer;
-        fg = AppColors.primary;
-        icon = Icons.location_on;
-        label = customText ?? 'AT DESTINATION';
-        break;
-      case ShipmentStatus.delivered:
-      case ShipmentStatus.completed:
-        bg = AppColors.secondaryFixed;
-        fg = AppColors.onSecondaryContainer;
-        icon = Icons.check_circle;
-        label = customText ?? 'DELIVERED';
-        break;
-      case ShipmentStatus.pending:
-        bg = AppColors.tertiaryContainer;
-        fg = AppColors.onTertiaryContainer;
-        icon = Icons.gavel;
-        label = customText ?? 'ACTIVE TENDER';
-        break;
-      case ShipmentStatus.assigned:
-      case ShipmentStatus.accepted:
-        bg = AppColors.primaryContainer;
-        fg = AppColors.onPrimaryContainer;
-        icon = Icons.assignment_turned_in;
-        label = customText ?? 'BOOKED';
-        break;
-      case ShipmentStatus.cancelled:
-        bg = AppColors.errorContainer;
-        fg = AppColors.onErrorContainer;
-        icon = Icons.cancel;
-        label = customText ?? 'CANCELLED';
-        break;
-    }
+    final l10n = AppLocalizations.of(context);
+    final (Color bg, Color fg, IconData icon, String key) = switch (status) {
+      ShipmentStatus.pending => (AppColors.skyBg, AppColors.skyFg, Icons.schedule_rounded, 'history_pending'),
+      ShipmentStatus.accepted ||
+      ShipmentStatus.assigned =>
+        (AppColors.blueBg, AppColors.blueFg, Icons.check_rounded, 'history_booked'),
+      ShipmentStatus.atPickup => (AppColors.tealBg, AppColors.tealFg, Icons.place_rounded, 'stepReachedPickup'),
+      ShipmentStatus.loaded => (AppColors.tealBg, AppColors.tealFg, Icons.inventory_2_rounded, 'stepCargoLoaded'),
+      ShipmentStatus.inTransit =>
+        (AppColors.orangeBg, AppColors.orangeFg, Icons.local_shipping_rounded, 'stepInTransit'),
+      ShipmentStatus.atDestination =>
+        (AppColors.tealBg, AppColors.tealFg, Icons.flag_rounded, 'stepReachedDestination'),
+      ShipmentStatus.delivered =>
+        (AppColors.greenBg, AppColors.greenFg, Icons.inventory_rounded, 'stepDelivered'),
+      ShipmentStatus.completed =>
+        (AppColors.greenBg, AppColors.greenFg, Icons.check_circle_rounded, 'history_completed'),
+      ShipmentStatus.cancelled =>
+        (AppColors.redBg, AppColors.redFg, Icons.cancel_rounded, 'history_cancelled'),
+    };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: AppShapes.roundedPill,
-        border: Border.all(color: fg.withValues(alpha: 0.3), width: 1),
-      ),
+      constraints: const BoxConstraints(minHeight: 30),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: AppShapes.roundedPill),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: fg),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: AppTypography.labelSmall(color: fg).copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
+          Icon(icon, size: 16, color: fg),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              customText ?? l10n.translate(key),
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.labelMedium(color: fg).copyWith(fontWeight: FontWeight.w700),
             ),
           ),
         ],

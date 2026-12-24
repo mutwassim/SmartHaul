@@ -63,36 +63,67 @@ class _AvailableLoadsScreenState extends State<AvailableLoadsScreen> {
     final hours = TextEditingController(text: '24');
     final formKey = GlobalKey<FormState>();
 
-    final confirmed = await showDialog<bool>(
+    // A bottom sheet keeps the bid within thumb reach and slides up from where the button is (DESIGN.md "Motion").
+    final confirmed = await showModalBottomSheet<bool>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(existing == null ? l10n.translate('placeBid') : l10n.translate('reviseBid')),
-        content: Form(
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(sheet).bottom),
+        child: Form(
           key: formKey,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextFormField(
-              controller: fare,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: '${l10n.translate('yourFare')} (${AppConstants.currency})'),
-              validator: (v) => (double.tryParse(v ?? '') ?? 0) > 0 ? null : l10n.translate('fieldRequired'),
-            ),
-            TextFormField(
-              controller: hours,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: l10n.translate('deliveryHours')),
-              validator: (v) => (int.tryParse(v ?? '') ?? 0) > 0 ? null : l10n.translate('fieldRequired'),
-            ),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l10n.translate('cancel'))),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) Navigator.of(dialog).pop(true);
-            },
-            child: Text(l10n.translate('submit')),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${load.originCity} → ${load.destinationCity}',
+                style: AppTypography.bodySmall(color: AppColors.textMeta, fontSize: 15),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                existing == null ? l10n.translate('placeBid') : l10n.translate('reviseBid'),
+                style: AppTypography.headlineLarge(),
+              ),
+              const SizedBox(height: 20),
+              TextFormField(
+                controller: fare,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                style: AppTypography.headlineMedium(fontWeight: FontWeight.w800),
+                decoration: InputDecoration(labelText: '${l10n.translate('yourFare')} (${AppConstants.currency})'),
+                validator: (v) => (double.tryParse(v ?? '') ?? 0) > 0 ? null : l10n.translate('fieldRequired'),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: hours,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: l10n.translate('deliveryHours')),
+                validator: (v) => (int.tryParse(v ?? '') ?? 0) > 0 ? null : l10n.translate('fieldRequired'),
+              ),
+              const SizedBox(height: 20),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, AppShapes.dominantActionHeight)),
+                    onPressed: () => Navigator.of(sheet).pop(false),
+                    child: Text(l10n.translate('cancel')),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                    onPressed: () {
+                      if (formKey.currentState!.validate()) Navigator.of(sheet).pop(true);
+                    },
+                    child: Text(l10n.translate('submit')),
+                  ),
+                ),
+              ]),
+            ],
           ),
-        ],
+        ),
       ),
     );
     final amount = double.tryParse(fare.text) ?? 0;
@@ -121,63 +152,77 @@ class _AvailableLoadsScreenState extends State<AvailableLoadsScreen> {
     if (!verified) {
       return ListView(padding: AppShapes.screenPadding, children: [
         const VerificationBanner(),
-        Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(children: [
-            const Icon(Icons.lock_outline, size: 40, color: AppColors.textSecondary),
-            const SizedBox(height: 12),
-            Text(l10n.translate('verifyToBid'), textAlign: TextAlign.center, style: AppTypography.bodyMedium()),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: null, child: Text(l10n.translate('placeBid'))),
-          ]),
+        _InfoCard(
+          icon: Icons.lock_outline_rounded,
+          message: l10n.translate('verifyToBid'),
+          action: FilledButton(onPressed: null, child: Text(l10n.translate('placeBid'))),
         ),
       ]);
     }
 
     if (driver.vehicle == null && !driver.isLoading) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(l10n.translate('addVehicleFirst'), textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VehicleScreen())),
-              child: Text(l10n.translate('addVehicle')),
-            ),
-          ]),
+      return ListView(padding: AppShapes.screenPadding, children: [
+        _InfoCard(
+          icon: Icons.local_shipping_outlined,
+          message: l10n.translate('addVehicleFirst'),
+          action: FilledButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VehicleScreen())),
+            child: Text(l10n.translate('addVehicle')),
+          ),
         ),
-      );
+      ]);
     }
 
+    final filter = driver.loadFilter;
+    final activeFilters = [
+      filter.pickup.isNotEmpty,
+      filter.dropoff.isNotEmpty,
+      filter.cargoType.isNotEmpty,
+      filter.vehicleType.isNotEmpty,
+      filter.deliverBy != null,
+    ].where((on) => on).length;
+
     return RefreshIndicator(
+      color: AppColors.ink,
       onRefresh: driver.loadMatched,
       child: ListView(
-        padding: AppShapes.screenPadding,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           if (driver.error != null) ErrorBanner(message: driver.error!, onRetry: driver.loadMatched),
           Row(children: [
-            OutlinedButton.icon(
-              icon: const Icon(Icons.filter_list),
-              label: Text(l10n.translate('filters')),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.ink,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 48),
+                shape: const StadiumBorder(),
+                textStyle: AppTypography.labelLarge(),
+              ),
+              icon: const Icon(Icons.tune_rounded, size: 20),
+              label: Text(activeFilters == 0
+                  ? l10n.translate('filters')
+                  : '${l10n.translate('filters')} · $activeFilters'),
               onPressed: _editFilters,
             ),
             const SizedBox(width: 8),
-            if (!driver.loadFilter.isEmpty)
+            if (!filter.isEmpty)
               TextButton(
                 onPressed: () => driver.setLoadFilter(const LoadFilter()),
                 child: Text(l10n.translate('clearFilters')),
               ),
           ]),
+          const SizedBox(height: 12),
+          if (driver.isLoading && driver.matched.isEmpty) ...const [_LoadingCard(), _LoadingCard()],
           if (driver.matched.isEmpty && !driver.isLoading)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(child: Text(l10n.translate('noMatchingLoads'), style: AppTypography.bodyMedium())),
-            ),
+            _InfoCard(icon: Icons.inventory_2_outlined, message: l10n.translate('noMatchingLoads')),
           if (driver.matched.isNotEmpty && driver.filteredMatched.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(child: Text(l10n.translate('noLoadsForFilter'), style: AppTypography.bodyMedium())),
+            _InfoCard(
+              icon: Icons.search_off_rounded,
+              message: l10n.translate('noLoadsForFilter'),
+              action: OutlinedButton(
+                onPressed: () => driver.setLoadFilter(const LoadFilter()),
+                child: Text(l10n.translate('clearFilters')),
+              ),
             ),
           for (final load in driver.filteredMatched)
             ShipmentCard(
@@ -191,6 +236,65 @@ class _AvailableLoadsScreenState extends State<AvailableLoadsScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A calm message card for empty and blocked states, with an optional next step.
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({required this.icon, required this.message, this.action});
+
+  final IconData icon;
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      decoration: BoxDecoration(color: AppColors.card, borderRadius: AppShapes.roundedLarge),
+      child: Column(children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(color: AppColors.saffronTint, borderRadius: BorderRadius.circular(18)),
+          child: Icon(icon, color: AppColors.ink, size: 28),
+        ),
+        const SizedBox(height: 14),
+        Text(message, textAlign: TextAlign.center, style: AppTypography.bodyLarge(color: AppColors.ink)),
+        if (action != null) ...[const SizedBox(height: 16), SizedBox(width: double.infinity, child: action!)],
+      ]),
+    );
+  }
+}
+
+/// Placeholder card shown while loads arrive.
+class _LoadingCard extends StatelessWidget {
+  const _LoadingCard();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double width, double height) => Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(color: AppColors.soft, borderRadius: BorderRadius.circular(10)),
+        );
+    return ExcludeSemantics(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: AppShapes.cardPadding,
+        decoration: BoxDecoration(color: AppColors.card, borderRadius: AppShapes.roundedLarge),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          bar(90, 14),
+          const SizedBox(height: 16),
+          bar(220, 22),
+          const SizedBox(height: 14),
+          bar(180, 30),
+          const SizedBox(height: 16),
+          bar(double.infinity, 56),
+        ]),
       ),
     );
   }
@@ -233,14 +337,14 @@ class _FilterSheetState extends State<_FilterSheet> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(l10n.translate('filters'), style: AppTypography.titleMedium()),
           const SizedBox(height: 12),
-          TextField(controller: _pickup, decoration: InputDecoration(labelText: l10n.translate('pickupCity'), border: const OutlineInputBorder())),
+          TextField(controller: _pickup, decoration: InputDecoration(labelText: l10n.translate('pickupCity'))),
           const SizedBox(height: 12),
-          TextField(controller: _dropoff, decoration: InputDecoration(labelText: l10n.translate('dropoffCity'), border: const OutlineInputBorder())),
+          TextField(controller: _dropoff, decoration: InputDecoration(labelText: l10n.translate('dropoffCity'))),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             value: _cargo,
             isExpanded: true,
-            decoration: InputDecoration(labelText: l10n.translate('cargoType'), border: const OutlineInputBorder()),
+            decoration: InputDecoration(labelText: l10n.translate('cargoType')),
             items: [
               DropdownMenuItem(value: '', child: Text(l10n.translate('any'))),
               for (final c in _cargoTypes) DropdownMenuItem(value: c, child: Text(FreightCatalog.cargoLabel(c))),
@@ -251,7 +355,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           DropdownButtonFormField<String>(
             value: _vehicle,
             isExpanded: true,
-            decoration: InputDecoration(labelText: l10n.translate('vehicleRequired'), border: const OutlineInputBorder()),
+            decoration: InputDecoration(labelText: l10n.translate('vehicleRequired')),
             items: [
               DropdownMenuItem(value: '', child: Text(l10n.translate('any'))),
               for (final v in FreightCatalog.vehicles)
@@ -319,21 +423,41 @@ class _BidFooter extends StatelessWidget {
     if (mine != null && mine.status == 'EXPIRED') {
       return Text(l10n.translate('bidExpired'), style: AppTypography.labelLarge(color: AppColors.error));
     }
-    return Row(children: [
-      if (mine != null)
+    if (mine == null) {
+      return SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: busy ? null : onBid,
+          child: Text(l10n.translate('placeBid')),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
+      decoration: BoxDecoration(color: AppColors.page, borderRadius: AppShapes.roundedMedium),
+      child: Row(children: [
         Expanded(
-          child: Text(
-            '${l10n.translate('yourBid')}: ${AppConstants.currencySymbol} ${mine.amount.toStringAsFixed(0)}',
-            style: AppTypography.labelLarge(color: AppColors.secondary),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(l10n.translate('yourBid'), style: AppTypography.bodySmall(color: AppColors.textMeta, fontSize: 13)),
+            Text(
+              '${AppConstants.currencySymbol} ${mine.amount.toStringAsFixed(0)}',
+              style: AppTypography.headlineSmall(fontSize: 21).copyWith(fontWeight: FontWeight.w800),
+            ),
+          ]),
+        ),
+        if (onWithdraw != null)
+          TextButton(onPressed: busy ? null : onWithdraw, child: Text(l10n.translate('withdraw'))),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.ink,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(0, 48),
           ),
-        )
-      else
-        const Spacer(),
-      if (onWithdraw != null) TextButton(onPressed: busy ? null : onWithdraw, child: Text(l10n.translate('withdraw'))),
-      FilledButton(
-        onPressed: busy ? null : onBid,
-        child: Text(mine == null ? l10n.translate('placeBid') : l10n.translate('reviseBid')),
-      ),
-    ]);
+          onPressed: busy ? null : onBid,
+          child: Text(l10n.translate('reviseBid')),
+        ),
+      ]),
+    );
   }
 }
