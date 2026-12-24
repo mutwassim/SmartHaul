@@ -215,7 +215,7 @@ export default function FleetVehiclesPage() {
         <form onSubmit={handleAddVehicle} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Vehicle Registration Number (Unique Platform-Wide, BR-30)
+              Vehicle Registration Number (must be unique)
             </label>
             <input
               type="text"
@@ -278,7 +278,7 @@ export default function FleetVehiclesPage() {
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                Rated Load Capacity (Tonnes, BR-4)
+                Rated Load Capacity (tonnes)
               </label>
               <input
                 type="number"

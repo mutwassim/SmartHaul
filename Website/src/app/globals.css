@@ -533,3 +533,33 @@ button {
 .status-page img { width: min(320px, 80vw); height: auto; margin-bottom: 8px; }
 .status-page .page-sub { margin-inline: auto; }
 .status-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+
+/* Portal page header band: every admin and fleet page opens with the same branded header */
+.portal-content > div > div:has(.page-title) {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 32px;
+  padding-inline-end: 300px;
+  min-height: 148px;
+  border-radius: 28px;
+  background: var(--saffron-tint) url('/images/empty-history.png') no-repeat;
+  background-size: 260px auto;
+  background-position: right 24px center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+[dir='rtl'] .portal-content > div > div:has(.page-title) { background-position: left 24px center; }
+.portal-content > div > div:has(.page-title) .page-sub { color: #4a3d12; }
+.portal-content > div > div:has(.page-title) .btn-secondary { background: var(--card); }
+@media (max-width: 900px) {
+  .portal-content > div > div:has(.page-title) {
+    padding: 22px; padding-inline-end: 22px; background-image: none; min-height: 0; border-radius: 22px;
+  }
+}
+
+/* Section headings inside portal cards */
+.section-title { font-size: 1.25rem; line-height: 1.25; font-weight: 800; letter-spacing: -0.015em; color: var(--ink); }
+.glass-card, .card { border-radius: 24px; }

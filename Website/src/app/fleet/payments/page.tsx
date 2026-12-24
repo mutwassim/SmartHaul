@@ -304,8 +304,8 @@ export default function FleetPaymentsPage() {
         </h1>
         <p className="page-sub">
           {isRTL
-            ? 'آف لائن ادائیگیوں، جزوی وصولیوں اور متنازعہ واجبات کا مکمل حساب کتاب (CON-8, FR-PM-3)'
-            : 'Non-custodial offline payment tracking, partial settlement recording, and dispute arbitration (CON-8, FR-PM-3).'}
+            ? 'آف لائن ادائیگیوں، جزوی وصولیوں اور متنازعہ واجبات کا مکمل حساب کتاب'
+            : 'Non-custodial offline payment tracking, partial settlement recording, and dispute arbitration.'}
         </p>
       </div>
 

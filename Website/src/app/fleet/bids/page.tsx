@@ -182,7 +182,7 @@ export default function FleetBidsPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchData(); }} />}
       <div>
         <h1 className="page-title">
-          Matched Shipment Loads
+          Matched shipment loads
         </h1>
         <p className="page-sub">
           Open shipment requests matched against your fleet vehicles capacity and body types
@@ -227,7 +227,7 @@ export default function FleetBidsPage() {
 
           <div>
             <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Proposed Fare (PKR, BR-7)
+              Proposed Fare (PKR)
             </label>
             <input
               type="number"

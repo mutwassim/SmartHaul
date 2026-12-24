@@ -191,7 +191,7 @@ export default function AuditLogsPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchLogs(); }} />}
       <div>
         <h1 className="page-title">
-          Administrative Audit Log
+          Administrative audit log
         </h1>
         <p className="page-sub">
           Append-only, immutable record of every administrator action affecting verifications, accounts, complaints, and payment dispute settlements

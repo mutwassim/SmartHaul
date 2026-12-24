@@ -152,7 +152,7 @@ export default function ComplaintsPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchComplaints(); }} />}
       <div>
         <h1 className="page-title">
-          Dispute & Complaint Resolution
+          Dispute & complaint resolution
         </h1>
         <p className="page-sub">
           Examine submitted evidence, unfreeze disputed payment records, adjust fares, and record immutable decisions
@@ -295,7 +295,7 @@ export default function ComplaintsPage() {
             {isOpen(selectedComplaint) && (
             <div>
               <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                Administrator Resolution Remarks (Visible to both parties, FR-AD-10)
+                Administrator Resolution Remarks (Visible to both parties)
               </label>
               <textarea
                 className="form-textarea"

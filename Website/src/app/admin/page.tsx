@@ -55,7 +55,7 @@ export default function AdminDashboardPage() {
       {/* Header */}
       <div>
         <h1 className="page-title">
-          Administrator Control Room
+          Administrator control room
         </h1>
         <p className="page-sub">
           Platform monitoring, document verification, dispute arbitration, and audit oversight
@@ -123,7 +123,7 @@ export default function AdminDashboardPage() {
       {/* Counts by role and status, and by shipment status, each opening its list (FR-AD-12) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
         <div className="glass-card" style={{ padding: '20px' }}>
-          <h2 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '12px' }}>Users by Role and Status</h2>
+          <h2 className="section-title" style={{ marginBottom: '12px' }}>Users by Role and Status</h2>
           <table style={{ width: '100%', fontSize: '0.875rem', borderCollapse: 'collapse' }}>
             <tbody>
               {Object.entries((stats?.users?.byRoleAndStatus || {}) as Record<string, Record<string, number>>).map(([role, statuses]) => (
@@ -142,7 +142,7 @@ export default function AdminDashboardPage() {
           </table>
         </div>
         <div className="glass-card" style={{ padding: '20px' }}>
-          <h2 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '12px' }}>Shipments by Status</h2>
+          <h2 className="section-title" style={{ marginBottom: '12px' }}>Shipments by Status</h2>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {Object.entries((stats?.shipments?.byStatus || {}) as Record<string, number>).map(([status, count]) => (
               <Link key={status} href={`/admin/shipments?status=${status}`} className="badge" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}>
@@ -164,7 +164,7 @@ export default function AdminDashboardPage() {
           }}
         >
           <div>
-            <h2 style={{ fontSize: '1.125rem', fontWeight: 600 }}>
+            <h2 className="section-title">
               Exceptional Shipments Attention Queue
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '2px' }}>

@@ -133,7 +133,7 @@ export default function AnalyticsPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 className="page-title">
-            Platform Analytics & Reporting (MOD-9, FR-AR-1 to FR-AR-6)
+            Platform analytics & reporting
           </h1>
           <p className="page-sub">
             Users and verification, corridor demand and vehicle utilisation. Reports are read-only.
@@ -173,7 +173,7 @@ export default function AnalyticsPage() {
       {/* Reporting period (FR-AR-3, FR-AR-6) */}
       <div className="glass-card" style={{ padding: '16px 24px', display: 'flex', gap: '16px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div>
-          <h3 style={{ fontSize: '1rem', fontWeight: 600 }}>Reporting Period</h3>
+          <h3 className="section-title">Reporting Period</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
             Applies to corridor demand, vehicle utilisation and payment records. Leave empty for all time.
           </p>
@@ -263,7 +263,7 @@ export default function AnalyticsPage() {
 
       {/* Corridor demand (FR-AR-3) */}
       <div className="glass-card" style={{ padding: '24px' }}>
-        <h3 style={{ fontSize: '1.125rem', fontWeight: 600, marginBottom: '16px' }}>
+        <h3 className="section-title" style={{ marginBottom: '16px' }}>
           Freight Corridor Demand
         </h3>
 

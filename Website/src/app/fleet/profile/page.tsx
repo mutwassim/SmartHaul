@@ -94,7 +94,7 @@ export default function FleetProfilePage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '760px' }}>
       <div>
-        <h1 className="page-title">Fleet Profile</h1>
+        <h1 className="page-title">Fleet profile</h1>
         <p className="page-sub">
           Account status: {user && <StatusBadge status={user.accountStatus} size="sm" />}
         </p>
@@ -148,7 +148,7 @@ export default function FleetProfilePage() {
       </form>
 
       <div className="glass-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 600 }}>Verification Documents</h2>
+        <h2 className="section-title">Verification Documents</h2>
 
         {documents.length === 0 ? (
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>No documents uploaded yet.</p>

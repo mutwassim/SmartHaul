@@ -155,7 +155,7 @@ export default function VerificationsPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchQueue(); }} />}
       <div>
         <h1 className="page-title">
-          Verification Queue
+          Verification queue
         </h1>
         <p className="page-sub">
           Review submitted CNIC, driving license, and vehicle documents before granting bidding permissions
@@ -278,7 +278,7 @@ export default function VerificationsPage() {
             {/* Rejection Remarks Form */}
             <div>
               <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                Rejection Reason (Mandatory if rejecting, FR-AD-4)
+                Rejection Reason (Mandatory if rejecting)
               </label>
               <textarea
                 className="form-textarea"

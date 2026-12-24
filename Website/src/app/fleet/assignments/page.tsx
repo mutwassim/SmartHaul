@@ -131,7 +131,7 @@ export default function FleetAssignmentsPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchData(); }} />}
       <div>
         <h1 className="page-title">
-          Resource Assignment
+          Resource assignment
         </h1>
         <p className="page-sub">
           Nominate specific verified drivers and available fleet vehicles to won shipment bookings
@@ -176,7 +176,7 @@ export default function FleetAssignmentsPage() {
 
           <div>
             <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Select Fleet Vehicle (Must be Available & Capacity ≥ {selectedShipment?.cargoWeight}t, BR-4, BR-12)
+              Select Fleet Vehicle (Must be Available & Capacity ≥ {selectedShipment?.cargoWeight}t)
             </label>
             <select
               className="form-select"
@@ -194,7 +194,7 @@ export default function FleetAssignmentsPage() {
 
           <div>
             <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Select Driver (Must be Verified, BR-13)
+              Select Driver (verified drivers only)
             </label>
             <select
               className="form-select"

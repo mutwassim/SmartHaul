@@ -229,7 +229,7 @@ export default function UsersManagementPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h1 className="page-title">
-            User Account Management
+            User account management
           </h1>
           <p className="page-sub">
             Manage platform accounts, suspend/reinstate users with recorded reasons, and provision staff
@@ -305,14 +305,14 @@ export default function UsersManagementPage() {
               value={newStatus}
               onChange={(e) => setNewStatus(e.target.value as any)}
             >
-              <option value="SUSPENDED">Suspended (Block bidding & trips, FR-AD-5)</option>
+              <option value="SUSPENDED">Suspended (Block bidding & trips)</option>
               <option value="VERIFIED">Verified / Active (Reinstated)</option>
             </select>
           </div>
 
           <div>
             <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Recorded Reason (Mandatory for audit log, BR-28)
+              Recorded Reason (required, saved to the audit log)
             </label>
             <textarea
               className="form-textarea"

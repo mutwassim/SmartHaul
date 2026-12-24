@@ -221,7 +221,7 @@ export default function AdminAnnouncementsPage() {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
           <Megaphone size={20} style={{ color: 'var(--primary)' }} />
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+          <h2 className="section-title">
             {isRTL ? 'نیا اعلان تیار کریں' : 'Compose Platform Announcement'}
           </h2>
         </div>

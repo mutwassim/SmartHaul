@@ -115,7 +115,7 @@ export default function AdminPaymentsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 className="page-title">Payment Records</h1>
+        <h1 className="page-title">Payment records</h1>
         <p className="page-sub">
           Every payment record and its status. SmartHaul records payments made outside the platform; a dispute freezes the
           record until it is decided on the complaints page, where the fare or status can be corrected.
