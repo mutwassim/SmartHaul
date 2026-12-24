@@ -133,12 +133,12 @@ class _VehicleScreenState extends State<VehicleScreen> {
               Form(
                 key: _formKey,
                 child: Column(children: [
-                  TextFormField(controller: _plate, decoration: InputDecoration(labelText: l10n.translate('registrationNumber'), border: const OutlineInputBorder()), validator: _required),
+                  TextFormField(controller: _plate, decoration: InputDecoration(labelText: l10n.translate('registrationNumber')), validator: _required),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<VehicleSpec>(
                     value: _type,
                     isExpanded: true,
-                    decoration: InputDecoration(labelText: l10n.translate('vehicleType'), border: const OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: l10n.translate('vehicleType')),
                     items: [for (final v in FreightCatalog.vehicles) DropdownMenuItem(value: v, child: Text(v.label, overflow: TextOverflow.ellipsis))],
                     onChanged: (v) => setState(() => _type = v!),
                   ),
@@ -146,16 +146,16 @@ class _VehicleScreenState extends State<VehicleScreen> {
                   TextFormField(
                     controller: _capacity,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: '${l10n.translate('ratedCapacity')} (MT)', border: const OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: '${l10n.translate('ratedCapacity')} (MT)'),
                     validator: (v) => (double.tryParse(v ?? '') ?? 0) > 0 ? null : l10n.translate('fieldRequired'),
                   ),
                   const SizedBox(height: 12),
-                  TextFormField(controller: _model, decoration: InputDecoration(labelText: l10n.translate('modelLabel'), border: const OutlineInputBorder()), validator: _required),
+                  TextFormField(controller: _model, decoration: InputDecoration(labelText: l10n.translate('modelLabel')), validator: _required),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _year,
                     keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: l10n.translate('vehicleYear'), border: const OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: l10n.translate('vehicleYear')),
                     validator: (v) {
                       final year = int.tryParse(v ?? '');
                       return year != null && year >= 1980 && year <= DateTime.now().year + 1 ? null : l10n.translate('fieldRequired');

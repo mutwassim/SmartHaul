@@ -111,7 +111,7 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _note,
-              decoration: InputDecoration(labelText: l10n.translate('deliveryNote'), border: const OutlineInputBorder()),
+              decoration: InputDecoration(labelText: l10n.translate('deliveryNote')),
             ),
             const SizedBox(height: 16),
             FilledButton(

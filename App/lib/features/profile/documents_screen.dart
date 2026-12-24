@@ -114,7 +114,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 ),
               DropdownButtonFormField<String>(
                 value: type,
-                decoration: InputDecoration(labelText: l10n.translate('documentType'), border: const OutlineInputBorder()),
+                decoration: InputDecoration(labelText: l10n.translate('documentType')),
                 items: [for (final t in types) DropdownMenuItem(value: t, child: Text(l10n.translate('doc$t')))],
                 onChanged: (value) => setState(() => _type = value),
               ),

@@ -227,7 +227,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
               ),
               DropdownButtonFormField<VehicleSpec>(
                 value: _vehicle,
-                decoration: InputDecoration(labelText: l10n.translate('vehicleRequired'), border: const OutlineInputBorder()),
+                decoration: InputDecoration(labelText: l10n.translate('vehicleRequired')),
                 isExpanded: true,
                 items: [
                   for (final v in FreightCatalog.vehicles) DropdownMenuItem(value: v, child: Text(v.label, overflow: TextOverflow.ellipsis)),
@@ -241,7 +241,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
               DropdownButtonFormField<String>(
                 key: ValueKey(_vehicle.code),
                 value: _cargo,
-                decoration: InputDecoration(labelText: l10n.translate('cargoType'), border: const OutlineInputBorder()),
+                decoration: InputDecoration(labelText: l10n.translate('cargoType')),
                 isExpanded: true,
                 items: [
                   for (final c in _vehicle.compatibleCargos) DropdownMenuItem(value: c, child: Text(FreightCatalog.cargoLabel(c))),
@@ -254,7 +254,6 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
                   labelText: '${l10n.translate('weightTonnes')} (${_vehicle.minCapacity}–${_vehicle.maxCapacity})',
-                  border: const OutlineInputBorder(),
                 ),
                 validator: (value) {
                   final text = (value ?? '').trim();
@@ -273,7 +272,6 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                 decoration: InputDecoration(
                   labelText: l10n.translate('cargoDimensions'),
                   hintText: l10n.translate('cargoDimensionsHint'),
-                  border: const OutlineInputBorder(),
                 ),
                 validator: (v) => (v ?? '').trim().length > 100 ? l10n.translate('dimensionsTooLong') : null,
               ),
@@ -339,7 +337,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
         padding: const EdgeInsets.only(bottom: 12),
         child: TextFormField(
           controller: controller,
-          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: label),
           validator: (v) => (v == null || v.trim().length < 3) ? AppLocalizations.of(context).translate('fieldRequired') : null,
         ),
       );
@@ -348,7 +346,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
         padding: const EdgeInsets.only(bottom: 12),
         child: DropdownButtonFormField<CityPoint>(
           value: value,
-          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: label),
           items: [for (final c in FreightCatalog.cities) DropdownMenuItem(value: c, child: Text(c.name))],
           onChanged: (c) {
             onChanged(c!);

@@ -146,7 +146,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           controller: controller,
           keyboardType: keyboard,
           maxLines: lines,
-          decoration: InputDecoration(labelText: label, hintText: hint, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: label, hintText: hint),
           validator: validator,
         ),
       );
