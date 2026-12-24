@@ -16,6 +16,7 @@ import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
 import 'bids_comparison_screen.dart';
 import 'create_shipment_screen.dart';
+import '../../common/widgets/empty_state.dart';
 
 /// Cargo owner dashboard: what is moving, what is waiting for bids, and what
 /// has been recorded as paid (FR-CO-6, FR-CO-12, FR-PM-2).
@@ -100,12 +101,8 @@ class CargoHomeScreen extends StatelessWidget {
               ),
           ],
           if (!cargo.isLoading && cargo.shipments.isEmpty && cargo.error == null)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: Text(l10n.translate('noShipmentsYet'),
-                    style: AppTypography.bodyMedium(color: AppColors.textSecondary)),
-              ),
+            Center(
+              child: EmptyState(image: 'empty-history.png', message: l10n.translate('noShipmentsYet')),
             ),
           const SizedBox(height: 8),
           InkWell(

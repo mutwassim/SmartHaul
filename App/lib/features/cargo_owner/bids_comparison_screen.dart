@@ -264,7 +264,14 @@ class _RatingsSheet extends StatelessWidget {
               for (final r in ratings)
                 ListTile(
                   dense: true,
-                  leading: Text('${r.score}★', style: AppTypography.titleMedium(color: AppColors.secondary)),
+                  leading: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.star_rounded, size: 20, color: AppColors.amberFg),
+                      const SizedBox(width: 2),
+                      Text('${r.score}/5', style: AppTypography.titleMedium()),
+                    ],
+                  ),
                   title: Text(r.review.isEmpty ? '—' : r.review),
                   subtitle: Text(r.fromName),
                 ),

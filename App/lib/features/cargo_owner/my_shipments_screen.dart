@@ -12,6 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
 import 'bids_comparison_screen.dart';
+import '../../common/widgets/empty_state.dart';
 
 /// Every shipment the owner has, with the action that fits its state
 /// (FR-CO-5, FR-CO-9 to FR-CO-17).
@@ -202,7 +203,7 @@ class MyShipmentsScreen extends StatelessWidget {
           const SizedBox(height: 8),
           if (cargo.error != null) ErrorBanner(message: cargo.error!, onRetry: cargo.load),
           if (cargo.shipments.isEmpty && !cargo.isLoading)
-            Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(l10n.translate('noShipmentsYet')))),
+            Center(child: EmptyState(image: 'empty-history.png', message: l10n.translate('noShipmentsYet'))),
           if (cargo.shipments.isNotEmpty && shown.isEmpty && !cargo.isLoading)
             Padding(
               padding: const EdgeInsets.all(24),

@@ -11,6 +11,7 @@ import '../../core/state/payment_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
+import '../../common/widgets/empty_state.dart';
 
 /// Payment records. SmartHaul holds no money: the driver records what was
 /// received and either party can dispute a record (FR-PM-2, FR-PM-5 to FR-PM-9).
@@ -104,10 +105,7 @@ class AuditLedgerWalletScreen extends StatelessWidget {
           const SizedBox(height: 12),
           if (payments.error != null) ErrorBanner(message: payments.error!, onRetry: payments.load),
           if (payments.records.isEmpty && !payments.isLoading)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(child: Text(l10n.translate('noPayments'))),
-            ),
+            Center(child: EmptyState(image: 'empty-history.png', message: l10n.translate('noPayments'))),
           for (final record in payments.records)
             Card(
               child: InkWell(

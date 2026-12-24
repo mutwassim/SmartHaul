@@ -17,6 +17,7 @@ import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
 import 'load_detail_screen.dart';
 import 'vehicle_screen.dart';
+import '../../common/widgets/empty_state.dart';
 
 /// Loads matched to the driver's vehicle, with filters, detail and bidding (FR-DR-1, FR-DR-3 to FR-DR-7).
 class AvailableLoadsScreen extends StatefulWidget {
@@ -214,7 +215,7 @@ class _AvailableLoadsScreenState extends State<AvailableLoadsScreen> {
           const SizedBox(height: 12),
           if (driver.isLoading && driver.matched.isEmpty) ...const [_LoadingCard(), _LoadingCard()],
           if (driver.matched.isEmpty && !driver.isLoading)
-            _InfoCard(icon: Icons.inventory_2_outlined, message: l10n.translate('noMatchingLoads')),
+            Center(child: EmptyState(image: 'empty-loads.png', message: l10n.translate('noMatchingLoads'))),
           if (driver.matched.isNotEmpty && driver.filteredMatched.isEmpty)
             _InfoCard(
               icon: Icons.search_off_rounded,
