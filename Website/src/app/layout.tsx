@@ -24,6 +24,15 @@ export const metadata: Metadata = {
   title: 'SmartHaul - Digital Heavy Freight Logistics Platform',
   description:
     'SmartHaul connects cargo owners, drivers, and fleet operators directly across Pakistan for efficient, broker-free heavy road freight transportation.',
+  metadataBase: new URL('https://smarthaul.softezm.com'),
+  openGraph: {
+    type: 'website',
+    siteName: 'SmartHaul',
+    title: 'SmartHaul — Fair fares for heavy freight',
+    description: 'Verified drivers and fleets bid on your load across Pakistan. No broker in between.',
+    images: [{ url: '/images/og-image.jpg', width: 1200, height: 630, alt: 'SmartHaul: fair fares for heavy freight' }],
+  },
+  twitter: { card: 'summary_large_image', images: ['/images/og-image.jpg'] },
 };
 
 export default function RootLayout({

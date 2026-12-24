@@ -211,9 +211,9 @@ const TRUST_ICONS = [BadgeCheck, HandCoins, Languages];
 const STEP_ICONS = [Package, Gavel, MapPin];
 const CHECK_ICONS = [ShieldCheck, FileLock2, Route, Scale];
 const ROLE_IMAGES = [
-  { src: '/images/verified-handover.jpg', alt: 'Two men checking a delivery note beside a loaded truck' },
-  { src: '/images/hero-highway.jpg', alt: 'A truck on a mountain highway' },
-  { src: '/images/fleet-operations.jpg', alt: 'A row of trucks parked at a depot' },
+  { src: '/images/role-cargo-owner.jpg', alt: 'A business owner checking a tablet while his goods are loaded onto a truck' },
+  { src: '/images/role-driver.jpg', alt: 'A driver at the wheel with his phone in a dashboard holder' },
+  { src: '/images/cta-depot-dusk.jpg', alt: 'Rows of trucks parked at a depot at dusk' },
 ];
 const ROLE_LINKS = ['#app', '#app', '/register'];
 
@@ -482,6 +482,15 @@ export default function HomePage() {
           <div>
             <h2 id="safety-title" className={styles.h2}>{c.safetyTitle}</h2>
             <p className={styles.bandText}>{c.safetyText}</p>
+            <div className={styles.bandImage}>
+              <Image
+                src="/images/safety-documents.jpg"
+                alt="Hands holding two identity cards beside a tablet"
+                fill
+                sizes="(max-width: 1024px) 100vw, 560px"
+                style={{ objectFit: 'cover' }}
+              />
+            </div>
           </div>
           <ul className={styles.checks} style={{ listStyle: 'none' }}>
             {c.checks.map((check, i) => {
@@ -554,16 +563,24 @@ export default function HomePage() {
         </div>
 
         <div className={styles.cta} data-reveal>
-          <div style={{ maxWidth: 620 }}>
+          <Image
+            src="/images/auth-side.jpg"
+            alt=""
+            fill
+            sizes="(max-width: 1240px) 100vw, 1240px"
+            className={styles.ctaImage}
+          />
+          <div className={styles.ctaShade} aria-hidden="true" />
+          <div className={styles.ctaCopy}>
             <h2 className={styles.h2}>{c.ctaTitle}</h2>
-            <p className={styles.sub} style={{ marginTop: 12, maxWidth: 560 }}>{c.ctaText}</p>
+            <p className={styles.ctaText}>{c.ctaText}</p>
           </div>
           <div className={styles.actions}>
             <Link href="/register" className={`btn btn-primary ${styles.bigBtn}`}>
               <Truck size={20} aria-hidden="true" />
               {c.register}
             </Link>
-            <Link href="/login" className={`btn btn-secondary ${styles.bigBtn}`}>{c.signIn}</Link>
+            <Link href="/login" className={`btn btn-secondary ${styles.bigBtn} ${styles.ghostBtn}`}>{c.signIn}</Link>
           </div>
         </div>
       </section>
