@@ -54,7 +54,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             <button className="btn btn-secondary" style={{ padding: '6px 10px' }} onClick={handleZoomOut}>
               <ZoomOut size={16} />
             </button>
-            <span style={{ display: 'flex', alignItems: 'center', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <span style={{ display: 'flex', alignItems: 'center', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
               {Math.round(zoom * 100)}%
             </span>
             <button className="btn btn-secondary" style={{ padding: '6px 10px' }} onClick={handleZoomIn}>
@@ -71,7 +71,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              style={{ padding: '6px 12px', fontSize: '0.875rem' }}
             >
               <ExternalLink size={14} />
               <span>Open in new tab</span>
@@ -121,7 +121,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
             gap: '12px',
-            fontSize: '0.85rem',
+            fontSize: '0.875rem',
             background: 'var(--bg-primary)',
             padding: '12px 16px',
             borderRadius: 'var(--radius-sm)',

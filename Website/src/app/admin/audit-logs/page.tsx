@@ -6,6 +6,7 @@ import { DataTable, Column } from '../../../components/ui/DataTable';
 import { AdminAuditLog } from '../../../types';
 import { ScrollText, ShieldAlert, Clock, Terminal } from 'lucide-react';
 import { friendlyError } from '../../../utils/messages';
+import { ErrorBanner } from '../../../components/ui/States';
 
 // One authentication record (FR-SV-13)
 interface AuthLogEntry {
@@ -32,6 +33,7 @@ const AUTH_ACTIONS = [
 
 export default function AuditLogsPage() {
   const [logs, setLogs] = useState<AdminAuditLog[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [view, setView] = useState<'admin' | 'auth'>('admin');
   const [authLogs, setAuthLogs] = useState<AuthLogEntry[]>([]);
@@ -91,7 +93,7 @@ export default function AuditLogsPage() {
       render: (item) => (
         <div>
           <strong>{item.user?.name || 'Unknown account'}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             {item.identifier}
             {item.user?.role ? ` · ${item.user.role.replace(/_/g, ' ')}` : ''}
           </span>
@@ -101,24 +103,25 @@ export default function AuditLogsPage() {
     {
       header: 'Network Address',
       accessor: 'ipAddress',
-      render: (item) => <code style={{ fontSize: '0.8rem' }}>{item.ipAddress}</code>,
+      render: (item) => <code style={{ fontSize: '0.875rem' }}>{item.ipAddress}</code>,
     },
     {
       header: 'Timestamp',
       accessor: 'timestamp',
       sortable: true,
       render: (item) => (
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{new Date(item.timestamp).toLocaleString()}</div>
+        <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>{new Date(item.timestamp).toLocaleString()}</div>
       ),
     },
   ];
 
   const fetchLogs = async () => {
+    setLoadError(null);
     try {
       const data = await api.get<AdminAuditLog[]>('/admin/audit-logs');
       setLogs(data || []);
     } catch (err) {
-      console.error('Error fetching audit logs:', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -147,7 +150,7 @@ export default function AuditLogsPage() {
       render: (item) => (
         <div>
           <strong>{item.admin?.name || 'Admin'}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             {item.admin?.email}
           </span>
         </div>
@@ -156,7 +159,7 @@ export default function AuditLogsPage() {
     {
       header: 'Target Record',
       render: (item) => (
-        <div style={{ fontSize: '0.8rem' }}>
+        <div style={{ fontSize: '0.875rem' }}>
           <span style={{ color: 'var(--text-muted)' }}>{item.targetType}: </span>
           <code>{item.targetId.substring(0, 12)}...</code>
         </div>
@@ -166,7 +169,7 @@ export default function AuditLogsPage() {
       header: 'Recorded Reason',
       accessor: 'reason',
       render: (item) => (
-        <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+        <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
           {item.reason || '—'}
         </span>
       ),
@@ -176,7 +179,7 @@ export default function AuditLogsPage() {
       accessor: 'timestamp',
       sortable: true,
       render: (item) => (
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+        <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
           {new Date(item.timestamp).toLocaleString()}
         </div>
       ),
@@ -185,6 +188,7 @@ export default function AuditLogsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchLogs(); }} />}
       <div>
         <h1 className="page-title">
           Administrative Audit Log
@@ -216,7 +220,7 @@ export default function AuditLogsPage() {
       ) : (
         <>
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
               Event
               <select className="form-select" value={authAction} onChange={(e) => setAuthAction(e.target.value)}>
                 <option value="">All events</option>
@@ -227,7 +231,7 @@ export default function AuditLogsPage() {
                 ))}
               </select>
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
               Role
               <select className="form-select" value={authRole} onChange={(e) => setAuthRole(e.target.value)}>
                 <option value="">All roles</option>
@@ -237,16 +241,16 @@ export default function AuditLogsPage() {
                 <option value="FLEET_OWNER">Fleet owner</option>
               </select>
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
               From
               <input className="form-input" type="date" value={authFrom} onChange={(e) => setAuthFrom(e.target.value)} />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
               To
               <input className="form-input" type="date" value={authTo} onChange={(e) => setAuthTo(e.target.value)} />
             </label>
           </div>
-          {authError && <p style={{ color: 'var(--accent-rose)', fontSize: '0.85rem' }}>{authError}</p>}
+          {authError && <p style={{ color: 'var(--accent-rose)', fontSize: '0.875rem' }}>{authError}</p>}
           <DataTable
             columns={authColumns}
             data={authLogs}

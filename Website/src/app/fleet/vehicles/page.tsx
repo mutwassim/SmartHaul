@@ -9,10 +9,12 @@ import { Vehicle, VehicleType } from '../../../types';
 import { PlusCircle, Trash2, Wrench, Truck, AlertCircle } from 'lucide-react';
 import { friendlyError } from '../../../utils/messages';
 import { useToast } from '../../../components/ui/Toast';
+import { ErrorBanner } from '../../../components/ui/States';
 
 export default function FleetVehiclesPage() {
   const notify = useToast();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Modal State
@@ -30,11 +32,12 @@ export default function FleetVehiclesPage() {
   }, []);
 
   const fetchVehicles = async () => {
+    setLoadError(null);
     try {
       const data = await api.get<Vehicle[]>('/fleet/vehicles');
       setVehicles(data || []);
     } catch (err) {
-      console.error('Error fetching fleet vehicles:', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -96,7 +99,7 @@ export default function FleetVehiclesPage() {
       render: (item) => (
         <div>
           <strong>{item.model}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             Year: {item.year}
           </span>
         </div>
@@ -146,7 +149,7 @@ export default function FleetVehiclesPage() {
         <div style={{ display: 'flex', gap: '8px' }}>
           <button
             className="btn btn-secondary"
-            style={{ padding: '6px 10px', fontSize: '0.75rem' }}
+            style={{ padding: '6px 10px', fontSize: '0.8125rem' }}
             onClick={() => handleToggleMaintenance(item)}
             title="Toggle Maintenance Status"
           >
@@ -168,6 +171,7 @@ export default function FleetVehiclesPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchVehicles(); }} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h1 className="page-title">
@@ -210,7 +214,7 @@ export default function FleetVehiclesPage() {
       >
         <form onSubmit={handleAddVehicle} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Vehicle Registration Number (Unique Platform-Wide, BR-30)
             </label>
             <input
@@ -225,7 +229,7 @@ export default function FleetVehiclesPage() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
                 Vehicle Make & Model
               </label>
               <input
@@ -238,7 +242,7 @@ export default function FleetVehiclesPage() {
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
                 Manufacturing Year
               </label>
               <input
@@ -253,7 +257,7 @@ export default function FleetVehiclesPage() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
                 Vehicle Body Type (Table C-5)
               </label>
               <select
@@ -273,7 +277,7 @@ export default function FleetVehiclesPage() {
               </select>
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
                 Rated Load Capacity (Tonnes, BR-4)
               </label>
               <input
@@ -289,7 +293,7 @@ export default function FleetVehiclesPage() {
           </div>
 
           {formError && (
-            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
+            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem' }}>
               {formError}
             </div>
           )}

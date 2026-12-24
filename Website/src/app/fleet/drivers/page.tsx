@@ -152,7 +152,7 @@ export default function FleetDriversPage() {
           </div>
           <div>
             <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{driver.name}</div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ID: {driver.id.slice(0, 8)}...</div>
+            <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>ID: {driver.id.slice(0, 8)}...</div>
           </div>
         </div>
       ),
@@ -161,7 +161,7 @@ export default function FleetDriversPage() {
     {
       header: 'Contact Info',
       accessor: (driver) => (
-        <div style={{ fontSize: '0.85rem' }}>
+        <div style={{ fontSize: '0.875rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-primary)' }}>
             <Phone size={13} style={{ color: 'var(--primary)' }} />
             {driver.phone}
@@ -187,7 +187,7 @@ export default function FleetDriversPage() {
             <Star size={15} fill="#6b4500" />
             {driver.avgRating ? driver.avgRating.toFixed(1) : '5.0'}
           </div>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             ({driver.completedTripsCount || 0} trips)
           </span>
         </div>
@@ -209,7 +209,7 @@ export default function FleetDriversPage() {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '0.35rem',
-            fontSize: '0.8rem',
+            fontSize: '0.875rem',
             fontWeight: 500,
             transition: 'all 0.2s ease',
           }}
@@ -368,7 +368,7 @@ export default function FleetDriversPage() {
                 color: linkMode === 'SELECT' ? 'white' : 'var(--text-muted)',
                 fontWeight: 600,
                 cursor: 'pointer',
-                fontSize: '0.85rem',
+                fontSize: '0.875rem',
               }}
             >
               {isRTL ? 'موجودہ مصدقہ ڈرائیور منتخب کریں' : 'Pick Verified Driver'}
@@ -385,7 +385,7 @@ export default function FleetDriversPage() {
                 color: linkMode === 'PHONE' ? 'white' : 'var(--text-muted)',
                 fontWeight: 600,
                 cursor: 'pointer',
-                fontSize: '0.85rem',
+                fontSize: '0.875rem',
               }}
             >
               {isRTL ? 'فون نمبر سے تلاش کریں' : 'Enter Phone Number'}
@@ -394,7 +394,7 @@ export default function FleetDriversPage() {
 
           {linkMode === 'SELECT' ? (
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
                 {isRTL ? 'دستیاب غیر منسلک ڈرائیورز' : 'Available Unlinked Drivers'}
               </label>
               {availableDrivers.length > 0 ? (
@@ -420,14 +420,14 @@ export default function FleetDriversPage() {
                   ))}
                 </select>
               ) : (
-                <div style={{ padding: '1rem', background: 'var(--bg-card-hover)', borderRadius: '8px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                <div style={{ padding: '1rem', background: 'var(--bg-card-hover)', borderRadius: '8px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
                   No unlinked verified drivers currently listed. Switch to &quot;Enter Phone Number&quot; to link by direct phone number.
                 </div>
               )}
             </div>
           ) : (
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
                 {isRTL ? 'ڈرائیور کا فون نمبر' : 'Driver Mobile Phone Number'}
               </label>
               <input
@@ -446,7 +446,7 @@ export default function FleetDriversPage() {
                 }}
                 required
               />
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0.35rem 0 0 0' }}>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '0.35rem 0 0 0' }}>
                 Driver must be registered with the Driver role on SmartHaul.
               </p>
             </div>
@@ -503,7 +503,7 @@ export default function FleetDriversPage() {
               background: 'var(--tone-red-bg)',
               border: '1px solid var(--tone-red-line)',
               borderRadius: '6px',
-              fontSize: '0.85rem',
+              fontSize: '0.875rem',
               color: 'var(--error)',
             }}
           >

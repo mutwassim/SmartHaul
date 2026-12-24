@@ -5,6 +5,8 @@ import { useLanguage } from '@/context/LanguageContext';
 import { api } from '@/services/api';
 import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
+import { ErrorBanner } from '../../../components/ui/States';
+import { friendlyError } from '../../../utils/messages';
 import {
   BarChart3,
   TrendingUp,
@@ -39,12 +41,14 @@ interface DriverPerformance {
 export default function FleetReportsPage() {
   const { t, isRTL } = useLanguage();
   const [utilizationData, setUtilizationData] = useState<VehicleUtilization[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [driverData, setDriverData] = useState<DriverPerformance[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'VEHICLES' | 'DRIVERS'>('VEHICLES');
 
   useEffect(() => {
     async function loadReports() {
+      setLoadError(null);
       try {
         setLoading(true);
         const [utilRes, driverRes] = await Promise.all([
@@ -54,7 +58,7 @@ export default function FleetReportsPage() {
         setUtilizationData(utilRes || []);
         setDriverData(driverRes || []);
       } catch (err) {
-        console.error('Failed to load fleet reports', err);
+        setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
       } finally {
         setLoading(false);
       }
@@ -75,7 +79,7 @@ export default function FleetReportsPage() {
       accessor: (v) => (
         <div>
           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{v.model}</div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{v.vehicleType}</div>
+          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>{v.vehicleType}</div>
         </div>
       ),
       sortable: true,
@@ -103,7 +107,7 @@ export default function FleetReportsPage() {
 
         return (
           <div style={{ minWidth: '160px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '4px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', marginBottom: '4px' }}>
               <span style={{ color: 'var(--text-muted)' }}>{emptyKm.toLocaleString()} km</span>
               <span style={{ fontWeight: 700, color }}>{pct}%</span>
             </div>
@@ -168,7 +172,7 @@ export default function FleetReportsPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, color: 'var(--tone-amber-fg)' }}>
           <Star size={15} fill="#6b4500" />
           <span>{d.avgRating?.toFixed(1) || '–'}</span>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>({d.totalRatings} ratings)</span>
+          <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>({d.totalRatings} ratings)</span>
         </div>
       ),
       sortable: true,
@@ -218,6 +222,7 @@ export default function FleetReportsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => window.location.reload()} />}
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
@@ -306,7 +311,7 @@ export default function FleetReportsPage() {
             background: activeTab === 'VEHICLES' ? 'var(--primary)' : 'transparent',
             color: activeTab === 'VEHICLES' ? 'white' : 'var(--text-secondary)',
             fontWeight: 600,
-            fontSize: '0.85rem',
+            fontSize: '0.875rem',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
@@ -326,7 +331,7 @@ export default function FleetReportsPage() {
             background: activeTab === 'DRIVERS' ? 'var(--primary)' : 'transparent',
             color: activeTab === 'DRIVERS' ? 'white' : 'var(--text-secondary)',
             fontWeight: 600,
-            fontSize: '0.85rem',
+            fontSize: '0.875rem',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',

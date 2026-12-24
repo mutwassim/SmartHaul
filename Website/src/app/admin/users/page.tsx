@@ -9,6 +9,7 @@ import { User } from '../../../types';
 import { UserPlus, ShieldAlert, ShieldCheck, UserCheck, Phone, Mail } from 'lucide-react';
 import { friendlyError } from '../../../utils/messages';
 import { useToast } from '../../../components/ui/Toast';
+import { ErrorBanner } from '../../../components/ui/States';
 
 // Reinstatement restores the status held before suspension (FR-AD-5)
 const reinstateStatus = (user: User | null) =>
@@ -17,6 +18,7 @@ const reinstateStatus = (user: User | null) =>
 export default function UsersManagementPage() {
   const notify = useToast();
   const [users, setUsers] = useState<User[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Suspend modal state
@@ -56,6 +58,7 @@ export default function UsersManagementPage() {
   }, [filtersReady, roleFilter, statusFilter]);
 
   const fetchUsers = async () => {
+    setLoadError(null);
     setIsLoading(true);
     try {
       const query = new URLSearchParams({ limit: '100' });
@@ -64,7 +67,7 @@ export default function UsersManagementPage() {
       const data = await api.get<User[]>(`/admin/users?${query.toString()}`);
       setUsers(data || []);
     } catch (err) {
-      console.error('Error fetching users:', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -155,7 +158,7 @@ export default function UsersManagementPage() {
       render: (item) => (
         <div>
           <strong>{item.name}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             {item.businessName || 'Individual'}
           </span>
         </div>
@@ -170,7 +173,7 @@ export default function UsersManagementPage() {
     {
       header: 'Contact',
       render: (item) => (
-        <div style={{ fontSize: '0.8rem' }}>
+        <div style={{ fontSize: '0.875rem' }}>
           <div>{item.phone}</div>
           <div style={{ color: 'var(--text-muted)' }}>{item.email}</div>
         </div>
@@ -184,7 +187,7 @@ export default function UsersManagementPage() {
         <div>
           <StatusBadge status={item.accountStatus} size="sm" />
           {item.activeTripShipment && (
-            <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+            <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '2px' }}>
               On trip {item.activeTripShipment}
             </span>
           )}
@@ -198,14 +201,14 @@ export default function UsersManagementPage() {
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
               className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              style={{ padding: '6px 12px', fontSize: '0.875rem' }}
               onClick={() => handleOpenStatusModal(item)}
             >
               {item.accountStatus === 'SUSPENDED' ? 'Reinstate' : 'Suspend Account'}
             </button>
             <button
               className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              style={{ padding: '6px 12px', fontSize: '0.875rem' }}
               onClick={() => {
                 setResetUser(item);
                 setResetReason('');
@@ -222,6 +225,7 @@ export default function UsersManagementPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchUsers(); }} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h1 className="page-title">
@@ -246,7 +250,7 @@ export default function UsersManagementPage() {
       </div>
 
       <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
           Role
           <select className="form-select" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
             <option value="">All roles</option>
@@ -256,7 +260,7 @@ export default function UsersManagementPage() {
             <option value="ADMIN">Administrator</option>
           </select>
         </label>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
           Account Status
           <select className="form-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">All statuses</option>
@@ -287,13 +291,13 @@ export default function UsersManagementPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {/* Check for a trip in progress before suspending (FR-AD-5) */}
           {newStatus === 'SUSPENDED' && selectedUser?.activeTripShipment && (
-            <div style={{ padding: '10px', backgroundColor: 'var(--accent-amber-bg)', color: 'var(--accent-amber)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
+            <div style={{ padding: '10px', backgroundColor: 'var(--accent-amber-bg)', color: 'var(--accent-amber)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem' }}>
               <strong>Trip in progress:</strong> shipment {selectedUser.activeTripShipment}. Suspension signs this user out, so the
               trip cannot be updated until the account is reinstated.
             </div>
           )}
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Target Status
             </label>
             <select
@@ -307,7 +311,7 @@ export default function UsersManagementPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Recorded Reason (Mandatory for audit log, BR-28)
             </label>
             <textarea
@@ -320,7 +324,7 @@ export default function UsersManagementPage() {
           </div>
 
           {formError && (
-            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
+            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem' }}>
               {formError}
             </div>
           )}
@@ -351,7 +355,7 @@ export default function UsersManagementPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {resetToken ? (
             <>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
                 Give this single-use token to the account owner. It expires in 15 minutes and is not shown again.
               </p>
               <code style={{ padding: '12px', wordBreak: 'break-all', backgroundColor: 'var(--bg-tertiary)', borderRadius: 'var(--radius-sm)' }}>
@@ -360,7 +364,7 @@ export default function UsersManagementPage() {
             </>
           ) : (
             <>
-              <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              <label style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
                 How was the identity of the account owner checked? (recorded in the audit log)
               </label>
               <textarea
@@ -370,7 +374,7 @@ export default function UsersManagementPage() {
                 onChange={(e) => setResetReason(e.target.value)}
               />
               {formError && (
-                <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
+                <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem' }}>
                   {formError}
                 </div>
               )}
@@ -396,7 +400,7 @@ export default function UsersManagementPage() {
       >
         <form onSubmit={handleProvisionAdmin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Full Name
             </label>
             <input
@@ -409,7 +413,7 @@ export default function UsersManagementPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Official Email
             </label>
             <input
@@ -422,7 +426,7 @@ export default function UsersManagementPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Phone Number
             </label>
             <input
@@ -435,7 +439,7 @@ export default function UsersManagementPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Temporary Password (min 8 chars, 1 uppercase, 1 special)
             </label>
             <input
@@ -448,7 +452,7 @@ export default function UsersManagementPage() {
           </div>
 
           {formError && (
-            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
+            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem' }}>
               {formError}
             </div>
           )}

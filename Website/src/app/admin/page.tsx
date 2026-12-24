@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { api } from '../../services/api';
 import { StatsCard } from '../../components/ui/StatsCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { ErrorBanner } from '../../components/ui/States';
+import { friendlyError } from '../../utils/messages';
 import {
   Users,
   FileCheck,
@@ -18,6 +20,7 @@ import {
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<any>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [exceptionalShipments, setExceptionalShipments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -26,6 +29,7 @@ export default function AdminDashboardPage() {
   }, []);
 
   const fetchDashboardData = async () => {
+    setLoadError(null);
     try {
       const [platformStats, exceptions] = await Promise.all([
         api.get<any>('/analytics/platform-summary'),
@@ -34,7 +38,7 @@ export default function AdminDashboardPage() {
       setStats(platformStats);
       setExceptionalShipments(exceptions || []);
     } catch (err) {
-      console.error('Error fetching admin dashboard:', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -47,6 +51,7 @@ export default function AdminDashboardPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchDashboardData(); }} />}
       {/* Header */}
       <div>
         <h1 className="page-title">
@@ -119,7 +124,7 @@ export default function AdminDashboardPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
         <div className="glass-card" style={{ padding: '20px' }}>
           <h2 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '12px' }}>Users by Role and Status</h2>
-          <table style={{ width: '100%', fontSize: '0.85rem', borderCollapse: 'collapse' }}>
+          <table style={{ width: '100%', fontSize: '0.875rem', borderCollapse: 'collapse' }}>
             <tbody>
               {Object.entries((stats?.users?.byRoleAndStatus || {}) as Record<string, Record<string, number>>).map(([role, statuses]) => (
                 <tr key={role} style={{ borderTop: '1px solid var(--border-color)' }}>
@@ -162,11 +167,11 @@ export default function AdminDashboardPage() {
             <h2 style={{ fontSize: '1.125rem', fontWeight: 600 }}>
               Exceptional Shipments Attention Queue
             </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginTop: '2px' }}>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '2px' }}>
               Delayed deliveries, cancellations in the last 30 days, open complaints and payment disputes
             </p>
           </div>
-          <Link href="/admin/shipments?exceptions=1" className="btn btn-secondary" style={{ fontSize: '0.8rem', padding: '6px 12px' }}>
+          <Link href="/admin/shipments?exceptions=1" className="btn btn-secondary" style={{ fontSize: '0.875rem', padding: '6px 12px' }}>
             <span>Open Exceptions Queue</span>
             <ArrowRight size={14} />
           </Link>
@@ -202,7 +207,7 @@ export default function AdminDashboardPage() {
                       </span>
                     ))}
                   </div>
-                  <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                  <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
                     {s.pickupAddress} → {s.dropoffAddress} • {s.cargoWeight}t ({s.requiredVehicleType})
                   </p>
                 </div>
@@ -210,7 +215,7 @@ export default function AdminDashboardPage() {
                 <Link
                   href={(s.exceptionReasons || []).some((r: string) => r === 'OPEN_COMPLAINT' || r === 'PAYMENT_DISPUTE') ? '/admin/complaints' : '/admin/shipments?exceptions=1'}
                   className="btn btn-secondary"
-                  style={{ padding: '6px 12px', fontSize: '0.75rem' }}
+                  style={{ padding: '6px 12px', fontSize: '0.8125rem' }}
                 >
                   Investigate
                 </Link>

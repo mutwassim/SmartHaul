@@ -89,7 +89,7 @@ export default function FleetProfilePage() {
     }
   };
 
-  const label = { display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' } as const;
+  const label = { display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' } as const;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '760px' }}>
@@ -99,7 +99,7 @@ export default function FleetProfilePage() {
           Account status: {user && <StatusBadge status={user.accountStatus} size="sm" />}
         </p>
         {user && user.accountStatus === 'PENDING' && (
-          <p style={{ color: 'var(--accent-amber)', fontSize: '0.85rem', marginTop: '8px' }}>
+          <p style={{ color: 'var(--accent-amber)', fontSize: '0.875rem', marginTop: '8px' }}>
             Upload your documents below. You can register vehicles and bid once an administrator verifies the account.
           </p>
         )}
@@ -110,7 +110,7 @@ export default function FleetProfilePage() {
           style={{
             padding: '12px',
             borderRadius: 'var(--radius-sm)',
-            fontSize: '0.85rem',
+            fontSize: '0.875rem',
             backgroundColor: message.ok ? 'var(--accent-emerald-bg)' : 'var(--accent-rose-bg)',
             color: message.ok ? 'var(--accent-emerald)' : 'var(--accent-rose)',
           }}
@@ -151,11 +151,11 @@ export default function FleetProfilePage() {
         <h2 style={{ fontSize: '1.1rem', fontWeight: 600 }}>Verification Documents</h2>
 
         {documents.length === 0 ? (
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No documents uploaded yet.</p>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>No documents uploaded yet.</p>
         ) : (
           <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {documents.map((d) => (
-              <li key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem' }}>
+              <li key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.875rem' }}>
                 <span>{d.documentType.replace(/_/g, ' ')}</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   {d.verificationStatus === 'REJECTED' && d.rejectionReason && (

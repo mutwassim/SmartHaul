@@ -116,7 +116,7 @@ export const Navbar: React.FC = () => {
                         borderRadius: '999px',
                         background: 'var(--tone-red-fg)',
                         color: '#ffffff',
-                        fontSize: '0.75rem',
+                        fontSize: '0.8125rem',
                         fontWeight: 800,
                         display: 'flex',
                         alignItems: 'center',

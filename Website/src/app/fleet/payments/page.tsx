@@ -152,7 +152,7 @@ export default function FleetPaymentsPage() {
           <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
             {p.shipment?.shipmentNumber || p.shipmentId.slice(0, 8)}
           </div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             {p.shipment?.cargoType || 'Heavy Freight'}
           </div>
         </div>
@@ -199,7 +199,7 @@ export default function FleetPaymentsPage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.25rem',
-                fontSize: '0.75rem',
+                fontSize: '0.8125rem',
                 fontWeight: 600,
                 color: 'var(--error)',
                 background: 'var(--tone-red-bg)',
@@ -212,7 +212,7 @@ export default function FleetPaymentsPage() {
             </span>
           )}
           {p.dispute && (
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
               Dispute {p.dispute.referenceCode}: {DISPUTE_LABEL[p.dispute.status] || p.dispute.status}
             </span>
           )}
@@ -235,7 +235,7 @@ export default function FleetPaymentsPage() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.3rem',
-              fontSize: '0.8rem',
+              fontSize: '0.875rem',
             }}
           >
             <History size={13} />
@@ -259,7 +259,7 @@ export default function FleetPaymentsPage() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.3rem',
-              fontSize: '0.8rem',
+              fontSize: '0.875rem',
             }}
           >
             <Edit3 size={13} />
@@ -282,7 +282,7 @@ export default function FleetPaymentsPage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.3rem',
-                fontSize: '0.8rem',
+                fontSize: '0.875rem',
                 fontWeight: 500,
               }}
             >
@@ -411,7 +411,7 @@ export default function FleetPaymentsPage() {
               background: selectedStatus === tab.id ? 'var(--primary)' : 'transparent',
               color: selectedStatus === tab.id ? 'white' : 'var(--text-secondary)',
               fontWeight: 600,
-              fontSize: '0.85rem',
+              fontSize: '0.875rem',
               cursor: 'pointer',
               transition: 'all 0.2s ease',
             }}
@@ -446,7 +446,7 @@ export default function FleetPaymentsPage() {
               padding: '0.85rem',
               background: 'var(--bg-card-hover)',
               borderRadius: '8px',
-              fontSize: '0.85rem',
+              fontSize: '0.875rem',
               display: 'flex',
               flexDirection: 'column',
               gap: '0.35rem',
@@ -457,7 +457,7 @@ export default function FleetPaymentsPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
               Settlement Status
             </label>
             <select
@@ -486,7 +486,7 @@ export default function FleetPaymentsPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
               Amount Collected to Date (PKR)
             </label>
             <input
@@ -555,7 +555,7 @@ export default function FleetPaymentsPage() {
               background: 'var(--tone-red-bg)',
               border: '1px solid var(--tone-red-line)',
               borderRadius: '8px',
-              fontSize: '0.85rem',
+              fontSize: '0.875rem',
               color: 'var(--error)',
             }}
           >
@@ -564,7 +564,7 @@ export default function FleetPaymentsPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
               Reason for Non-Payment / Dispute Details
             </label>
             <textarea
@@ -658,7 +658,7 @@ export default function FleetPaymentsPage() {
             ) : !historyRecord.statusLogs || historyRecord.statusLogs.length === 0 ? (
               <p style={{ color: 'var(--text-muted)' }}>No payment has been recorded yet.</p>
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', color: 'var(--text-muted)' }}>
                     <th style={{ padding: '6px' }}>Date</th>

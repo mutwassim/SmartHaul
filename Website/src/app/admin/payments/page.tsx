@@ -66,7 +66,7 @@ export default function AdminPaymentsPage() {
       render: (r) => (
         <div>
           <strong>{r.shipment?.shipmentNumber}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             {r.shipment?.pickupAddress} &rarr; {r.shipment?.dropoffAddress}
           </span>
         </div>
@@ -81,13 +81,13 @@ export default function AdminPaymentsPage() {
           <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
             <StatusBadge status={r.status} size="sm" />
             {r.isFrozen && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.75rem', color: 'var(--accent-rose)', fontWeight: 600 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.8125rem', color: 'var(--accent-rose)', fontWeight: 600 }}>
                 <Lock size={11} /> Frozen
               </span>
             )}
           </div>
           {r.dispute && (
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
               Dispute {r.dispute.referenceCode}: {DISPUTE_LABEL[r.dispute.status] || r.dispute.status}
             </span>
           )}
@@ -98,12 +98,12 @@ export default function AdminPaymentsPage() {
       header: 'Actions',
       render: (r) => (
         <div style={{ display: 'flex', gap: '8px' }}>
-          <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem' }} onClick={() => openHistory(r)}>
+          <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.875rem' }} onClick={() => openHistory(r)}>
             <History size={14} />
             <span>History</span>
           </button>
           {r.dispute && (r.dispute.status === 'PENDING' || r.dispute.status === 'UNDER_REVIEW') && (
-            <Link href="/admin/complaints" className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
+            <Link href="/admin/complaints" className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '0.875rem' }}>
               Decide Dispute
             </Link>
           )}

@@ -6,6 +6,7 @@ import { api } from '@/services/api';
 import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import { friendlyError } from '../../../utils/messages';
+import { ErrorBanner } from '../../../components/ui/States';
 import {
   Megaphone,
   Send,
@@ -39,6 +40,7 @@ interface AnnouncementLog {
 export default function AdminAnnouncementsPage() {
   const { t, isRTL } = useLanguage();
   const [title, setTitle] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [targetRole, setTargetRole] = useState<'ALL' | 'CARGO_OWNER' | 'DRIVER' | 'FLEET_OWNER'>('ALL');
 
@@ -49,6 +51,7 @@ export default function AdminAnnouncementsPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const fetchHistory = async () => {
+    setLoadError(null);
     try {
       setHistoryLoading(true);
       const auditRes = await api.get<AnnouncementLog[]>('/admin/audit-logs');
@@ -56,7 +59,7 @@ export default function AdminAnnouncementsPage() {
       const announcements = (auditRes || []).filter((l) => l.action === 'BROADCAST_ANNOUNCEMENT');
       setPastAnnouncements(announcements);
     } catch (err) {
-      console.error('Failed to fetch announcements history', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setHistoryLoading(false);
     }
@@ -98,7 +101,7 @@ export default function AdminAnnouncementsPage() {
           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
             {log.newState?.title || 'System Notification'}
           </div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '2px' }}>
             {log.reason || 'Platform announcement'}
           </div>
         </div>
@@ -117,7 +120,7 @@ export default function AdminAnnouncementsPage() {
               background: 'var(--saffron-tint)',
               color: 'var(--primary)',
               fontWeight: 600,
-              fontSize: '0.8rem',
+              fontSize: '0.875rem',
             }}
           >
             {role === 'ALL' ? 'All Roles' : role}
@@ -136,16 +139,16 @@ export default function AdminAnnouncementsPage() {
     {
       header: 'Broadcasted By',
       accessor: (log) => (
-        <div style={{ fontSize: '0.85rem' }}>
+        <div style={{ fontSize: '0.875rem' }}>
           <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{log.admin?.name || 'Administrator'}</div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{log.admin?.email}</div>
+          <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>{log.admin?.email}</div>
         </div>
       ),
     },
     {
       header: 'Timestamp',
       accessor: (log) => (
-        <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+        <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
           {new Date(log.timestamp).toLocaleString()}
         </div>
       ),
@@ -155,6 +158,7 @@ export default function AdminAnnouncementsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchHistory(); }} />}
       {/* Header */}
       <div>
         <h1 className="page-title">
@@ -225,7 +229,7 @@ export default function AdminAnnouncementsPage() {
         <form onSubmit={handleBroadcast} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
                 {isRTL ? 'اعلان کا عنوان' : 'Announcement Title'}
               </label>
               <input
@@ -247,7 +251,7 @@ export default function AdminAnnouncementsPage() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
                 {isRTL ? 'مطلوبہ سامعین / کردار' : 'Target Role / Audience'}
               </label>
               <select
@@ -272,7 +276,7 @@ export default function AdminAnnouncementsPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
               {isRTL ? 'اعلان کا پیغام / تفصیل' : 'Announcement Message Body'}
             </label>
             <textarea

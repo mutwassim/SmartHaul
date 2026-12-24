@@ -9,9 +9,11 @@ import { Complaint } from '../../../types';
 import { assetUrl } from '../../../services/api';
 import { AlertTriangle, CheckCircle, XCircle, Scale, DollarSign, MessageSquare } from 'lucide-react';
 import { friendlyError } from '../../../utils/messages';
+import { ErrorBanner } from '../../../components/ui/States';
 
 export default function ComplaintsPage() {
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
   const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
@@ -29,11 +31,12 @@ export default function ComplaintsPage() {
   }, []);
 
   const fetchComplaints = async () => {
+    setLoadError(null);
     try {
       const data = await api.get<Complaint[]>('/admin/complaints');
       setComplaints(data || []);
     } catch (err) {
-      console.error('Error fetching complaints:', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -106,7 +109,7 @@ export default function ComplaintsPage() {
       render: (item) => (
         <div>
           <span>{item.shipment?.shipmentNumber}</span>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             Status: {item.shipment?.status}
           </span>
         </div>
@@ -117,7 +120,7 @@ export default function ComplaintsPage() {
       render: (item) => (
         <div>
           <strong>{item.submitter?.name}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             {item.submitter?.role}
           </span>
         </div>
@@ -134,7 +137,7 @@ export default function ComplaintsPage() {
       render: (item) => (
         <button
           className="btn btn-primary"
-          style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+          style={{ padding: '6px 12px', fontSize: '0.875rem' }}
           onClick={() => handleOpenArbitration(item)}
         >
           <Scale size={14} />
@@ -146,6 +149,7 @@ export default function ComplaintsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchComplaints(); }} />}
       <div>
         <h1 className="page-title">
           Dispute & Complaint Resolution
@@ -241,17 +245,17 @@ export default function ComplaintsPage() {
                   borderRadius: 'var(--radius-sm)',
                 }}
               >
-                <h4 style={{ fontSize: '0.85rem', color: 'var(--accent-amber)', marginBottom: '8px' }}>
+                <h4 style={{ fontSize: '0.875rem', color: 'var(--accent-amber)', marginBottom: '8px' }}>
                   Payment Dispute Resolution & Fare Amendment
                 </h4>
-                <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.8rem', marginBottom: '8px' }}>
+                <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.875rem', marginBottom: '8px' }}>
                   <input type="checkbox" checked={adjustPayment} onChange={(e) => setAdjustPayment(e.target.checked)} />
                   Correct the payment record when resolving (leave unticked to only lift the freeze)
                 </label>
                 {adjustPayment && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                    <label style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
                       Corrected Fare (PKR, Optional)
                     </label>
                     <input
@@ -263,7 +267,7 @@ export default function ComplaintsPage() {
                     />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                    <label style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
                       Settlement Status
                     </label>
                     <select
@@ -282,7 +286,7 @@ export default function ComplaintsPage() {
             )}
 
             {errorMessage && (
-              <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
+              <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem' }}>
                 {errorMessage}
               </div>
             )}
@@ -290,7 +294,7 @@ export default function ComplaintsPage() {
             {/* Written Remarks (FR-AD-10) */}
             {isOpen(selectedComplaint) && (
             <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
                 Administrator Resolution Remarks (Visible to both parties, FR-AD-10)
               </label>
               <textarea

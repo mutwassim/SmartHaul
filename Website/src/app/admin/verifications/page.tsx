@@ -10,6 +10,7 @@ import { VerificationDocument } from '../../../types';
 import { CheckCircle, XCircle, Eye, Clock, ShieldCheck, AlertCircle } from 'lucide-react';
 import { friendlyError } from '../../../utils/messages';
 import { useToast } from '../../../components/ui/Toast';
+import { ErrorBanner } from '../../../components/ui/States';
 
 interface VerificationQueueItem {
   id: string;
@@ -26,6 +27,7 @@ interface VerificationQueueItem {
 export default function VerificationsPage() {
   const notify = useToast();
   const [queue, setQueue] = useState<VerificationQueueItem[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [userDocs, setUserDocs] = useState<VerificationDocument[]>([]);
@@ -41,11 +43,12 @@ export default function VerificationsPage() {
   }, []);
 
   const fetchQueue = async () => {
+    setLoadError(null);
     try {
       const data = await api.get<VerificationQueueItem[]>('/admin/verification-queue');
       setQueue(data || []);
     } catch (err) {
-      console.error('Error fetching verification queue:', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -98,7 +101,7 @@ export default function VerificationsPage() {
       render: (item) => (
         <div>
           <strong style={{ display: 'block' }}>{item.name}</strong>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{item.email}</span>
+          <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>{item.email}</span>
         </div>
       ),
     },
@@ -137,7 +140,7 @@ export default function VerificationsPage() {
       render: (item) => (
         <button
           className="btn btn-primary"
-          style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+          style={{ padding: '6px 12px', fontSize: '0.875rem' }}
           onClick={() => handleOpenReview(item)}
         >
           <Eye size={14} />
@@ -149,6 +152,7 @@ export default function VerificationsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchQueue(); }} />}
       <div>
         <h1 className="page-title">
           Verification Queue
@@ -214,7 +218,7 @@ export default function VerificationsPage() {
               </h4>
 
               {userDocs.length === 0 ? (
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No documents uploaded yet.</p>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>No documents uploaded yet.</p>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
                   {userDocs.map((doc) => (
@@ -230,17 +234,17 @@ export default function VerificationsPage() {
                       }}
                     >
                       <div>
-                        <strong style={{ fontSize: '0.85rem', display: 'block' }}>
+                        <strong style={{ fontSize: '0.875rem', display: 'block' }}>
                           {doc.documentType.replace(/_/g, ' ')}
                         </strong>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                        <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
                           Status: {doc.verificationStatus}
                         </span>
                       </div>
 
                       <button
                         className="btn btn-secondary"
-                        style={{ width: '100%', padding: '6px', fontSize: '0.75rem' }}
+                        style={{ width: '100%', padding: '6px', fontSize: '0.8125rem' }}
                         onClick={() => setInspectingDoc(doc)}
                       >
                         <Eye size={12} />
@@ -260,7 +264,7 @@ export default function VerificationsPage() {
                   border: '1px solid var(--tone-red-line)',
                   color: 'var(--accent-rose)',
                   borderRadius: 'var(--radius-sm)',
-                  fontSize: '0.85rem',
+                  fontSize: '0.875rem',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
@@ -273,7 +277,7 @@ export default function VerificationsPage() {
 
             {/* Rejection Remarks Form */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
                 Rejection Reason (Mandatory if rejecting, FR-AD-4)
               </label>
               <textarea

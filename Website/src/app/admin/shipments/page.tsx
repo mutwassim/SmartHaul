@@ -124,7 +124,7 @@ export default function AdminShipmentsPage() {
       accessor: (s) => (
         <div>
           <div style={{ fontWeight: 700, color: 'var(--primary)' }}>{s.shipmentNumber}</div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             Created: {new Date(s.createdAt).toLocaleDateString()}
           </div>
         </div>
@@ -136,7 +136,7 @@ export default function AdminShipmentsPage() {
       accessor: (s) => (
         <div>
           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.cargoType}</div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             {s.cargoWeight} tonnes • {s.requiredVehicleType}
           </div>
         </div>
@@ -145,11 +145,11 @@ export default function AdminShipmentsPage() {
     {
       header: 'Route Corridor',
       accessor: (s) => (
-        <div style={{ fontSize: '0.85rem' }}>
+        <div style={{ fontSize: '0.875rem' }}>
           <div style={{ color: 'var(--text-primary)', fontWeight: 500 }}>
             {s.pickupAddress} &rarr; {s.dropoffAddress}
           </div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '2px' }}>
             {s.distanceKm} km (~{Math.round(s.durationMinutes / 60)} hrs)
           </div>
         </div>
@@ -161,7 +161,7 @@ export default function AdminShipmentsPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
           <StatusBadge status={s.status} />
           {(s as any).exceptionReasons?.map((r: string) => (
-            <span key={r} className="badge" style={{ backgroundColor: 'var(--accent-amber-bg)', color: 'var(--accent-amber)', fontSize: '0.7rem' }}>
+            <span key={r} className="badge" style={{ backgroundColor: 'var(--accent-amber-bg)', color: 'var(--accent-amber)', fontSize: '0.8125rem' }}>
               {r.replace(/_/g, ' ')}
             </span>
           ))}
@@ -171,7 +171,7 @@ export default function AdminShipmentsPage() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '2px',
-                fontSize: '0.75rem',
+                fontSize: '0.8125rem',
                 color: 'var(--error)',
                 background: 'var(--tone-red-bg)',
                 padding: '2px 6px',
@@ -189,9 +189,9 @@ export default function AdminShipmentsPage() {
     {
       header: 'Cargo Owner',
       accessor: (s) => (
-        <div style={{ fontSize: '0.85rem' }}>
+        <div style={{ fontSize: '0.875rem' }}>
           <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.cargoOwner?.name || 'N/A'}</div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{s.cargoOwner?.phone || ''}</div>
+          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>{s.cargoOwner?.phone || ''}</div>
         </div>
       ),
     },
@@ -210,7 +210,7 @@ export default function AdminShipmentsPage() {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '0.35rem',
-            fontSize: '0.8rem',
+            fontSize: '0.875rem',
             fontWeight: 500,
           }}
         >
@@ -334,7 +334,7 @@ export default function AdminShipmentsPage() {
                 background: !onlyExceptions && selectedStatus === tab.id ? 'var(--primary)' : 'transparent',
                 color: !onlyExceptions && selectedStatus === tab.id ? 'white' : 'var(--text-secondary)',
                 fontWeight: 600,
-                fontSize: '0.82rem',
+                fontSize: '0.875rem',
                 cursor: 'pointer',
               }}
             >
@@ -352,7 +352,7 @@ export default function AdminShipmentsPage() {
             background: onlyExceptions ? 'var(--tone-red-bg)' : 'var(--bg-card)',
             color: onlyExceptions ? 'var(--error)' : 'var(--text-secondary)',
             fontWeight: 600,
-            fontSize: '0.85rem',
+            fontSize: '0.875rem',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
@@ -367,7 +367,7 @@ export default function AdminShipmentsPage() {
 
       {/* Directory filters (FR-AD-6) or cancelled window (FR-AD-8) */}
       {onlyExceptions ? (
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap', fontSize: '0.8rem' }}>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap', fontSize: '0.875rem' }}>
           <span style={{ color: 'var(--text-muted)' }}>
             Delayed and disputed shipments, and shipments cancelled in the last
           </span>
@@ -392,7 +392,7 @@ export default function AdminShipmentsPage() {
             e.preventDefault();
             setApplied(filters);
           }}
-          style={{ display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap', fontSize: '0.8rem' }}
+          style={{ display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap', fontSize: '0.875rem' }}
         >
           <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             Created from
@@ -428,7 +428,7 @@ export default function AdminShipmentsPage() {
           </button>
         </form>
       )}
-      {listError && <p style={{ color: 'var(--error)', fontSize: '0.85rem' }}>{listError}</p>}
+      {listError && <p style={{ color: 'var(--error)', fontSize: '0.875rem' }}>{listError}</p>}
 
       {/* Shipment Directory Table */}
       <DataTable
@@ -453,7 +453,7 @@ export default function AdminShipmentsPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', fontSize: '0.9rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <StatusBadge status={selectedShipment.status} />
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
                 UUID: {selectedShipment.id}
               </span>
             </div>
@@ -470,23 +470,23 @@ export default function AdminShipmentsPage() {
               }}
             >
               <div>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Cargo Type</span>
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Cargo Type</span>
                 <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{selectedShipment.cargoType}</div>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Weight & Body</span>
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Weight & Body</span>
                 <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                   {selectedShipment.cargoWeight} tonnes ({selectedShipment.requiredVehicleType})
                 </div>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Distance & Duration</span>
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Distance & Duration</span>
                 <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                   {selectedShipment.distanceKm} km (~{Math.round(selectedShipment.durationMinutes / 60)} hrs)
                 </div>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Expected Delivery</span>
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Expected Delivery</span>
                 <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                   {new Date(selectedShipment.expectedDeliveryDate).toLocaleDateString()}
                 </div>
@@ -524,7 +524,7 @@ export default function AdminShipmentsPage() {
                   Cargo Owner
                 </strong>
                 <div>{selectedShipment.cargoOwner?.name || 'N/A'}</div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
                   {selectedShipment.cargoOwner?.phone || selectedShipment.cargoOwner?.email}
                 </div>
               </div>
@@ -536,7 +536,7 @@ export default function AdminShipmentsPage() {
                 {selectedShipment.trip?.driver ? (
                   <div>
                     <div>{selectedShipment.trip.driver.name} ({selectedShipment.trip.driver.phone})</div>
-                    <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
                       Vehicle: {selectedShipment.trip.vehicle?.model || 'Assigned'}
                     </div>
                   </div>
@@ -558,13 +558,13 @@ export default function AdminShipmentsPage() {
                 }}
               >
                 <div>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Agreed Fare</span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Agreed Fare</span>
                   <div style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--text-primary)' }}>
                     Rs. {selectedShipment.paymentRecord.agreedFare.toLocaleString()}
                   </div>
                 </div>
                 <div>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Payment Status</span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Payment Status</span>
                   <div>
                     <StatusBadge status={selectedShipment.paymentRecord.status} />
                   </div>
@@ -581,7 +581,7 @@ export default function AdminShipmentsPage() {
                 {detail.pickupLat != null && detail.dropoffLat != null && (
                   <section>
                     <strong style={{ color: 'var(--primary)' }}>Route</strong>
-                    <p style={{ fontSize: '0.82rem', margin: '0.2rem 0 0.4rem' }}>
+                    <p style={{ fontSize: '0.875rem', margin: '0.2rem 0 0.4rem' }}>
                       {detail.distanceKm != null ? `${Math.round(detail.distanceKm)} km` : ''}
                       {detail.isDistanceApproximate ? ' (approximate)' : ''}
                     </p>
@@ -597,7 +597,7 @@ export default function AdminShipmentsPage() {
                 <section>
                   <strong style={{ color: 'var(--primary)' }}>Status History &amp; Trip Log</strong>
                   {detail.trip?.statusLogs?.length ? (
-                    <ul style={{ margin: '0.4rem 0 0 1rem', fontSize: '0.82rem' }}>
+                    <ul style={{ margin: '0.4rem 0 0 1rem', fontSize: '0.875rem' }}>
                       {detail.trip.statusLogs.map((l: any) => (
                         <li key={l.id}>
                           {new Date(l.timestamp).toLocaleString()} &middot; <strong>{l.status.replace(/_/g, ' ')}</strong>
@@ -606,14 +606,14 @@ export default function AdminShipmentsPage() {
                       ))}
                     </ul>
                   ) : (
-                    <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>No trip yet.</p>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>No trip yet.</p>
                   )}
                 </section>
 
                 {detail.proofOfDelivery && (
                   <section>
                     <strong style={{ color: 'var(--primary)' }}>Proof of Delivery</strong>
-                    {detail.proofOfDelivery.note && <p style={{ fontSize: '0.82rem' }}>{detail.proofOfDelivery.note}</p>}
+                    {detail.proofOfDelivery.note && <p style={{ fontSize: '0.875rem' }}>{detail.proofOfDelivery.note}</p>}
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '0.4rem' }}>
                       {(detail.proofOfDelivery.signedUrls || []).map((u: string, i: number) => (
                         <a key={u} href={assetUrl(u)} target="_blank" rel="noopener noreferrer">
@@ -628,13 +628,13 @@ export default function AdminShipmentsPage() {
                 {detail.paymentRecord && (
                   <section>
                     <strong style={{ color: 'var(--primary)' }}>Payment Record</strong>
-                    <p style={{ fontSize: '0.82rem' }}>
+                    <p style={{ fontSize: '0.875rem' }}>
                       Rs. {detail.paymentRecord.amountReceived.toLocaleString()} of Rs. {detail.paymentRecord.agreedFare.toLocaleString()} recorded
                       &middot; {detail.paymentRecord.status}
                       {detail.paymentRecord.isFrozen ? ' · frozen by a dispute' : ''}
                     </p>
                     {detail.paymentRecord.statusLogs?.length > 0 && (
-                      <ul style={{ margin: '0.2rem 0 0 1rem', fontSize: '0.82rem' }}>
+                      <ul style={{ margin: '0.2rem 0 0 1rem', fontSize: '0.875rem' }}>
                         {detail.paymentRecord.statusLogs.map((l: any) => (
                           <li key={l.id}>
                             {new Date(l.timestamp).toLocaleString()} &middot; {l.previousStatus} &rarr; {l.newStatus} (Rs. {l.amountReceived.toLocaleString()})
@@ -648,7 +648,7 @@ export default function AdminShipmentsPage() {
                 {tracking && (
                   <section>
                     <strong style={{ color: 'var(--primary)' }}>Live Tracking</strong>
-                    <p style={{ fontSize: '0.82rem' }}>
+                    <p style={{ fontSize: '0.875rem' }}>
                       {tracking.latestPosition
                         ? `Last position ${tracking.latestPosition.latitude.toFixed(5)}, ${tracking.latestPosition.longitude.toFixed(5)} at ${new Date(tracking.latestPosition.recordedAt).toLocaleString()}`
                         : 'No position received yet.'}
@@ -661,7 +661,7 @@ export default function AdminShipmentsPage() {
                 {detail.complaints?.length > 0 && (
                   <section>
                     <strong style={{ color: 'var(--primary)' }}>Complaints</strong>
-                    <ul style={{ margin: '0.2rem 0 0 1rem', fontSize: '0.82rem' }}>
+                    <ul style={{ margin: '0.2rem 0 0 1rem', fontSize: '0.875rem' }}>
                       {detail.complaints.map((c: any) => (
                         <li key={c.id}>
                           {c.referenceCode} &middot; {c.category.replace(/_/g, ' ')} &middot; {c.status.replace(/_/g, ' ')}
@@ -675,9 +675,9 @@ export default function AdminShipmentsPage() {
                   <section>
                     <strong style={{ color: 'var(--primary)' }}>Message Thread (open complaint)</strong>
                     {messages.length === 0 ? (
-                      <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>No messages.</p>
+                      <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>No messages.</p>
                     ) : (
-                      <ul style={{ margin: '0.2rem 0 0 1rem', fontSize: '0.82rem' }}>
+                      <ul style={{ margin: '0.2rem 0 0 1rem', fontSize: '0.875rem' }}>
                         {messages.map((m: any) => (
                           <li key={m.id}>
                             {new Date(m.sentAt).toLocaleString()} &middot; <strong>{m.sender?.name}</strong>: {m.content}

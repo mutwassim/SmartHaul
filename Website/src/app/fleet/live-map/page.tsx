@@ -5,6 +5,8 @@ import { useLanguage } from '@/context/LanguageContext';
 import { api } from '@/services/api';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { decodePolyline } from '@/components/ui/RouteMap';
+import { ErrorBanner } from '../../../components/ui/States';
+import { friendlyError } from '../../../utils/messages';
 import {
   MapPin,
   Truck,
@@ -55,6 +57,7 @@ interface LiveTripData {
 export default function FleetLiveMapPage() {
   const { t, isRTL } = useLanguage();
   const [trips, setTrips] = useState<LiveTripData[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
@@ -64,6 +67,7 @@ export default function FleetLiveMapPage() {
   const markersRef = useRef<Record<string, any>>({});
 
   const fetchLiveMapData = async () => {
+    setLoadError(null);
     try {
       setLoading(true);
       const data = await api.get<LiveTripData[]>('/fleet/live-map');
@@ -73,7 +77,7 @@ export default function FleetLiveMapPage() {
         setSelectedTripId(data[0].tripId);
       }
     } catch (err) {
-      console.error('Failed to fetch live map data', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -234,6 +238,7 @@ export default function FleetLiveMapPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', height: 'calc(100vh - 120px)' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchLiveMapData(); }} />}
       {/* Header Bar */}
       <div
         style={{
@@ -272,7 +277,7 @@ export default function FleetLiveMapPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             <Clock size={14} />
             <span>Updated {lastRefreshed.toLocaleTimeString()}</span>
           </div>
@@ -285,7 +290,7 @@ export default function FleetLiveMapPage() {
               border: '1px solid var(--border-color)',
               background: autoRefresh ? 'var(--tone-green-bg)' : 'transparent',
               color: autoRefresh ? '#146b2e' : 'var(--text-muted)',
-              fontSize: '0.8rem',
+              fontSize: '0.875rem',
               fontWeight: 600,
               cursor: 'pointer',
               display: 'flex',
@@ -313,7 +318,7 @@ export default function FleetLiveMapPage() {
               background: 'var(--primary)',
               color: 'white',
               border: 'none',
-              fontSize: '0.8rem',
+              fontSize: '0.875rem',
               fontWeight: 600,
               cursor: loading ? 'not-allowed' : 'pointer',
               display: 'flex',
@@ -360,7 +365,7 @@ export default function FleetLiveMapPage() {
             }}
           >
             <span>{isRTL ? 'فعال ٹرپس' : 'Active Dispatches'} ({trips.length})</span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Select to locate</span>
+            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Select to locate</span>
           </div>
 
           <div style={{ flex: 1, overflowY: 'auto', padding: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -402,7 +407,7 @@ export default function FleetLiveMapPage() {
                       <StatusBadge status={trip.shipment.status} />
                     </div>
 
-                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                    <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                         <User size={12} style={{ color: 'var(--primary)' }} />
                         <span>Driver: <strong>{trip.driver.name}</strong> ({trip.driver.phone})</span>
@@ -420,7 +425,7 @@ export default function FleetLiveMapPage() {
                           alignItems: 'center',
                           gap: '0.35rem',
                           color: '#a61b1b',
-                          fontSize: '0.75rem',
+                          fontSize: '0.8125rem',
                           fontWeight: 600,
                           background: 'var(--tone-red-bg)',
                           padding: '0.25rem 0.5rem',
@@ -437,7 +442,7 @@ export default function FleetLiveMapPage() {
                           alignItems: 'center',
                           gap: '0.35rem',
                           color: '#146b2e',
-                          fontSize: '0.75rem',
+                          fontSize: '0.8125rem',
                           fontWeight: 500,
                         }}
                       >
@@ -482,12 +487,12 @@ export default function FleetLiveMapPage() {
                 borderRadius: '10px',
                 boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
                 zIndex: 1000,
-                fontSize: '0.85rem',
+                fontSize: '0.875rem',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                 <span style={{ fontWeight: 700, color: '#ffc21a' }}>{selectedTrip.shipment.shipmentNumber}</span>
-                <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '4px', background: '#2a2c29' }}>
+                <span style={{ fontSize: '0.8125rem', padding: '2px 8px', borderRadius: '4px', background: '#2a2c29' }}>
                   {selectedTrip.shipment.status}
                 </span>
               </div>
@@ -497,7 +502,7 @@ export default function FleetLiveMapPage() {
                 <div><strong>Driver:</strong> {selectedTrip.driver.name} ({selectedTrip.driver.phone})</div>
                 <div><strong>Vehicle:</strong> {selectedTrip.vehicle.model} ({selectedTrip.vehicle.type})</div>
                 {selectedTrip.lastKnownPosition && (
-                  <div style={{ fontSize: '0.75rem', color: '#bdb9ab', marginTop: '4px' }}>
+                  <div style={{ fontSize: '0.8125rem', color: '#bdb9ab', marginTop: '4px' }}>
                     Last Ping: {new Date(selectedTrip.lastKnownPosition.recordedAt).toLocaleTimeString()}
                   </div>
                 )}

@@ -9,10 +9,12 @@ import { Shipment, Vehicle } from '../../../types';
 import { TrendingUp, DollarSign, Clock, MapPin, CheckCircle, AlertCircle } from 'lucide-react';
 import { friendlyError } from '../../../utils/messages';
 import { useToast } from '../../../components/ui/Toast';
+import { ErrorBanner } from '../../../components/ui/States';
 
 export default function FleetBidsPage() {
   const notify = useToast();
   const [shipments, setShipments] = useState<Shipment[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -30,6 +32,7 @@ export default function FleetBidsPage() {
   }, []);
 
   const fetchData = async () => {
+    setLoadError(null);
     try {
       const [vData, sData] = await Promise.all([
         api.get<Vehicle[]>('/fleet/vehicles'),
@@ -41,7 +44,7 @@ export default function FleetBidsPage() {
         setVehicleId(vData[0].id);
       }
     } catch (err) {
-      console.error('Error fetching matched loads:', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -122,7 +125,7 @@ export default function FleetBidsPage() {
             <MapPin size={12} style={{ color: 'var(--accent-emerald)' }} />
             <span>{item.dropoffAddress}</span>
           </div>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
+          <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
             Distance: {item.distanceKm} km (~{Math.round(item.durationMinutes / 60)}h)
           </span>
         </div>
@@ -133,7 +136,7 @@ export default function FleetBidsPage() {
       render: (item) => (
         <div>
           <strong>{item.cargoWeight} tonnes</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             {item.cargoType}
           </span>
         </div>
@@ -154,7 +157,7 @@ export default function FleetBidsPage() {
       accessor: 'expectedDeliveryDate',
       sortable: true,
       render: (item) => (
-        <div style={{ fontSize: '0.8rem' }}>
+        <div style={{ fontSize: '0.875rem' }}>
           {new Date(item.expectedDeliveryDate).toLocaleDateString()}
         </div>
       ),
@@ -164,7 +167,7 @@ export default function FleetBidsPage() {
       render: (item) => (
         <button
           className="btn btn-primary"
-          style={{ padding: '6px 14px', fontSize: '0.8rem' }}
+          style={{ padding: '6px 14px', fontSize: '0.875rem' }}
           onClick={() => handleOpenBidModal(item)}
         >
           <DollarSign size={14} />
@@ -176,6 +179,7 @@ export default function FleetBidsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchData(); }} />}
       <div>
         <h1 className="page-title">
           Matched Shipment Loads
@@ -208,7 +212,7 @@ export default function FleetBidsPage() {
               backgroundColor: 'var(--bg-primary)',
               padding: '12px 16px',
               borderRadius: 'var(--radius-sm)',
-              fontSize: '0.85rem',
+              fontSize: '0.875rem',
             }}
           >
             <div>
@@ -222,7 +226,7 @@ export default function FleetBidsPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Proposed Fare (PKR, BR-7)
             </label>
             <input
@@ -237,7 +241,7 @@ export default function FleetBidsPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Offered Vehicle
             </label>
             <select
@@ -254,7 +258,7 @@ export default function FleetBidsPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Estimated Delivery Arrival
             </label>
             <input
@@ -267,7 +271,7 @@ export default function FleetBidsPage() {
           </div>
 
           {formError && (
-            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
+            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem' }}>
               {formError}
             </div>
           )}

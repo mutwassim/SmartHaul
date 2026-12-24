@@ -9,10 +9,12 @@ import { Shipment, Vehicle, User } from '../../../types';
 import { UserCheck, Truck, ClipboardList, CheckCircle } from 'lucide-react';
 import { friendlyError } from '../../../utils/messages';
 import { useToast } from '../../../components/ui/Toast';
+import { ErrorBanner } from '../../../components/ui/States';
 
 export default function FleetAssignmentsPage() {
   const notify = useToast();
   const [shipments, setShipments] = useState<Shipment[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -30,6 +32,7 @@ export default function FleetAssignmentsPage() {
   }, []);
 
   const fetchData = async () => {
+    setLoadError(null);
     try {
       const [vData, dData, sData] = await Promise.all([
         api.get<Vehicle[]>('/fleet/vehicles'),
@@ -43,7 +46,7 @@ export default function FleetAssignmentsPage() {
       if (vData && vData.length > 0) setSelectedVehicleId(vData[0].id);
       if (dData && dData.length > 0) setSelectedDriverId(dData[0].id);
     } catch (err) {
-      console.error('Error fetching assignment data:', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -90,7 +93,7 @@ export default function FleetAssignmentsPage() {
     {
       header: 'Route',
       render: (item) => (
-        <span style={{ fontSize: '0.85rem' }}>
+        <span style={{ fontSize: '0.875rem' }}>
           {item.pickupAddress} → {item.dropoffAddress}
         </span>
       ),
@@ -113,7 +116,7 @@ export default function FleetAssignmentsPage() {
       render: (item) => (
         <button
           className="btn btn-primary"
-          style={{ padding: '6px 14px', fontSize: '0.8rem' }}
+          style={{ padding: '6px 14px', fontSize: '0.875rem' }}
           onClick={() => handleOpenAssignModal(item)}
         >
           <ClipboardList size={14} />
@@ -125,6 +128,7 @@ export default function FleetAssignmentsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchData(); }} />}
       <div>
         <h1 className="page-title">
           Resource Assignment
@@ -157,7 +161,7 @@ export default function FleetAssignmentsPage() {
               backgroundColor: 'var(--bg-primary)',
               padding: '12px 16px',
               borderRadius: 'var(--radius-sm)',
-              fontSize: '0.85rem',
+              fontSize: '0.875rem',
             }}
           >
             <div>
@@ -171,7 +175,7 @@ export default function FleetAssignmentsPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Select Fleet Vehicle (Must be Available & Capacity ≥ {selectedShipment?.cargoWeight}t, BR-4, BR-12)
             </label>
             <select
@@ -189,7 +193,7 @@ export default function FleetAssignmentsPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Select Driver (Must be Verified, BR-13)
             </label>
             <select
@@ -207,7 +211,7 @@ export default function FleetAssignmentsPage() {
           </div>
 
           {formError && (
-            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
+            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem' }}>
               {formError}
             </div>
           )}

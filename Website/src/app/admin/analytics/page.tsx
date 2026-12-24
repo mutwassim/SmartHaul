@@ -101,7 +101,7 @@ export default function AnalyticsPage() {
       render: (v) => (
         <div>
           <strong>{v.model || 'Vehicle'}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             {(v.vehicleType || '').replace(/_/g, ' ')}
             {v.ownerName ? ` · ${v.ownerName}` : ''}
           </span>
@@ -117,7 +117,7 @@ export default function AnalyticsPage() {
       render: (f) => (
         <div>
           <strong>{f.ownerName || 'Fleet'}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
             {f.ownerRole === 'DRIVER' ? 'Owner-driver' : 'Fleet owner'} · {f.vehicleCount} vehicle{f.vehicleCount === 1 ? '' : 's'}
           </span>
         </div>
@@ -174,15 +174,15 @@ export default function AnalyticsPage() {
       <div className="glass-card" style={{ padding: '16px 24px', display: 'flex', gap: '16px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div>
           <h3 style={{ fontSize: '1rem', fontWeight: 600 }}>Reporting Period</h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
             Applies to corridor demand, vehicle utilisation and payment records. Leave empty for all time.
           </p>
         </div>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
           From
           <input className="form-input" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
         </label>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
           To
           <input className="form-input" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
         </label>
@@ -236,7 +236,7 @@ export default function AnalyticsPage() {
         />
       </div>
       {emptyRunning?.basis && (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '-16px' }}>{emptyRunning.basis}</p>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '-16px' }}>{emptyRunning.basis}</p>
       )}
 
       <DataTable
@@ -268,7 +268,7 @@ export default function AnalyticsPage() {
         </h3>
 
         {routeDemand.length === 0 ? (
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No shipments in this period.</p>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>No shipments in this period.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {routeDemand.slice(0, 15).map((route, idx) => (
@@ -294,7 +294,7 @@ export default function AnalyticsPage() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      fontSize: '0.75rem',
+                      fontSize: '0.8125rem',
                       fontWeight: 700,
                     }}
                   >
