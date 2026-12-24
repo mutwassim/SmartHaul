@@ -28,67 +28,52 @@ export const Modal: React.FC<ModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const titleId = React.useId();
+
   if (!isOpen) return null;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.75)',
-        backdropFilter: 'blur(8px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 9999,
-        padding: '16px',
-      }}
-      onClick={onClose}
-    >
+    <div className="modal-scrim" onClick={onClose}>
       <div
-        className="glass-card"
-        style={{
-          width: '100%',
-          maxWidth,
-          backgroundColor: 'var(--bg-secondary)',
-          border: '1px solid var(--border-color-hover)',
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: 'var(--shadow-lg)',
-          maxHeight: '90vh',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-        }}
+        className="modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        style={{ maxWidth }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div
           style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            padding: '16px 24px',
-            borderBottom: '1px solid var(--border-color)',
+            gap: '12px',
+            padding: '20px 20px 12px 24px',
           }}
         >
-          <h3 style={{ fontSize: '1.125rem', fontWeight: 600 }}>{title}</h3>
+          <h2 id={titleId} style={{ fontSize: '1.375rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
+            {title}
+          </h2>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close"
             style={{
-              color: 'var(--text-muted)',
+              width: '44px',
+              height: '44px',
+              flex: 'none',
+              borderRadius: '50%',
+              background: 'var(--soft)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '4px',
-              borderRadius: 'var(--radius-sm)',
             }}
           >
-            <X size={20} />
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
-        {/* Content */}
-        <div style={{ padding: '24px', overflowY: 'auto' }}>{children}</div>
+        <div style={{ padding: '8px 24px 24px', overflowY: 'auto' }}>{children}</div>
       </div>
     </div>
   );

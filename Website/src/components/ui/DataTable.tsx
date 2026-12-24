@@ -114,41 +114,39 @@ export function DataTable<T extends Record<string, any>>({
   };
 
   return (
-    <div className="glass-card" style={{ padding: '20px', overflow: 'hidden' }}>
-      {/* Optional Title */}
+    <div className="card" style={{ padding: '20px' }}>
       {title && (
-        <div style={{ marginBottom: '14px', fontWeight: 600, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
-          {title}
-        </div>
+        <h2 style={{ marginBottom: '14px', fontWeight: 800, fontSize: '1.25rem', color: 'var(--text)' }}>{title}</h2>
       )}
 
-      {/* Top search & counter bar */}
       <div
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          marginBottom: '16px',
+          marginBottom: '12px',
           gap: '12px',
           flexWrap: 'wrap',
         }}
       >
         {searchable ? (
-          <div style={{ position: 'relative', width: '280px', maxWidth: '100%' }}>
+          <label style={{ position: 'relative', flex: '1 1 260px', maxWidth: '360px' }}>
+            <span className="sr-only">{t(searchPlaceholder)}</span>
             <Search
-              size={16}
+              size={18}
+              aria-hidden="true"
               style={{
                 position: 'absolute',
-                left: '12px',
+                left: '14px',
                 top: '50%',
                 transform: 'translateY(-50%)',
-                color: 'var(--text-muted)',
+                color: 'var(--text-meta)',
               }}
             />
             <input
-              type="text"
+              type="search"
               className="form-input"
-              style={{ paddingLeft: '36px' }}
+              style={{ paddingLeft: '42px', background: 'var(--page)', borderColor: 'transparent' }}
               placeholder={t(searchPlaceholder)}
               value={searchTerm}
               onChange={(e) => {
@@ -156,78 +154,94 @@ export function DataTable<T extends Record<string, any>>({
                 setCurrentPage(1);
               }}
             />
-          </div>
-        ) : <div />}
+          </label>
+        ) : (
+          <div />
+        )}
 
-        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-          Showing <strong>{paginatedData.length}</strong> of <strong>{sortedData.length}</strong> records (UI-22)
-        </div>
+        <p aria-live="polite" style={{ fontSize: '0.875rem', color: 'var(--text-meta)' }}>
+          Showing <strong style={{ color: 'var(--text)' }}>{paginatedData.length}</strong> of{' '}
+          <strong style={{ color: 'var(--text)' }}>{sortedData.length}</strong> records
+        </p>
       </div>
 
-      {/* Table grid */}
-      <div style={{ overflowX: 'auto', borderRadius: 'var(--radius-sm)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+      <div style={{ overflowX: 'auto' }}>
+        <table className="dt" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'start' }}>
           <thead>
-            <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-color)' }}>
+            <tr>
               {columns.map((col, idx) => (
                 <th
                   key={idx}
+                  scope="col"
+                  aria-sort={sortIndex === idx ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
                   style={{
-                    padding: '12px 16px',
-                    fontSize: '0.75rem',
+                    padding: '10px 14px',
+                    fontSize: '0.8125rem',
                     fontWeight: 600,
-                    color: 'var(--text-secondary)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    cursor: col.sortable ? 'pointer' : 'default',
+                    color: 'var(--text-meta)',
+                    textAlign: 'start',
+                    whiteSpace: 'nowrap',
                   }}
-                  onClick={() => col.sortable && handleSort(idx)}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>{col.header}</span>
-                    {col.sortable && <ArrowUpDown size={12} />}
-                  </div>
+                  {col.sortable ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSort(idx)}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', font: 'inherit', color: 'inherit', minHeight: '32px' }}
+                    >
+                      {col.header}
+                      <ArrowUpDown size={14} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    col.header
+                  )}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {isDataLoading ? (
-              <tr>
-                <td colSpan={columns.length} style={{ textAlign: 'center', padding: '40px' }}>
-                  <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Loading records...</div>
-                </td>
-              </tr>
+              [0, 1, 2, 3].map((row) => (
+                <tr key={`loading-${row}`} aria-hidden="true" style={{ borderTop: '1px solid var(--soft)' }}>
+                  {columns.map((_, idx) => (
+                    <td key={idx} data-label="" style={{ padding: '16px 14px' }}>
+                      <div className="skeleton" style={{ height: '16px', width: idx === 0 ? '70%' : '50%' }} />
+                    </td>
+                  ))}
+                </tr>
+              ))
             ) : paginatedData.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} style={{ textAlign: 'center', padding: '48px 24px' }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: '12px',
-                      color: 'var(--text-muted)',
-                    }}
-                  >
-                    <Inbox size={40} strokeWidth={1.5} />
-                    <p style={{ fontSize: '0.9rem' }}>{emptyMessage}</p>
+                <td colSpan={columns.length} className="dt-full" style={{ textAlign: 'center', padding: '48px 24px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+                    <span
+                      style={{
+                        width: '56px',
+                        height: '56px',
+                        borderRadius: '18px',
+                        background: 'var(--saffron-tint)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--ink)',
+                      }}
+                    >
+                      <Inbox size={26} aria-hidden="true" />
+                    </span>
+                    <p style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text)' }}>{emptyMessage}</p>
+                    {searchTerm && (
+                      <button type="button" className="btn btn-secondary" onClick={() => setSearchTerm('')}>
+                        Clear search
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>
             ) : (
               paginatedData.map((item) => (
-                <tr
-                  key={keyExtractor(item)}
-                  style={{
-                    borderBottom: '1px solid var(--border-color)',
-                    transition: 'background 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-card-hover)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                >
+                <tr key={keyExtractor(item)} className="dt-row" style={{ borderTop: '1px solid var(--soft)' }}>
                   {columns.map((col, idx) => (
-                    <td key={idx} style={{ padding: '14px 16px', fontSize: '0.875rem' }}>
+                    <td key={idx} data-label={col.header} style={{ padding: '14px', fontSize: '0.9375rem' }}>
                       {renderCell(col, item)}
                     </td>
                   ))}
@@ -238,42 +252,43 @@ export function DataTable<T extends Record<string, any>>({
         </table>
       </div>
 
-      {/* Pagination controls */}
       {totalPages > 1 && (
-        <div
+        <nav
+          aria-label="Pages"
           style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: '12px',
             marginTop: '16px',
             paddingTop: '16px',
-            borderTop: '1px solid var(--border-color)',
+            borderTop: '1px solid var(--soft)',
           }}
         >
           <button
+            type="button"
             className="btn btn-secondary"
-            style={{ padding: '6px 12px', fontSize: '0.8rem' }}
             disabled={currentPage === 1}
             onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
           >
-            <ChevronLeft size={14} />
+            <ChevronLeft size={18} aria-hidden="true" />
             <span>Previous</span>
           </button>
 
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+          <span style={{ fontSize: '0.9375rem', color: 'var(--text-body)' }}>
             Page {currentPage} of {totalPages}
           </span>
 
           <button
+            type="button"
             className="btn btn-secondary"
-            style={{ padding: '6px 12px', fontSize: '0.8rem' }}
             disabled={currentPage === totalPages}
             onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
           >
             <span>Next</span>
-            <ChevronRight size={14} />
+            <ChevronRight size={18} aria-hidden="true" />
           </button>
-        </div>
+        </nav>
       )}
     </div>
   );

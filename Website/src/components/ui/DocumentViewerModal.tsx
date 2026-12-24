@@ -84,7 +84,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           style={{
             minHeight: '400px',
             maxHeight: '500px',
-            background: '#000000',
+            background: 'var(--ink)',
             borderRadius: 'var(--radius-sm)',
             display: 'flex',
             alignItems: 'center',

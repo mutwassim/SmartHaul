@@ -58,19 +58,19 @@ export function RouteMap({ pickup, dropoff, polyline, height = 260 }: RouteMapPr
       const road = polyline ? decodePolyline(polyline) : [];
       const line = road.length > 1 ? road : [pickup, dropoff];
       const route = L.polyline(line, {
-        color: '#2563eb',
+        color: '#111311',
         weight: 4,
         ...(road.length > 1 ? {} : { dashArray: '8 8' }),
       }).addTo(m);
       const dot = (color: string) =>
         L.divIcon({
           className: '',
-          html: `<div style="background:${color};width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>`,
+          html: `<div style="background:${color};width:14px;height:14px;border-radius:50%;border:3px solid #111311;box-shadow:0 2px 6px rgba(60,48,10,.3)"></div>`,
           iconSize: [14, 14],
           iconAnchor: [7, 7],
         });
-      L.marker(pickup, { icon: dot('#16a34a'), title: 'Pickup' }).addTo(m);
-      L.marker(dropoff, { icon: dot('#dc2626'), title: 'Drop-off' }).addTo(m);
+      L.marker(pickup, { icon: dot('#FFFFFF'), title: 'Pickup' }).addTo(m);
+      L.marker(dropoff, { icon: dot('#FFC21A'), title: 'Drop-off' }).addTo(m);
       m.fitBounds(route.getBounds(), { padding: [24, 24] });
     })();
     return () => {
@@ -83,7 +83,7 @@ export function RouteMap({ pickup, dropoff, polyline, height = 260 }: RouteMapPr
     <div>
       <div ref={ref} style={{ height, width: '100%', borderRadius: 8, overflow: 'hidden', zIndex: 0 }} />
       {!polyline && (
-        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
+        <p style={{ fontSize: '0.875rem', color: 'var(--text-meta)', marginTop: 6 }}>
           Road route unavailable: the dashed line is a straight-line approximation.
         </p>
       )}
