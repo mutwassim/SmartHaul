@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200pt" height="900pt" viewBox="0 0 1200 900" version="1.1">
+<g id="surface13">
+<path style=" stroke:none;fill-rule:nonzero;fill:rgb(94.509804%,93.333333%,89.411765%);fill-opacity:1;" d="M 150 545 C 290 455 440 465 585 520 C 740 450 895 460 1050 545 L 1050 585 L 150 585 Z M 150 545 "/>
+<path style="fill:none;stroke-width:10;stroke-linecap:round;stroke-linejoin:round;stroke:rgb(6.666667%,7.45098%,6.666667%);stroke-opacity:1;stroke-miterlimit:10;" d="M 150 545 C 290 455 440 465 585 520 C 740 450 895 460 1050 545 "/>
+<path style="fill:none;stroke-width:90;stroke-linecap:round;stroke-linejoin:round;stroke:rgb(6.666667%,7.45098%,6.666667%);stroke-opacity:1;stroke-miterlimit:10;" d="M 265 745 C 265 620 795 645 795 565 C 795 515 465 535 465 488 C 465 456 615 452 675 446 "/>
+<path style="fill:none;stroke-width:10;stroke-linecap:round;stroke-linejoin:round;stroke:rgb(94.509804%,93.333333%,89.411765%);stroke-opacity:1;stroke-dasharray:26,26;stroke-miterlimit:10;" d="M 265 745 C 265 620 795 645 795 565 C 795 515 465 535 465 488 C 465 456 615 452 675 446 "/>
+<path style="fill-rule:nonzero;fill:rgb(94.509804%,93.333333%,89.411765%);fill-opacity:1;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke:rgb(6.666667%,7.45098%,6.666667%);stroke-opacity:1;stroke-miterlimit:10;" d="M 723 435 C 723 444.011719 701.507812 451.320312 675 451.320312 C 648.492188 451.320312 627 444.011719 627 435 C 627 425.988281 648.492188 418.679688 675 418.679688 C 701.507812 418.679688 723 425.988281 723 435 "/>
+<path style="fill-rule:nonzero;fill:rgb(100%,76.078431%,10.196078%);fill-opacity:1;stroke-width:12;stroke-linecap:round;stroke-linejoin:round;stroke:rgb(6.666667%,7.45098%,6.666667%);stroke-opacity:1;stroke-miterlimit:10;" d="M 675 425 C 665 412 567 322 567 248 C 567 188.351562 615.351562 140 675 140 C 734.648438 140 783 188.351562 783 248 C 783 322 685 412 675 425 Z M 675 425 "/>
+<path style="fill-rule:nonzero;fill:rgb(94.509804%,93.333333%,89.411765%);fill-opacity:1;stroke-width:10;stroke-linecap:round;stroke-linejoin:round;stroke:rgb(6.666667%,7.45098%,6.666667%);stroke-opacity:1;stroke-miterlimit:10;" d="M 717 248 C 717 271.195312 698.195312 290 675 290 C 651.804688 290 633 271.195312 633 248 C 633 224.804688 651.804688 206 675 206 C 698.195312 206 717 224.804688 717 248 "/>
+</g>
+</svg>

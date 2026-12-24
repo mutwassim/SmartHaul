@@ -296,8 +296,30 @@ export default function HomePage() {
             fill
             priority
             sizes="100vw"
-            className={styles.heroImage}
+            className={`${styles.heroImage} ${styles.heroWide}`}
           />
+          <Image
+            src="/images/hero-highway-mobile.jpg"
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className={`${styles.heroImage} ${styles.heroTall}`}
+          />
+          {/* Plays once over the photo on larger screens; hidden on phones and for reduced motion. */}
+          <video
+            className={styles.heroVideo}
+            autoPlay
+            muted
+            playsInline
+            preload="metadata"
+            poster="/images/hero-loop-start.jpg"
+            aria-hidden="true"
+            tabIndex={-1}
+          >
+            <source src="/images/hero-loop.webm" type="video/webm" />
+            <source src="/images/hero-loop.mp4" type="video/mp4" />
+          </video>
         </div>
         <div className={styles.heroShade} aria-hidden="true" />
 

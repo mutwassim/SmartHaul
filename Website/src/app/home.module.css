@@ -351,3 +351,17 @@
 @media (max-width: 900px) {
   .offer { display: none; }
 }
+
+/* Hero media: wide photo + video on larger screens, tall photo on phones */
+.heroVideo {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: 60% 50%;
+}
+.heroTall { display: none; }
+@media (max-width: 640px) {
+  .heroWide, .heroVideo { display: none; }
+  .heroTall { display: block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heroVideo { display: none; }
+}
