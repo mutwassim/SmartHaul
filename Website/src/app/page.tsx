@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Image from 'next/image';
@@ -221,6 +221,28 @@ export default function HomePage() {
   const { language } = useLanguage();
   const c = COPY[language === 'UR' ? 'UR' : 'EN'];
   const root = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+
+  // Keep the hero video running. Some browsers pause a muted video while it is off screen or the tab is hidden;
+  // resume it whenever it is visible again.
+  useEffect(() => {
+    const el = video.current;
+    if (!el) return;
+    const resume = () => {
+      if (document.visibilityState === 'visible' && el.paused && getComputedStyle(el).display !== 'none') {
+        el.play().catch(() => {});
+      }
+    };
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && resume()));
+    io.observe(el);
+    document.addEventListener('visibilitychange', resume);
+    el.addEventListener('pause', resume);
+    return () => {
+      io.disconnect();
+      document.removeEventListener('visibilitychange', resume);
+      el.removeEventListener('pause', resume);
+    };
+  }, []);
 
   // Scroll motion (GSAP). Runs only in the browser, only when the visitor has not asked for reduced motion,
   // and everything is reverted on unmount or language change. Without JavaScript the page is fully visible.
@@ -306,10 +328,12 @@ export default function HomePage() {
             sizes="100vw"
             className={`${styles.heroImage} ${styles.heroTall}`}
           />
-          {/* Plays once over the photo on larger screens; hidden on phones and for reduced motion. */}
+          {/* Loops seamlessly over the photo on larger screens; hidden on phones and for reduced motion. */}
           <video
+            ref={video}
             className={styles.heroVideo}
             autoPlay
+            loop
             muted
             playsInline
             preload="metadata"

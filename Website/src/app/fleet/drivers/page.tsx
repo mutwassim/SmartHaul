@@ -8,6 +8,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
+import { friendlyError } from '../../../utils/messages';
 import {
   Users,
   UserPlus,
@@ -59,8 +60,8 @@ export default function FleetDriversPage() {
       ]);
       setDrivers(linkedData || []);
       setAvailableDrivers(availData || []);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load drivers');
+    } catch (err) {
+      setError(friendlyError(err, 'Failed to load drivers'));
     } finally {
       setLoading(false);
     }
@@ -96,8 +97,8 @@ export default function FleetDriversPage() {
       setSelectedDriverId('');
       setManualPhone('');
       await fetchDrivers();
-    } catch (err: any) {
-      setError(err.message || 'Failed to link driver');
+    } catch (err) {
+      setError(friendlyError(err, 'Failed to link driver'));
     } finally {
       setActionLoading(false);
     }
@@ -112,8 +113,8 @@ export default function FleetDriversPage() {
       setSuccessMsg(`Driver ${driverToUnlink.name} has been unlinked.`);
       setDriverToUnlink(null);
       await fetchDrivers();
-    } catch (err: any) {
-      setError(err.message || 'Failed to unlink driver');
+    } catch (err) {
+      setError(friendlyError(err, 'Failed to unlink driver'));
     } finally {
       setActionLoading(false);
     }
@@ -226,13 +227,13 @@ export default function FleetDriversPage() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+          <h1 className="page-title">
             {isRTL ? 'ڈرائیور روسٹر' : 'Driver Roster'}
           </h1>
-          <p style={{ color: 'var(--text-muted)', margin: '0.25rem 0 0 0', fontSize: '0.9rem' }}>
+          <p className="page-sub">
             {isRTL
               ? 'اپنے بیڑے کے تمام مصدقہ ڈرائیوروں کا انتظام کریں اور نئے ڈرائیور شامل کریں۔'
-              : 'Manage employed drivers, track ratings and link verified drivers to your fleet (FR-FO-6).'}
+              : 'Manage employed drivers, track ratings and link verified drivers to your fleet.'}
           </p>
         </div>
 
@@ -318,11 +319,11 @@ export default function FleetDriversPage() {
           title={isRTL ? 'مصدقہ ڈرائیورز' : 'Verified Status'}
           value={`${verifiedDrivers} / ${totalDrivers}`}
           icon={<ShieldCheck size={22} />}
-          description={isRTL ? 'کامیاب تصدیق شدہ' : 'Eligible for dispatch (BR-13)'}
+          description={isRTL ? 'کامیاب تصدیق شدہ' : 'Eligible for dispatch'}
         />
         <StatsCard
           title={isRTL ? 'اوسط درجہ بندی' : 'Average Rating'}
-          value={`${avgFleetRating} ★`}
+          value={`${avgFleetRating} / 5`}
           icon={<Star size={22} />}
           description={isRTL ? 'تمام ڈرائیوروں کا اوسط' : 'Fleet quality score'}
         />
@@ -344,6 +345,7 @@ export default function FleetDriversPage() {
         searchable={true}
         searchPlaceholder={isRTL ? 'نام یا فون نمبر سے تلاش کریں...' : 'Search driver by name or phone...'}
         emptyMessage={isRTL ? 'کوئی ڈرائیور نہیں ملا۔' : 'No drivers linked to your fleet yet. Click "Link New Driver" to add drivers.'}
+        emptyImage="/images/empty-history.png"
       />
 
       {/* Link Driver Modal */}
@@ -413,7 +415,7 @@ export default function FleetDriversPage() {
                   <option value="">-- Choose a verified driver --</option>
                   {availableDrivers.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.name} ({d.phone}) • {d.avgRating?.toFixed(1) || '5.0'}★ • {d.completedTripsCount || 0} trips
+                      {d.name} ({d.phone}) • {d.avgRating?.toFixed(1) || '–'}★ • {d.completedTripsCount || 0} trips
                     </option>
                   ))}
                 </select>

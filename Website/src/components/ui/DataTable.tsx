@@ -22,6 +22,8 @@ export interface DataTableProps<T> {
   isLoading?: boolean;
   loading?: boolean;
   emptyMessage?: string;
+  /** Illustration from /public/images shown when there is nothing to list (not after a search). */
+  emptyImage?: string;
 }
 
 export function DataTable<T extends Record<string, any>>({
@@ -35,6 +37,7 @@ export function DataTable<T extends Record<string, any>>({
   isLoading = false,
   loading = false,
   emptyMessage = 'No matching records found',
+  emptyImage,
 }: DataTableProps<T>) {
   const { t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState('');
@@ -214,6 +217,10 @@ export function DataTable<T extends Record<string, any>>({
               <tr>
                 <td colSpan={columns.length} className="dt-full" style={{ textAlign: 'center', padding: '48px 24px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+                    {emptyImage && !searchTerm ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={emptyImage} alt="" width={220} height={165} style={{ width: 220, height: 'auto' }} />
+                    ) : (
                     <span
                       style={{
                         width: '56px',
@@ -228,6 +235,7 @@ export function DataTable<T extends Record<string, any>>({
                     >
                       <Inbox size={26} aria-hidden="true" />
                     </span>
+                    )}
                     <p style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text)' }}>{emptyMessage}</p>
                     {searchTerm && (
                       <button type="button" className="btn btn-secondary" onClick={() => setSearchTerm('')}>

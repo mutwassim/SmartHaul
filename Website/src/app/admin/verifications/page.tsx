@@ -8,6 +8,8 @@ import { Modal } from '../../../components/ui/Modal';
 import { DocumentViewerModal } from '../../../components/ui/DocumentViewerModal';
 import { VerificationDocument } from '../../../types';
 import { CheckCircle, XCircle, Eye, Clock, ShieldCheck, AlertCircle } from 'lucide-react';
+import { friendlyError } from '../../../utils/messages';
+import { useToast } from '../../../components/ui/Toast';
 
 interface VerificationQueueItem {
   id: string;
@@ -22,6 +24,7 @@ interface VerificationQueueItem {
 }
 
 export default function VerificationsPage() {
+  const notify = useToast();
   const [queue, setQueue] = useState<VerificationQueueItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
@@ -58,14 +61,14 @@ export default function VerificationsPage() {
       setSelectedUser(data.user);
       setUserDocs(data.documents || []);
       setIsReviewModalOpen(true);
-    } catch (err: any) {
-      alert(err.message || 'Failed to fetch user documents');
+    } catch (err) {
+      notify(friendlyError(err, 'We couldn’t load this person’s documents.'), 'error');
     }
   };
 
   const handleDecision = async (decision: 'APPROVED' | 'REJECTED') => {
     if (decision === 'REJECTED' && !rejectionReason.trim()) {
-      setActionError('A recorded rejection reason is mandatory (FR-AD-4).');
+      setActionError('A recorded rejection reason is mandatory.');
       return;
     }
 
@@ -80,8 +83,8 @@ export default function VerificationsPage() {
 
       setIsReviewModalOpen(false);
       fetchQueue();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to process decision');
+    } catch (err) {
+      setActionError(friendlyError(err, 'Failed to process decision'));
     } finally {
       setIsProcessing(false);
     }
@@ -147,11 +150,11 @@ export default function VerificationsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-          Verification Queue (FR-AD-2, UC-13)
+        <h1 className="page-title">
+          Verification Queue
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-          Review submitted CNIC, driving license, and vehicle documents before granting bidding permissions (BR-3)
+        <p className="page-sub">
+          Review submitted CNIC, driving license, and vehicle documents before granting bidding permissions
         </p>
       </div>
 
@@ -162,6 +165,7 @@ export default function VerificationsPage() {
         searchPlaceholder="Search applicant by name or email..."
         isLoading={isLoading}
         emptyMessage="No pending verification requests in the queue."
+        emptyImage="/images/verification-pending.png"
       />
 
       {/* Verification Review Modal (FR-AD-3, UI-23) */}

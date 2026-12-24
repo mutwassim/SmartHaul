@@ -5,6 +5,7 @@ import { api } from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { VerificationDocument } from '../../../types';
+import { friendlyError } from '../../../utils/messages';
 
 // Fleet profile and verification documents (FR-FO-2, FR-SV-8, FR-SV-10)
 const DOCUMENT_TYPES = [
@@ -33,8 +34,8 @@ export default function FleetProfilePage() {
   const loadDocuments = async () => {
     try {
       setDocuments((await api.get<VerificationDocument[]>('/users/me/documents')) || []);
-    } catch (err: any) {
-      setMessage({ ok: false, text: err.message || 'Could not load documents' });
+    } catch (err) {
+      setMessage({ ok: false, text: friendlyError(err, 'Could not load documents') });
     }
   };
 
@@ -59,8 +60,8 @@ export default function FleetProfilePage() {
       });
       await refreshProfile();
       setMessage({ ok: true, text: 'Profile saved.' });
-    } catch (err: any) {
-      setMessage({ ok: false, text: err.message || 'Could not save profile' });
+    } catch (err) {
+      setMessage({ ok: false, text: friendlyError(err, 'Could not save profile') });
     } finally {
       setIsSaving(false);
     }
@@ -81,8 +82,8 @@ export default function FleetProfilePage() {
       setExpiryDate('');
       await loadDocuments();
       setMessage({ ok: true, text: 'Document uploaded for verification.' });
-    } catch (err: any) {
-      setMessage({ ok: false, text: err.message || 'Upload failed' });
+    } catch (err) {
+      setMessage({ ok: false, text: friendlyError(err, 'Upload failed') });
     } finally {
       setIsUploading(false);
     }
@@ -93,13 +94,13 @@ export default function FleetProfilePage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '760px' }}>
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>Fleet Profile (FR-FO-2)</h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <h1 className="page-title">Fleet Profile</h1>
+        <p className="page-sub">
           Account status: {user && <StatusBadge status={user.accountStatus} size="sm" />}
         </p>
         {user && user.accountStatus === 'PENDING' && (
           <p style={{ color: 'var(--accent-amber)', fontSize: '0.85rem', marginTop: '8px' }}>
-            Upload your documents below. You can register vehicles and bid once an administrator verifies the account (FR-FO-1).
+            Upload your documents below. You can register vehicles and bid once an administrator verifies the account.
           </p>
         )}
       </div>
@@ -147,7 +148,7 @@ export default function FleetProfilePage() {
       </form>
 
       <div className="glass-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 600 }}>Verification Documents (FR-SV-8)</h2>
+        <h2 style={{ fontSize: '1.1rem', fontWeight: 600 }}>Verification Documents</h2>
 
         {documents.length === 0 ? (
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No documents uploaded yet.</p>

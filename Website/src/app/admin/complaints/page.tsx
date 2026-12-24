@@ -8,6 +8,7 @@ import { Modal } from '../../../components/ui/Modal';
 import { Complaint } from '../../../types';
 import { assetUrl } from '../../../services/api';
 import { AlertTriangle, CheckCircle, XCircle, Scale, DollarSign, MessageSquare } from 'lucide-react';
+import { friendlyError } from '../../../utils/messages';
 
 export default function ComplaintsPage() {
   const [complaints, setComplaints] = useState<Complaint[]>([]);
@@ -51,7 +52,7 @@ export default function ComplaintsPage() {
 
   const handleResolve = async (decision: 'UNDER_REVIEW' | 'RESOLVED' | 'REJECTED') => {
     if (decision !== 'UNDER_REVIEW' && !adminRemarks.trim()) {
-      setErrorMessage('Written remarks are mandatory for complaint decision (FR-AD-10).');
+      setErrorMessage('Written remarks are mandatory for complaint decision.');
       return;
     }
 
@@ -70,8 +71,8 @@ export default function ComplaintsPage() {
 
       setIsResolveModalOpen(false);
       fetchComplaints();
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to resolve complaint');
+    } catch (err) {
+      setErrorMessage(friendlyError(err, 'Failed to resolve complaint'));
     } finally {
       setIsProcessing(false);
     }
@@ -146,11 +147,11 @@ export default function ComplaintsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-          Dispute & Complaint Resolution (FR-AD-9, FR-AD-11)
+        <h1 className="page-title">
+          Dispute & Complaint Resolution
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-          Examine submitted evidence, unfreeze disputed payment records, adjust fares, and record immutable decisions (BR-23, BR-28)
+        <p className="page-sub">
+          Examine submitted evidence, unfreeze disputed payment records, adjust fares, and record immutable decisions
         </p>
       </div>
 
@@ -161,6 +162,7 @@ export default function ComplaintsPage() {
         searchPlaceholder="Search complaints by reference or shipment..."
         isLoading={isLoading}
         emptyMessage="No complaints or payment disputes registered."
+        emptyImage="/images/empty-notifications.png"
       />
 
       {/* Arbitration Modal (FR-AD-10, FR-AD-10, FR-AD-11) */}
@@ -240,7 +242,7 @@ export default function ComplaintsPage() {
                 }}
               >
                 <h4 style={{ fontSize: '0.85rem', color: 'var(--accent-amber)', marginBottom: '8px' }}>
-                  Payment Dispute Resolution & Fare Amendment (FR-AD-11)
+                  Payment Dispute Resolution & Fare Amendment
                 </h4>
                 <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.8rem', marginBottom: '8px' }}>
                   <input type="checkbox" checked={adjustPayment} onChange={(e) => setAdjustPayment(e.target.checked)} />

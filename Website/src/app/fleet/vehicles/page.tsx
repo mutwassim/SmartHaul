@@ -7,8 +7,11 @@ import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
 import { Vehicle, VehicleType } from '../../../types';
 import { PlusCircle, Trash2, Wrench, Truck, AlertCircle } from 'lucide-react';
+import { friendlyError } from '../../../utils/messages';
+import { useToast } from '../../../components/ui/Toast';
 
 export default function FleetVehiclesPage() {
+  const notify = useToast();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -55,8 +58,8 @@ export default function FleetVehiclesPage() {
       setRegistrationNumber('');
       setModel('');
       fetchVehicles();
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to register vehicle');
+    } catch (err) {
+      setFormError(friendlyError(err, 'Failed to register vehicle'));
     } finally {
       setIsProcessing(false);
     }
@@ -69,19 +72,19 @@ export default function FleetVehiclesPage() {
         availabilityStatus: newStatus,
       });
       fetchVehicles();
-    } catch (err: any) {
-      alert(err.message || 'Failed to update vehicle status');
+    } catch (err) {
+      notify(friendlyError(err, 'We couldn’t update the vehicle status.'), 'error');
     }
   };
 
   const handleDeleteVehicle = async (vehicleId: string) => {
-    if (!confirm('Are you sure you want to remove this vehicle from the fleet?')) return;
+    if (!window.confirm('Remove this vehicle from your fleet? You can add it again later.')) return;
 
     try {
       await api.delete(`/fleet/vehicles/${vehicleId}`);
       fetchVehicles();
-    } catch (err: any) {
-      alert(err.message || 'Cannot remove vehicle while assigned to active shipment (BR-31)');
+    } catch (err) {
+      notify(friendlyError(err, 'This vehicle can’t be removed while it is assigned to an active shipment.'), 'error');
     }
   };
 
@@ -126,7 +129,7 @@ export default function FleetVehiclesPage() {
       accessor: 'remainingCapacity',
       sortable: true,
       render: (item) => (
-        <span title={`${item.assignedCargoTonnes ?? 0} t on active shipments (FR-RM-9)`}>
+        <span title={`${item.assignedCargoTonnes ?? 0} t on active shipments`}>
           {(item.remainingCapacity ?? item.ratedCapacity).toLocaleString()} tonnes
         </span>
       ),
@@ -167,11 +170,11 @@ export default function FleetVehiclesPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-            Vehicle Register (FR-FO-3 to FR-FO-5)
+          <h1 className="page-title">
+            Vehicle register
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-            Maintain fleet trucks, rated capacities, body types, and availability states for matching (BR-4, BR-30)
+          <p className="page-sub">
+            Maintain fleet trucks, rated capacities, body types, and availability states for matching
           </p>
         </div>
 
@@ -195,13 +198,14 @@ export default function FleetVehiclesPage() {
         searchPlaceholder="Search vehicles by model or registration..."
         isLoading={isLoading}
         emptyMessage="No vehicles registered in fleet."
+        emptyImage="/images/empty-loads.png"
       />
 
       {/* Register Vehicle Modal (FR-FO-3) */}
       <Modal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
-        title="Register Vehicle to Fleet (FR-FO-3)"
+        title="Register Vehicle to Fleet"
         maxWidth="540px"
       >
         <form onSubmit={handleAddVehicle} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

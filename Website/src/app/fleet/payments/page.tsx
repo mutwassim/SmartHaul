@@ -8,6 +8,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
+import { friendlyError } from '../../../utils/messages';
 import {
   DollarSign,
   CheckCircle2,
@@ -56,8 +57,8 @@ export default function FleetPaymentsPage() {
     try {
       const detail = await api.get<PaymentRecord>(`/payments/${p.id}`);
       setHistoryRecord(detail);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load payment history');
+    } catch (err) {
+      setError(friendlyError(err, 'Failed to load payment history'));
     } finally {
       setHistoryLoading(false);
     }
@@ -73,8 +74,8 @@ export default function FleetPaymentsPage() {
       setError(null);
       const data = await api.get<PaymentRecord[]>('/payments');
       setPayments(data || []);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load payment records');
+    } catch (err) {
+      setError(friendlyError(err, 'Failed to load payment records'));
     } finally {
       setLoading(false);
     }
@@ -100,8 +101,8 @@ export default function FleetPaymentsPage() {
       setSuccessMsg(`Payment record for shipment ${activePayment.shipment?.shipmentNumber || activePayment.id} updated!`);
       setActivePayment(null);
       await fetchPayments();
-    } catch (err: any) {
-      setError(err.message || 'Failed to update payment status');
+    } catch (err) {
+      setError(friendlyError(err, 'Failed to update payment status'));
     } finally {
       setActionLoading(false);
     }
@@ -119,12 +120,12 @@ export default function FleetPaymentsPage() {
         description: disputeReason,
       });
 
-      setSuccessMsg(`Payment frozen and dispute raised with SmartHaul Administration (BR-26).`);
+      setSuccessMsg(`Payment frozen and dispute raised with SmartHaul Administration.`);
       setDisputePayment(null);
       setDisputeReason('');
       await fetchPayments();
-    } catch (err: any) {
-      setError(err.message || 'Failed to raise payment dispute');
+    } catch (err) {
+      setError(friendlyError(err, 'Failed to raise payment dispute'));
     } finally {
       setActionLoading(false);
     }
@@ -298,10 +299,10 @@ export default function FleetPaymentsPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Header */}
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+        <h1 className="page-title">
           {isRTL ? 'وصولیات اور ادائیگی لیجر' : 'Receivables & Payment Ledger'}
         </h1>
-        <p style={{ color: 'var(--text-muted)', margin: '0.25rem 0 0 0', fontSize: '0.9rem' }}>
+        <p className="page-sub">
           {isRTL
             ? 'آف لائن ادائیگیوں، جزوی وصولیوں اور متنازعہ واجبات کا مکمل حساب کتاب (CON-8, FR-PM-3)'
             : 'Non-custodial offline payment tracking, partial settlement recording, and dispute arbitration (CON-8, FR-PM-3).'}
@@ -377,7 +378,7 @@ export default function FleetPaymentsPage() {
           title={isRTL ? 'منجمد / متنازعہ' : 'Disputed / Frozen'}
           value={frozenCount}
           icon={<ShieldAlert size={22} />}
-          description={isRTL ? 'انتظامیہ کے زیر جائزہ' : 'Frozen under review (BR-26)'}
+          description={isRTL ? 'انتظامیہ کے زیر جائزہ' : 'Frozen under review'}
         />
       </div>
 
@@ -430,6 +431,7 @@ export default function FleetPaymentsPage() {
         searchable={true}
         searchPlaceholder={isRTL ? 'شپمنٹ نمبر سے تلاش کریں...' : 'Search by shipment # or cargo...'}
         emptyMessage="No payment records found matching the criteria."
+        emptyImage="/images/empty-history.png"
       />
 
       {/* Update Settlement Modal */}
@@ -557,7 +559,7 @@ export default function FleetPaymentsPage() {
               color: 'var(--error)',
             }}
           >
-            <strong>Warning (BR-26):</strong> Submitting this dispute will immediately freeze this payment ledger record.
+            <strong>Warning:</strong> Submitting this dispute will immediately freeze this payment ledger record.
             The SmartHaul Dispute Arbitration board will be notified for resolution.
           </div>
 

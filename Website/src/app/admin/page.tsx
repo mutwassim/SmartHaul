@@ -49,11 +49,11 @@ export default function AdminDashboardPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
       {/* Header */}
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
+        <h1 className="page-title">
           Administrator Control Room
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-          Platform monitoring, document verification, dispute arbitration, and audit oversight (UI-21)
+        <p className="page-sub">
+          Platform monitoring, document verification, dispute arbitration, and audit oversight
         </p>
       </div>
 
@@ -108,7 +108,7 @@ export default function AdminDashboardPage() {
         <StatsCard
           title="Registered Vehicles"
           value={stats?.vehicles?.total ?? 0}
-          subtitle="Owner-driver and fleet vehicles (FR-AR-4)"
+          subtitle="Owner-driver and fleet vehicles"
           icon={Package}
           color="blue"
           href="/admin/analytics"
@@ -160,7 +160,7 @@ export default function AdminDashboardPage() {
         >
           <div>
             <h2 style={{ fontSize: '1.125rem', fontWeight: 600 }}>
-              Exceptional Shipments Attention Queue (FR-AD-8)
+              Exceptional Shipments Attention Queue
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginTop: '2px' }}>
               Delayed deliveries, cancellations in the last 30 days, open complaints and payment disputes

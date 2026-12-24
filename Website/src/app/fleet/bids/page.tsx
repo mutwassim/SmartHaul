@@ -7,8 +7,11 @@ import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
 import { Shipment, Vehicle } from '../../../types';
 import { TrendingUp, DollarSign, Clock, MapPin, CheckCircle, AlertCircle } from 'lucide-react';
+import { friendlyError } from '../../../utils/messages';
+import { useToast } from '../../../components/ui/Toast';
 
 export default function FleetBidsPage() {
+  const notify = useToast();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -79,10 +82,10 @@ export default function FleetBidsPage() {
       });
 
       setIsBidModalOpen(false);
-      alert('Fleet bid submitted successfully (FR-FO-10)');
+      notify('Your bid has been sent.');
       fetchData();
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to submit bid');
+    } catch (err) {
+      setFormError(friendlyError(err, 'Failed to submit bid'));
     } finally {
       setIsProcessing(false);
     }
@@ -174,10 +177,10 @@ export default function FleetBidsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-          Matched Shipment Loads (FR-FO-9, FR-FO-10)
+        <h1 className="page-title">
+          Matched Shipment Loads
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
+        <p className="page-sub">
           Open shipment requests matched against your fleet vehicles capacity and body types
         </p>
       </div>
@@ -189,6 +192,7 @@ export default function FleetBidsPage() {
         searchPlaceholder="Search matched loads by route, cargo, or vehicle..."
         isLoading={isLoading}
         emptyMessage="No open matching shipments currently found."
+        emptyImage="/images/empty-loads.png"
       />
 
       {/* Submit Fleet Bid Modal (FR-FO-10) */}
@@ -273,7 +277,7 @@ export default function FleetBidsPage() {
               Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={isProcessing}>
-              Submit Bid (BR-7)
+              Submit Bid
             </button>
           </div>
         </form>

@@ -8,6 +8,7 @@ import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
 import { PaymentRecord } from '../../../types';
 import { Lock, History } from 'lucide-react';
+import { friendlyError } from '../../../utils/messages';
 
 const DISPUTE_LABEL: Record<string, string> = {
   PENDING: 'Pending',
@@ -39,8 +40,8 @@ export default function AdminPaymentsPage() {
         const status = filter !== 'ALL' && filter !== 'FROZEN' ? `&status=${filter}` : '';
         const data = await api.get<PaymentRecord[]>(`/payments?limit=100${status}`);
         setRecords(filter === 'FROZEN' ? (data || []).filter((r) => r.isFrozen) : data || []);
-      } catch (err: any) {
-        setError(err.message || 'Failed to load payment records');
+      } catch (err) {
+        setError(friendlyError(err, 'Failed to load payment records'));
       } finally {
         setLoading(false);
       }
@@ -52,8 +53,8 @@ export default function AdminPaymentsPage() {
     setHistoryLoading(true);
     try {
       setHistoryRecord(await api.get<PaymentRecord>(`/payments/${r.id}`));
-    } catch (err: any) {
-      setError(err.message || 'Failed to load the payment history');
+    } catch (err) {
+      setError(friendlyError(err, 'Failed to load the payment history'));
     } finally {
       setHistoryLoading(false);
     }
@@ -114,8 +115,8 @@ export default function AdminPaymentsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>Payment Records (FR-AD-11, FR-PM-5)</h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
+        <h1 className="page-title">Payment Records</h1>
+        <p className="page-sub">
           Every payment record and its status. SmartHaul records payments made outside the platform; a dispute freezes the
           record until it is decided on the complaints page, where the fare or status can be corrected.
         </p>
@@ -138,6 +139,7 @@ export default function AdminPaymentsPage() {
         searchPlaceholder="Search payment records..."
         isLoading={loading}
         emptyMessage="No payment records match this filter."
+        emptyImage="/images/empty-history.png"
       />
 
       <Modal isOpen={!!historyRecord} onClose={() => setHistoryRecord(null)} title={`Payment History: ${historyRecord?.shipment?.shipmentNumber || ''}`}>

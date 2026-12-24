@@ -5,6 +5,8 @@ import { api } from '../../../services/api';
 import { StatsCard } from '../../../components/ui/StatsCard';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { BarChart3, Download, TrendingDown, FileCheck, Users, Truck, UserCheck, Building2 } from 'lucide-react';
+import { friendlyError } from '../../../utils/messages';
+import { useToast } from '../../../components/ui/Toast';
 
 interface Utilisation {
   completedTrips: number;
@@ -40,6 +42,7 @@ const utilisationColumns = <T extends Utilisation>(): Column<T>[] => [
 ];
 
 export default function AnalyticsPage() {
+  const notify = useToast();
   const [summary, setSummary] = useState<any>(null);
   const [throughput, setThroughput] = useState<any>(null);
   const [routeDemand, setRouteDemand] = useState<any[]>([]);
@@ -76,8 +79,8 @@ export default function AnalyticsPage() {
       setThroughput(tp);
       setRouteDemand(rd || []);
       setEmptyRunning(er);
-    } catch (err: any) {
-      setError(err.message || 'Could not load the reports');
+    } catch (err) {
+      setError(friendlyError(err, 'Could not load the reports'));
     } finally {
       setIsLoading(false);
     }
@@ -88,7 +91,7 @@ export default function AnalyticsPage() {
       // Sent with the session token; the export route is for administrators only (FR-AR-5)
       await api.download('/analytics/export?reportType=shipments', 'shipments_report.csv');
     } catch (err) {
-      alert('Failed to export the shipment report');
+      notify('We couldn’t export the shipment report. Please try again.', 'error');
     }
   };
 
@@ -129,17 +132,17 @@ export default function AnalyticsPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
+          <h1 className="page-title">
             Platform Analytics & Reporting (MOD-9, FR-AR-1 to FR-AR-6)
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-            Users and verification, corridor demand and vehicle utilisation. Reports are read-only (FR-AR-7).
+          <p className="page-sub">
+            Users and verification, corridor demand and vehicle utilisation. Reports are read-only.
           </p>
         </div>
 
         <button className="btn btn-primary" style={{ gap: '8px', padding: '10px 18px' }} onClick={handleExportCSV}>
           <Download size={16} />
-          <span>Export Shipment Report CSV (FR-AR-5)</span>
+          <span>Export Shipment Report CSV</span>
         </button>
       </div>
 
@@ -237,29 +240,31 @@ export default function AnalyticsPage() {
       )}
 
       <DataTable
-        title="Utilisation by Fleet (FR-AR-6)"
+        title="Utilisation by Fleet"
         columns={fleetColumns}
         data={emptyRunning?.byFleet || []}
         keyExtractor={(f) => f.ownerId}
         searchable={false}
         isLoading={isLoading}
         emptyMessage="No completed trips in this period."
+        emptyImage="/images/empty-history.png"
       />
 
       <DataTable
-        title="Utilisation by Vehicle (FR-AR-6)"
+        title="Utilisation by Vehicle"
         columns={vehicleColumns}
         data={emptyRunning?.byVehicle || []}
         keyExtractor={(v) => v.vehicleId}
         searchable={false}
         isLoading={isLoading}
         emptyMessage="No completed trips in this period."
+        emptyImage="/images/empty-history.png"
       />
 
       {/* Corridor demand (FR-AR-3) */}
       <div className="glass-card" style={{ padding: '24px' }}>
         <h3 style={{ fontSize: '1.125rem', fontWeight: 600, marginBottom: '16px' }}>
-          Freight Corridor Demand (FR-AR-3)
+          Freight Corridor Demand
         </h3>
 
         {routeDemand.length === 0 ? (

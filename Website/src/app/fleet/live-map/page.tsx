@@ -191,8 +191,8 @@ export default function FleetLiveMapPage() {
             <div style="font-size: 11px; color: #6a685f; margin-top: 4px;">Status: <strong>${trip.shipment.status}</strong></div>
             ${
               trip.isInterrupted
-                ? '<div style="color: #a61b1b; font-size: 11px; font-weight: 600; margin-top: 4px;">⚠ Tracking Interrupted (>120s)</div>'
-                : '<div style="color: #146b2e; font-size: 11px; font-weight: 600; margin-top: 4px;">● Live GPS Active</div>'
+                ? '<div style="color: #a61b1b; font-size: 11px; font-weight: 600; margin-top: 4px;">Tracking interrupted (>120s)</div>'
+                : '<div style="color: #146b2e; font-size: 11px; font-weight: 600; margin-top: 4px;">Live GPS active</div>'
             }
           </div>
         `);
@@ -260,13 +260,13 @@ export default function FleetLiveMapPage() {
             <Radio size={22} className="animate-pulse" />
           </div>
           <div>
-            <h1 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+            <h1 className="page-title">
               {isRTL ? 'بیڑے کا لائیو ٹریکنگ نقشہ' : 'Fleet Live Operations Map'}
             </h1>
-            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            <p className="page-sub">
               {isRTL
-                ? `${trips.length} فعال گاڑیاں لائیو جی پی ایس پر موجود ہیں (FR-FO-12)`
-                : `${trips.length} active fleet vehicles currently reporting live GPS streams (FR-FO-12)`}
+                ? `${trips.length} فعال گاڑیاں لائیو جی پی ایس پر موجود ہیں`
+                : `${trips.length} active fleet vehicles currently reporting live GPS streams`}
             </p>
           </div>
         </div>

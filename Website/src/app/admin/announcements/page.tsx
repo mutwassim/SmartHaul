@@ -5,6 +5,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { api } from '@/services/api';
 import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
+import { friendlyError } from '../../../utils/messages';
 import {
   Megaphone,
   Send,
@@ -78,12 +79,12 @@ export default function AdminAnnouncementsPage() {
         targetRole,
       });
 
-      setSuccessMsg(`Announcement successfully broadcasted to ${res.recipientCount || 'all target'} users (FR-AD-14)!`);
+      setSuccessMsg(`Announcement successfully broadcasted to ${res.recipientCount || 'all target'} users!`);
       setTitle('');
       setMessage('');
       await fetchHistory();
-    } catch (err: any) {
-      setError(err.message || 'Failed to broadcast announcement');
+    } catch (err) {
+      setError(friendlyError(err, 'Failed to broadcast announcement'));
     } finally {
       setLoading(false);
     }
@@ -156,13 +157,13 @@ export default function AdminAnnouncementsPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Header */}
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+        <h1 className="page-title">
           {isRTL ? 'پلیٹ فارم اعلانات اور نشریات' : 'Platform Announcements & Broadcast Engine'}
         </h1>
-        <p style={{ color: 'var(--text-muted)', margin: '0.25rem 0 0 0', fontSize: '0.9rem' }}>
+        <p className="page-sub">
           {isRTL
-            ? 'پلیٹ فارم کے تمام صارفین یا مخصوص کرداروں کو فوری اعلانات اور نوٹیفیکیشنز ارسال کریں (FR-AD-14)'
-            : 'Broadcast system-wide notices or role-targeted announcements via push & in-app inbox (FR-AD-14).'}
+            ? 'پلیٹ فارم کے تمام صارفین یا مخصوص کرداروں کو فوری اعلانات اور نوٹیفیکیشنز ارسال کریں'
+            : 'Broadcast system-wide notices or role-targeted announcements via push & in-app inbox.'}
         </p>
       </div>
 
@@ -312,7 +313,7 @@ export default function AdminAnnouncementsPage() {
               }}
             >
               <Send size={16} />
-              {loading ? 'Broadcasting...' : 'Broadcast Announcement (FR-AD-14)'}
+              {loading ? 'Broadcasting...' : 'Broadcast Announcement'}
             </button>
           </div>
         </form>
@@ -328,6 +329,7 @@ export default function AdminAnnouncementsPage() {
         searchable={true}
         searchPlaceholder="Search past announcements..."
         emptyMessage="No broadcast announcements recorded in audit history."
+        emptyImage="/images/empty-notifications.png"
       />
     </div>
   );

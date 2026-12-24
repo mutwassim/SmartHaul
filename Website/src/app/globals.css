@@ -496,3 +496,40 @@ button {
 @media (prefers-reduced-transparency: reduce) {
   .site-header { background: var(--page); backdrop-filter: none; }
 }
+
+/* Page headings inside the portals */
+.page-title { font-size: clamp(1.75rem, 3vw, 2.25rem); line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; color: var(--ink); }
+.page-sub { margin-top: 6px; font-size: 1.0625rem; line-height: 1.5; color: var(--text-body); max-width: 760px; }
+
+/* Toasts */
+.toast-stack {
+  position: fixed; z-index: 1000; inset-inline-end: 20px; bottom: 20px;
+  display: flex; flex-direction: column; gap: 10px; width: min(420px, calc(100vw - 40px));
+}
+.toast {
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px 10px 14px 16px;
+  border-radius: 18px; background: var(--ink); color: #fff; font-weight: 600; line-height: 1.4;
+  box-shadow: var(--shadow-float);
+}
+.toast-success svg:first-child { color: var(--saffron); flex: none; }
+.toast-error { background: var(--error); }
+.toast-error svg:first-child { flex: none; }
+.toast-close { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: inherit; flex: none; }
+.toast-close:focus-visible { outline: 3px solid var(--saffron); }
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: toastIn 220ms var(--ease-out) both; }
+}
+@keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+@media (max-width: 640px) {
+  .toast-stack { inset-inline: 12px; bottom: 12px; width: auto; }
+}
+
+/* 404 and error pages */
+.status-page {
+  min-height: calc(100svh - 72px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 40px 20px; text-align: center;
+}
+.status-page img { width: min(320px, 80vw); height: auto; margin-bottom: 8px; }
+.status-page .page-sub { margin-inline: auto; }
+.status-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }

@@ -9,6 +9,7 @@ import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
 import RouteMap from '@/components/ui/RouteMap';
+import { friendlyError } from '../../../utils/messages';
 import {
   Package,
   Truck,
@@ -69,8 +70,8 @@ export default function AdminShipmentsPage() {
         const allData = await api.get<Shipment[]>(`/admin/shipments?${query.toString()}`);
         setShipments(allData || []);
       }
-    } catch (err: any) {
-      setListError(err.message || 'Failed to load shipments');
+    } catch (err) {
+      setListError(friendlyError(err, 'Failed to load shipments'));
     } finally {
       setLoading(false);
     }
@@ -105,8 +106,8 @@ export default function AdminShipmentsPage() {
         if (complaintOpen) {
           api.get<any[]>(`/messages/shipment/${id}`).then(setMessages).catch(() => setMessages(null));
         }
-      } catch (err: any) {
-        setDetailError(err.message || 'Could not load the shipment record');
+      } catch (err) {
+        setDetailError(friendlyError(err, 'Could not load the shipment record'));
       }
     })();
   }, [selectedShipment]);
@@ -225,13 +226,13 @@ export default function AdminShipmentsPage() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+          <h1 className="page-title">
             {isRTL ? 'پلیٹ فارم ترسیلات ڈائریکٹری' : 'Platform Shipments & Exception Monitoring'}
           </h1>
-          <p style={{ color: 'var(--text-muted)', margin: '0.25rem 0 0 0', fontSize: '0.9rem' }}>
+          <p className="page-sub">
             {isRTL
-              ? 'پلیٹ فارم پر موجود تمام ترسیلات کی مکمل نگرانی، تلاش اور استثنائی حالات کا معائنہ (FR-AD-6, FR-AD-8)'
-              : 'Search, filter, inspect and monitor all platform freight operations and exceptions (FR-AD-6, FR-AD-8).'}
+              ? 'پلیٹ فارم پر موجود تمام ترسیلات کی مکمل نگرانی، تلاش اور استثنائی حالات کا معائنہ'
+              : 'Search, filter, inspect and monitor all platform freight operations and exceptions.'}
           </p>
         </div>
 
@@ -360,7 +361,7 @@ export default function AdminShipmentsPage() {
           }}
         >
           <AlertTriangle size={16} />
-          {isRTL ? 'صرف استثنائی و تاخیر شدہ دکھائیں (FR-AD-8)' : 'Exceptions Queue Only (FR-AD-8)'}
+          {isRTL ? 'صرف استثنائی و تاخیر شدہ دکھائیں' : 'Exceptions Queue Only'}
         </button>
       </div>
 
@@ -439,6 +440,7 @@ export default function AdminShipmentsPage() {
         searchable={true}
         searchPlaceholder="Search by shipment #, cargo, or address..."
         emptyMessage={onlyExceptions ? 'No exceptional shipments detected. All operations normal.' : 'No shipments found.'}
+        emptyImage="/images/empty-loads.png"
       />
 
       {/* Shipment Inspection Modal */}

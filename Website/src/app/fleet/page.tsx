@@ -71,7 +71,7 @@ export default function FleetDashboardPage() {
             {today}
             {firstName ? ` · Hello, ${firstName}` : ''}
           </p>
-          <h1 style={{ fontSize: 'clamp(2rem, 4vw, 2.5rem)', fontWeight: 800, letterSpacing: '-0.035em', marginTop: '2px' }}>
+          <h1 className="page-title">
             Fleet dashboard
           </h1>
         </div>

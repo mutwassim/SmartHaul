@@ -167,7 +167,7 @@ export default function FleetReportsPage() {
       accessor: (d) => (
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, color: 'var(--tone-amber-fg)' }}>
           <Star size={15} fill="#6b4500" />
-          <span>{d.avgRating?.toFixed(1) || '5.0'}</span>
+          <span>{d.avgRating?.toFixed(1) || '–'}</span>
           <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>({d.totalRatings} ratings)</span>
         </div>
       ),
@@ -221,13 +221,13 @@ export default function FleetReportsPage() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+          <h1 className="page-title">
             {isRTL ? 'بیڑے کی کارکردگی اور خالی مائلیج رپورٹس' : 'Fleet Performance & Utilization Reports'}
           </h1>
-          <p style={{ color: 'var(--text-muted)', margin: '0.25rem 0 0 0', fontSize: '0.9rem' }}>
+          <p className="page-sub">
             {isRTL
-              ? 'گاڑیوں کی خالی چلنے کی شرح اور ڈرائیوروں کی کارکردگی کا تفصیلی جائزہ (FR-FO-14, FR-AN-7)'
-              : 'Deadheading distance analysis, fleet efficiency metrics, and driver scorecards (FR-FO-14, FR-AN-7).'}
+              ? 'گاڑیوں کی خالی چلنے کی شرح اور ڈرائیوروں کی کارکردگی کا تفصیلی جائزہ'
+              : 'Deadheading distance analysis, fleet efficiency metrics, and driver scorecards.'}
           </p>
         </div>
 
@@ -269,13 +269,13 @@ export default function FleetReportsPage() {
           title={isRTL ? 'اوسط خالی چلنے کی شرح' : 'Avg Empty Running Ratio'}
           value={`${avgEmptyRunning}%`}
           icon={<Percent size={22} />}
-          description={isRTL ? 'واپسی پر خالی مائلیج' : 'Target: < 25% (FR-FO-16)'}
+          description={isRTL ? 'واپسی پر خالی مائلیج' : 'Target: < 25%'}
         />
         <StatsCard
           title={isRTL ? 'نمایاں ڈرائیور' : 'Top Performing Driver'}
           value={topDriver ? topDriver.name : 'N/A'}
           icon={<Star size={22} />}
-          description={topDriver ? `${topDriver.avgRating?.toFixed(1)} ★ (${topDriver.completedTrips} trips)` : 'No data'}
+          description={topDriver ? `${topDriver.avgRating?.toFixed(1)} / 5 (${topDriver.completedTrips} trips)` : 'No data'}
         />
         <StatsCard
           title={isRTL ? 'ٹریک کردہ گاڑیاں' : 'Monitored Fleet Assets'}
@@ -350,6 +350,7 @@ export default function FleetReportsPage() {
           searchable={true}
           searchPlaceholder="Search vehicle model or type..."
           emptyMessage="No vehicle trip history available yet."
+        emptyImage="/images/empty-history.png"
         />
       ) : (
         <DataTable
@@ -361,6 +362,7 @@ export default function FleetReportsPage() {
           searchable={true}
           searchPlaceholder="Search driver name..."
           emptyMessage="No driver performance data recorded yet."
+        emptyImage="/images/empty-history.png"
         />
       )}
     </div>

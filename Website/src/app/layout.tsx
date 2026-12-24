@@ -5,6 +5,7 @@ import './globals.css';
 import { AuthProvider } from '../context/AuthContext';
 import { LanguageProvider } from '../context/LanguageContext';
 import { Navbar } from '../components/layout/Navbar';
+import { ToastProvider } from '../components/ui/Toast';
 
 const outfit = Outfit({
   subsets: ['latin'],
@@ -45,8 +46,10 @@ export default function RootLayout({
       <body>
         <LanguageProvider>
           <AuthProvider>
-            <Navbar />
-            <main>{children}</main>
+            <ToastProvider>
+              <Navbar />
+              <main>{children}</main>
+            </ToastProvider>
           </AuthProvider>
         </LanguageProvider>
       </body>

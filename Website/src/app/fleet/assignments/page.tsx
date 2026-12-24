@@ -7,8 +7,11 @@ import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
 import { Shipment, Vehicle, User } from '../../../types';
 import { UserCheck, Truck, ClipboardList, CheckCircle } from 'lucide-react';
+import { friendlyError } from '../../../utils/messages';
+import { useToast } from '../../../components/ui/Toast';
 
 export default function FleetAssignmentsPage() {
+  const notify = useToast();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<User[]>([]);
@@ -65,10 +68,10 @@ export default function FleetAssignmentsPage() {
       });
 
       setIsAssignModalOpen(false);
-      alert('Driver and Vehicle assigned to shipment successfully (FR-FO-11)');
+      notify('Driver and vehicle assigned to the shipment.');
       fetchData();
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to assign resources');
+    } catch (err) {
+      setFormError(friendlyError(err, 'Failed to assign resources'));
     } finally {
       setIsProcessing(false);
     }
@@ -123,11 +126,11 @@ export default function FleetAssignmentsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-          Resource Assignment (FR-FO-11, FR-FO-11)
+        <h1 className="page-title">
+          Resource Assignment
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-          Nominate specific verified drivers and available fleet vehicles to won shipment bookings (BR-12, BR-13)
+        <p className="page-sub">
+          Nominate specific verified drivers and available fleet vehicles to won shipment bookings
         </p>
       </div>
 
@@ -138,6 +141,7 @@ export default function FleetAssignmentsPage() {
         searchPlaceholder="Search won bookings..."
         isLoading={isLoading}
         emptyMessage="No won bookings awaiting resource assignment."
+        emptyImage="/images/empty-bids.png"
       />
 
       {/* Resource Assignment Modal (FR-FO-11) */}
@@ -213,7 +217,7 @@ export default function FleetAssignmentsPage() {
               Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={isProcessing}>
-              Confirm Assignment (FR-FO-11)
+              Confirm Assignment
             </button>
           </div>
         </form>

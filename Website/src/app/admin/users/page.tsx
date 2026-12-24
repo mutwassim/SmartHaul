@@ -7,12 +7,15 @@ import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
 import { User } from '../../../types';
 import { UserPlus, ShieldAlert, ShieldCheck, UserCheck, Phone, Mail } from 'lucide-react';
+import { friendlyError } from '../../../utils/messages';
+import { useToast } from '../../../components/ui/Toast';
 
 // Reinstatement restores the status held before suspension (FR-AD-5)
 const reinstateStatus = (user: User | null) =>
   user?.statusBeforeSuspension || (user?.role === 'CARGO_OWNER' ? 'ACTIVE' : 'VERIFIED');
 
 export default function UsersManagementPage() {
+  const notify = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -77,7 +80,7 @@ export default function UsersManagementPage() {
 
   const handleUpdateStatus = async () => {
     if (!statusReason.trim()) {
-      setFormError('A recorded reason is mandatory when changing account status (BR-28).');
+      setFormError('A recorded reason is mandatory when changing account status.');
       return;
     }
 
@@ -92,8 +95,8 @@ export default function UsersManagementPage() {
 
       setIsStatusModalOpen(false);
       fetchUsers();
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to update account status');
+    } catch (err) {
+      setFormError(friendlyError(err, 'Failed to update account status'));
     } finally {
       setIsProcessing(false);
     }
@@ -101,7 +104,7 @@ export default function UsersManagementPage() {
 
   const handleIssueResetToken = async () => {
     if (resetReason.trim().length < 3) {
-      setFormError('Record how the identity of the account owner was checked (FR-SV-4).');
+      setFormError('Record how the identity of the account owner was checked.');
       return;
     }
     setIsProcessing(true);
@@ -111,8 +114,8 @@ export default function UsersManagementPage() {
         reason: resetReason,
       });
       setResetToken(res.resetToken);
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to issue reset token');
+    } catch (err) {
+      setFormError(friendlyError(err, 'Failed to issue reset token'));
     } finally {
       setIsProcessing(false);
     }
@@ -136,9 +139,9 @@ export default function UsersManagementPage() {
       setAdminEmail('');
       setAdminPhone('');
       setAdminPassword('');
-      alert('Administrator account provisioned successfully (FR-AD-1)');
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to provision administrator');
+      notify('Administrator account created.');
+    } catch (err) {
+      setFormError(friendlyError(err, 'Failed to provision administrator'));
     } finally {
       setIsProcessing(false);
     }
@@ -221,10 +224,10 @@ export default function UsersManagementPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-            User Account Management (FR-SV-11, FR-AD-5)
+          <h1 className="page-title">
+            User Account Management
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
+          <p className="page-sub">
             Manage platform accounts, suspend/reinstate users with recorded reasons, and provision staff
           </p>
         </div>
@@ -238,7 +241,7 @@ export default function UsersManagementPage() {
           }}
         >
           <UserPlus size={16} />
-          <span>Provision Administrator (FR-AD-1)</span>
+          <span>Provision Administrator</span>
         </button>
       </div>
 
@@ -388,7 +391,7 @@ export default function UsersManagementPage() {
       <Modal
         isOpen={isProvisionModalOpen}
         onClose={() => setIsProvisionModalOpen(false)}
-        title="Provision Administrator Account (FR-AD-1)"
+        title="Provision Administrator Account"
         maxWidth="520px"
       >
         <form onSubmit={handleProvisionAdmin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

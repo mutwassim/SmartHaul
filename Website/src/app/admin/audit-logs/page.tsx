@@ -5,6 +5,7 @@ import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { AdminAuditLog } from '../../../types';
 import { ScrollText, ShieldAlert, Clock, Terminal } from 'lucide-react';
+import { friendlyError } from '../../../utils/messages';
 
 // One authentication record (FR-SV-13)
 interface AuthLogEntry {
@@ -61,8 +62,8 @@ export default function AuditLogsPage() {
       if (authTo) query.set('to', authTo);
       const data = await api.get<AuthLogEntry[]>(`/admin/auth-logs?${query.toString()}`);
       setAuthLogs(data || []);
-    } catch (err: any) {
-      setAuthError(err.message || 'Could not load login records');
+    } catch (err) {
+      setAuthError(friendlyError(err, 'Could not load login records'));
     } finally {
       setAuthLoading(false);
     }
@@ -185,10 +186,10 @@ export default function AuditLogsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-          Administrative Audit Log (FR-AD-13, BR-28, SEC-15)
+        <h1 className="page-title">
+          Administrative Audit Log
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
+        <p className="page-sub">
           Append-only, immutable record of every administrator action affecting verifications, accounts, complaints, and payment dispute settlements
         </p>
       </div>
@@ -198,7 +199,7 @@ export default function AuditLogsPage() {
           Administrator Actions
         </button>
         <button className={`btn ${view === 'auth' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setView('auth')}>
-          Login Records (FR-SV-13)
+          Login Records
         </button>
       </div>
 
@@ -210,6 +211,7 @@ export default function AuditLogsPage() {
           searchPlaceholder="Search audit log by action or admin..."
           isLoading={isLoading}
           emptyMessage="No administrative audit records logged."
+        emptyImage="/images/empty-history.png"
         />
       ) : (
         <>
@@ -252,6 +254,7 @@ export default function AuditLogsPage() {
             searchPlaceholder="Search by email, phone or address..."
             isLoading={authLoading}
             emptyMessage="No login records match these filters."
+        emptyImage="/images/empty-history.png"
           />
         </>
       )}
