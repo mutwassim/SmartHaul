@@ -71,111 +71,239 @@ class DriverHomeScreen extends StatelessWidget {
                   ? 'locationServiceOff'
                   : 'locationPermissionDenied'),
             ),
-          Card(
+          // The one thing to do next comes first: the active trip, or else the loads waiting for a bid.
+          if (driver.isLoading && trip == null && vehicle == null)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (trip != null) ...[
+            Text(l10n.translate('activeAssignment'), style: AppTypography.titleLarge().copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            ShipmentCard(
+              shipment: trip,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DriverTripProgressScreen())),
+              footer: Row(children: [
+                Text(l10n.translate('openTrip'), style: AppTypography.labelLarge(color: AppColors.ink).copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(width: 6),
+                const Icon(Icons.arrow_forward_rounded, size: 20, color: AppColors.ink),
+              ]),
+            ),
+          ] else
+            _LoadsCard(
+              title: l10n.translate('availableLoads'),
+              count: driver.matched.length,
+              onTap: () => context.read<AppStateProvider>().setNavIndex(1),
+            ),
+          const SizedBox(height: 16),
+          _Panel(
             child: SwitchListTile(
-              secondary: const Icon(Icons.my_location),
-              title: Text(l10n.translate('acceptingBids')),
-              subtitle: Text(l10n.translate(driver.isAcceptingBids ? 'acceptingBidsOn' : 'acceptingBidsOff')),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              secondary: _IconBubble(
+                icon: driver.isAcceptingBids ? Icons.wifi_tethering_rounded : Icons.wifi_tethering_off_rounded,
+                active: driver.isAcceptingBids,
+              ),
+              title: Text(l10n.translate('acceptingBids'), style: AppTypography.titleMedium().copyWith(fontWeight: FontWeight.w800)),
+              subtitle: Text(
+                l10n.translate(driver.isAcceptingBids ? 'acceptingBidsOn' : 'acceptingBidsOff'),
+                style: AppTypography.bodyMedium(color: AppColors.textBody),
+              ),
               value: driver.isAcceptingBids,
               onChanged: driver.isLoading ? null : driver.setAcceptingBids,
             ),
           ),
           for (final invitation in driver.invitations)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.group_add),
-                title: Text('${l10n.translate('fleetInvitation')}: ${_fleetName(invitation)}'),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  TextButton(
-                    onPressed: driver.isLoading ? null : () => driver.answerInvitation('${invitation['id']}', accept: false),
-                    child: Text(l10n.translate('decline')),
-                  ),
-                  FilledButton(
-                    onPressed: driver.isLoading ? null : () => driver.answerInvitation('${invitation['id']}', accept: true),
-                    child: Text(l10n.translate('accept')),
-                  ),
+            _Panel(
+              tint: true,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const _IconBubble(icon: Icons.group_add_rounded, active: true),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text('${l10n.translate('fleetInvitation')}: ${_fleetName(invitation)}',
+                          style: AppTypography.titleMedium().copyWith(fontWeight: FontWeight.w800)),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: driver.isLoading ? null : () => driver.answerInvitation('${invitation['id']}', accept: false),
+                        child: Text(l10n.translate('decline')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: driver.isLoading ? null : () => driver.answerInvitation('${invitation['id']}', accept: true),
+                        child: Text(l10n.translate('accept')),
+                      ),
+                    ),
+                  ]),
                 ]),
               ),
             ),
-          Card(
+          _Panel(
             child: ListTile(
-              leading: const Icon(Icons.local_shipping),
-              title: Text(vehicle == null
-                  ? l10n.translate('addVehicle')
-                  : '${FreightCatalog.vehicleLabel(vehicle.vehicleType)} · ${vehicle.ratedCapacity} MT'),
-              subtitle: vehicle == null ? null : Text(vehicle.isAvailable ? l10n.translate('available') : l10n.translate('onBreak')),
-              trailing: const Icon(Icons.chevron_right),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              leading: const _IconBubble(icon: Icons.local_shipping_rounded, active: false),
+              title: Text(
+                vehicle == null
+                    ? l10n.translate('addVehicle')
+                    : '${FreightCatalog.vehicleLabel(vehicle.vehicleType)} · ${vehicle.ratedCapacity} MT',
+                style: AppTypography.titleMedium().copyWith(fontWeight: FontWeight.w800),
+              ),
+              subtitle: vehicle == null
+                  ? null
+                  : Text(vehicle.isAvailable ? l10n.translate('available') : l10n.translate('onBreak'),
+                      style: AppTypography.bodyMedium(color: AppColors.textBody)),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VehicleScreen())),
             ),
           ),
-          const SizedBox(height: 12),
-          // Earnings over a chosen period (FR-DR-16)
-          Row(children: [
-            Expanded(
-              child: Text(
-                driver.earningsFrom == null
-                    ? l10n.translate('earningsAllTime')
-                    : '${l10n.translate('earningsPeriod')}: ${_day(driver.earningsFrom!)} – ${_day(driver.earningsTo ?? driver.earningsFrom!)}',
-                style: AppTypography.labelLarge(),
-              ),
-            ),
-            TextButton(
-              onPressed: driver.isLoading
-                  ? null
-                  : () async {
-                      final now = DateTime.now();
-                      final range = await showDateRangePicker(
-                        context: context,
-                        firstDate: DateTime(now.year - 5),
-                        lastDate: now,
-                      );
-                      if (range != null) await driver.loadEarnings(from: range.start, to: range.end);
-                    },
-              child: Text(l10n.translate('choosePeriod')),
-            ),
-            if (driver.earningsFrom != null)
-              TextButton(
-                onPressed: driver.isLoading ? null : () => driver.loadEarnings(),
-                child: Text(l10n.translate('allTime')),
-              ),
-          ]),
-          if (earnings != null)
-            Row(children: [
-              Expanded(child: _Stat(label: l10n.translate('completedTrips'), value: '${earnings.completedTrips}')),
-              const SizedBox(width: 8),
-              Expanded(child: _Stat(label: l10n.translate('totalEarned'), value: '${AppConstants.currencySymbol} ${earnings.totalEarned.toStringAsFixed(0)}')),
-              const SizedBox(width: 8),
-              Expanded(child: _Stat(label: l10n.translate('pendingSettlement'), value: '${AppConstants.currencySymbol} ${earnings.pendingSettlement.toStringAsFixed(0)}')),
+          const SizedBox(height: 8),
+          // Earnings over a chosen period
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 14, 10, 18),
+            decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppShapes.roundedLarge),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(
+                  child: Text(
+                    driver.earningsFrom == null
+                        ? l10n.translate('earningsAllTime')
+                        : '${l10n.translate('earningsPeriod')}: ${_day(driver.earningsFrom!)} – ${_day(driver.earningsTo ?? driver.earningsFrom!)}',
+                    style: AppTypography.labelLarge(color: Colors.white).copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: AppColors.saffron),
+                  onPressed: driver.isLoading
+                      ? null
+                      : () async {
+                          final now = DateTime.now();
+                          final range = await showDateRangePicker(
+                            context: context,
+                            firstDate: DateTime(now.year - 5),
+                            lastDate: now,
+                          );
+                          if (range != null) await driver.loadEarnings(from: range.start, to: range.end);
+                        },
+                  child: Text(l10n.translate('choosePeriod')),
+                ),
+                if (driver.earningsFrom != null)
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: AppColors.saffron),
+                    onPressed: driver.isLoading ? null : () => driver.loadEarnings(),
+                    child: Text(l10n.translate('allTime')),
+                  ),
+              ]),
+              if (earnings != null) ...[
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: _Stat(label: l10n.translate('completedTrips'), value: '${earnings.completedTrips}')),
+                  const SizedBox(width: 8),
+                  Expanded(child: _Stat(label: l10n.translate('totalEarned'), value: '${AppConstants.currencySymbol} ${earnings.totalEarned.toStringAsFixed(0)}')),
+                  const SizedBox(width: 8),
+                  Expanded(child: _Stat(label: l10n.translate('pendingSettlement'), value: '${AppConstants.currencySymbol} ${earnings.pendingSettlement.toStringAsFixed(0)}')),
+                ]),
+              ],
             ]),
+          ),
           if (penalties != null) ...[
-            const SizedBox(height: 8),
-            Text('${l10n.translate('penaltiesThisMonth')}: ${penalties.activeThisMonth} / ${penalties.limit}',
-                style: AppTypography.bodySmall(color: penalties.activeThisMonth > 0 ? AppColors.error : AppColors.textSecondary)),
-          ],
-          const SizedBox(height: 16),
-          if (driver.isLoading && trip == null && vehicle == null)
-            const Center(child: CircularProgressIndicator())
-          else if (trip != null) ...[
-            Text(l10n.translate('activeAssignment'), style: AppTypography.titleMedium()),
-            const SizedBox(height: 8),
-            ShipmentCard(
-              shipment: trip,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DriverTripProgressScreen())),
-              footer: Text(l10n.translate('openTrip'), style: AppTypography.labelLarge(color: AppColors.secondary)),
-            ),
-          ] else
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.search),
-                title: Text(l10n.translate('availableLoads')),
-                subtitle: Text('${driver.matched.length}'),
-                onTap: () => context.read<AppStateProvider>().setNavIndex(1),
+            const SizedBox(height: 10),
+            Row(children: [
+              Icon(Icons.report_gmailerrorred_rounded,
+                  size: 20, color: penalties.activeThisMonth > 0 ? AppColors.error : AppColors.textMeta),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('${l10n.translate('penaltiesThisMonth')}: ${penalties.activeThisMonth} / ${penalties.limit}',
+                    style: AppTypography.bodyMedium(color: penalties.activeThisMonth > 0 ? AppColors.error : AppColors.textBody)),
               ),
-            ),
+            ]),
+          ],
+          const SizedBox(height: 24),
         ],
       ),
     );
   }
+}
+
+/// White rounded panel used for the settings-like rows on the home screen.
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child, this.tint = false});
+
+  final Widget child;
+  final bool tint;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: tint ? AppColors.saffronTint : AppColors.card,
+          borderRadius: AppShapes.roundedLarge,
+          border: Border.all(color: tint ? AppColors.saffron : AppColors.line, width: tint ? 2 : 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+}
+
+class _IconBubble extends StatelessWidget {
+  const _IconBubble({required this.icon, required this.active});
+
+  final IconData icon;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: active ? AppColors.saffron : AppColors.soft,
+          borderRadius: AppShapes.roundedMedium,
+        ),
+        child: Icon(icon, color: AppColors.ink, size: 24),
+      );
+}
+
+/// Big saffron card that opens the available loads tab.
+class _LoadsCard extends StatelessWidget {
+  const _LoadsCard({required this.title, required this.count, required this.onTap});
+
+  final String title;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.saffron,
+        borderRadius: AppShapes.roundedLarge,
+        child: InkWell(
+          borderRadius: AppShapes.roundedLarge,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppShapes.roundedMedium),
+                child: const Icon(Icons.search_rounded, color: AppColors.saffron, size: 30),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(title, style: AppTypography.titleLarge(color: AppColors.ink).copyWith(fontWeight: FontWeight.w800)),
+              ),
+              Text('$count', style: AppTypography.headlineLarge(color: AppColors.ink).copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(width: 6),
+              const Icon(Icons.arrow_forward_rounded, color: AppColors.ink),
+            ]),
+          ),
+        ),
+      );
 }
 
 class _Stat extends StatelessWidget {
@@ -188,14 +316,17 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainerLowest,
-          borderRadius: AppShapes.roundedLarge,
-          border: Border.all(color: AppColors.outlineVariant),
+          color: AppColors.inkSoft,
+          borderRadius: AppShapes.roundedMedium,
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: AppTypography.labelSmall()),
+          Text(label, style: AppTypography.labelSmall(color: const Color(0xFFD9D6CC))),
           const SizedBox(height: 4),
-          Text(value, style: AppTypography.titleMedium(color: AppColors.primary)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(value, style: AppTypography.titleMedium(color: Colors.white).copyWith(fontWeight: FontWeight.w800)),
+          ),
         ]),
       );
 }
