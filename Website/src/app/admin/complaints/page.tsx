@@ -233,7 +233,7 @@ export default function ComplaintsPage() {
             {selectedComplaint.category === 'PAYMENT_DISPUTE' && isOpen(selectedComplaint) && (
               <div
                 style={{
-                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                  border: '1px solid var(--tone-amber-line)',
                   backgroundColor: 'var(--accent-amber-bg)',
                   padding: '14px',
                   borderRadius: 'var(--radius-sm)',

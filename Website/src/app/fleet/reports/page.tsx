@@ -88,7 +88,7 @@ export default function FleetReportsPage() {
     {
       header: 'Loaded Distance (Revenue)',
       accessor: (v) => (
-        <span style={{ fontWeight: 600, color: '#16a34a' }}>
+        <span style={{ fontWeight: 600, color: 'var(--tone-green-fg)' }}>
           {v.loadedDistanceKm.toLocaleString()} km
         </span>
       ),
@@ -99,7 +99,7 @@ export default function FleetReportsPage() {
       accessor: (v) => {
         const emptyKm = Math.max(0, v.estimatedTotalDistanceKm - v.loadedDistanceKm);
         const pct = v.emptyRunningPercentage;
-        const color = pct <= 25 ? '#16a34a' : pct <= 35 ? '#f59e0b' : '#ef4444';
+        const color = pct <= 25 ? 'var(--tone-green-fg)' : pct <= 35 ? 'var(--tone-amber-fg)' : 'var(--error)';
 
         return (
           <div style={{ minWidth: '160px' }}>
@@ -142,8 +142,8 @@ export default function FleetReportsPage() {
               width: '36px',
               height: '36px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
-              color: 'white',
+              background: 'var(--saffron)',
+              color: 'var(--ink)',
               fontWeight: 600,
               display: 'flex',
               alignItems: 'center',
@@ -165,8 +165,8 @@ export default function FleetReportsPage() {
     {
       header: 'Rating Score',
       accessor: (d) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, color: '#f59e0b' }}>
-          <Star size={15} fill="#f59e0b" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, color: 'var(--tone-amber-fg)' }}>
+          <Star size={15} fill="#6b4500" />
           <span>{d.avgRating?.toFixed(1) || '5.0'}</span>
           <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>({d.totalRatings} ratings)</span>
         </div>
@@ -179,7 +179,7 @@ export default function FleetReportsPage() {
         <span
           style={{
             fontWeight: 600,
-            color: d.complaintsCount > 0 ? '#ef4444' : '#16a34a',
+            color: d.complaintsCount > 0 ? 'var(--error)' : 'var(--tone-green-fg)',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '0.3rem',

@@ -253,7 +253,7 @@ export default function VerificationsPage() {
                 style={{
                   padding: '10px 14px',
                   backgroundColor: 'var(--accent-rose-bg)',
-                  border: '1px solid rgba(244, 63, 94, 0.4)',
+                  border: '1px solid var(--tone-red-line)',
                   color: 'var(--accent-rose)',
                   borderRadius: 'var(--radius-sm)',
                   fontSize: '0.85rem',

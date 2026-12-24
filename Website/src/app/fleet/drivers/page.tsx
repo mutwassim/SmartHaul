@@ -138,11 +138,11 @@ export default function FleetDriversPage() {
               width: '38px',
               height: '38px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
+              background: 'var(--saffron)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'white',
+              color: 'var(--ink)',
               fontWeight: 600,
               fontSize: '1rem',
             }}
@@ -182,8 +182,8 @@ export default function FleetDriversPage() {
       header: 'Rating & Performance',
       accessor: (driver) => (
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 600, color: '#f59e0b' }}>
-            <Star size={15} fill="#f59e0b" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 600, color: 'var(--tone-amber-fg)' }}>
+            <Star size={15} fill="#6b4500" />
             {driver.avgRating ? driver.avgRating.toFixed(1) : '5.0'}
           </div>
           <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
@@ -201,9 +201,9 @@ export default function FleetDriversPage() {
           style={{
             padding: '0.4rem 0.75rem',
             borderRadius: '6px',
-            border: '1px solid rgba(239, 68, 68, 0.25)',
-            background: 'rgba(239, 68, 68, 0.08)',
-            color: '#ef4444',
+            border: '1px solid var(--tone-red-line)',
+            background: 'var(--tone-red-bg)',
+            color: 'var(--error)',
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
@@ -253,7 +253,7 @@ export default function FleetDriversPage() {
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
-            boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
+            boxShadow: '0 4px 12px rgba(60, 48, 10, 0.12)',
           }}
         >
           <UserPlus size={18} />
@@ -266,10 +266,10 @@ export default function FleetDriversPage() {
         <div
           style={{
             padding: '0.85rem 1.25rem',
-            background: 'rgba(34, 197, 94, 0.1)',
-            border: '1px solid rgba(34, 197, 94, 0.3)',
+            background: 'var(--tone-green-bg)',
+            border: '1px solid var(--tone-green-line)',
             borderRadius: '8px',
-            color: '#16a34a',
+            color: 'var(--tone-green-fg)',
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
@@ -285,10 +285,10 @@ export default function FleetDriversPage() {
         <div
           style={{
             padding: '0.85rem 1.25rem',
-            background: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
+            background: 'var(--tone-red-bg)',
+            border: '1px solid var(--tone-red-line)',
             borderRadius: '8px',
-            color: '#ef4444',
+            color: 'var(--error)',
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
@@ -498,11 +498,11 @@ export default function FleetDriversPage() {
           <div
             style={{
               padding: '0.75rem 1rem',
-              background: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.2)',
+              background: 'var(--tone-red-bg)',
+              border: '1px solid var(--tone-red-line)',
               borderRadius: '6px',
               fontSize: '0.85rem',
-              color: '#ef4444',
+              color: 'var(--error)',
             }}
           >
             Note: The driver cannot be unlinked if currently actively carrying an assigned shipment in transit.
@@ -529,7 +529,7 @@ export default function FleetDriversPage() {
               style={{
                 padding: '0.6rem 1.25rem',
                 borderRadius: '6px',
-                background: '#ef4444',
+                background: 'var(--error)',
                 color: 'white',
                 border: 'none',
                 fontWeight: 600,

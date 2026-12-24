@@ -29,6 +29,8 @@
   --tone-red-bg: #fde6e6;     --tone-red-fg: #a61b1b;
   --tone-amber-bg: #fff1cc;   --tone-amber-fg: #6b4500;
   --tone-neutral-bg: #ededea; --tone-neutral-fg: #3a3a40;
+  /* Borders for tinted boxes */
+  --tone-red-line: #efb8b8;   --tone-green-line: #b9e2c3;   --tone-amber-line: #f2d48a;
 
   /* Shape, depth, motion */
   --radius-chip: 10px;

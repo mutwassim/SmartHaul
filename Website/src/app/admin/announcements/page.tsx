@@ -113,7 +113,7 @@ export default function AdminAnnouncementsPage() {
             style={{
               padding: '2px 8px',
               borderRadius: '4px',
-              background: 'rgba(37, 99, 235, 0.1)',
+              background: 'var(--saffron-tint)',
               color: 'var(--primary)',
               fontWeight: 600,
               fontSize: '0.8rem',
@@ -127,7 +127,7 @@ export default function AdminAnnouncementsPage() {
     {
       header: 'Delivered Recipients',
       accessor: (log) => (
-        <span style={{ fontWeight: 600, color: '#16a34a' }}>
+        <span style={{ fontWeight: 600, color: 'var(--tone-green-fg)' }}>
           {log.newState?.recipientCount || 0} users
         </span>
       ),
@@ -171,10 +171,10 @@ export default function AdminAnnouncementsPage() {
         <div
           style={{
             padding: '0.85rem 1.25rem',
-            background: 'rgba(34, 197, 94, 0.1)',
-            border: '1px solid rgba(34, 197, 94, 0.3)',
+            background: 'var(--tone-green-bg)',
+            border: '1px solid var(--tone-green-line)',
             borderRadius: '8px',
-            color: '#16a34a',
+            color: 'var(--tone-green-fg)',
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
@@ -190,10 +190,10 @@ export default function AdminAnnouncementsPage() {
         <div
           style={{
             padding: '0.85rem 1.25rem',
-            background: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
+            background: 'var(--tone-red-bg)',
+            border: '1px solid var(--tone-red-line)',
             borderRadius: '8px',
-            color: '#ef4444',
+            color: 'var(--error)',
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
@@ -308,7 +308,7 @@ export default function AdminAnnouncementsPage() {
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.5rem',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
+                boxShadow: '0 4px 12px rgba(60, 48, 10, 0.12)',
               }}
             >
               <Send size={16} />

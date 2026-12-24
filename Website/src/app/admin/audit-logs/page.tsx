@@ -134,7 +134,7 @@ export default function AuditLogsPage() {
           style={{
             backgroundColor: 'var(--primary-glow)',
             color: 'var(--primary)',
-            border: '1px solid rgba(59, 130, 246, 0.4)',
+            border: '1px solid var(--line)',
           }}
         >
           {item.action}

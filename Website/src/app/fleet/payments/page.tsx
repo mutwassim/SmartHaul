@@ -170,7 +170,7 @@ export default function FleetPaymentsPage() {
     {
       header: 'Amount Received',
       accessor: (p) => (
-        <span style={{ fontWeight: 600, color: p.amountReceived >= p.agreedFare ? '#16a34a' : '#f59e0b' }}>
+        <span style={{ fontWeight: 600, color: p.amountReceived >= p.agreedFare ? 'var(--tone-green-fg)' : 'var(--tone-amber-fg)' }}>
           Rs. {p.amountReceived?.toLocaleString() || 0}
         </span>
       ),
@@ -181,7 +181,7 @@ export default function FleetPaymentsPage() {
       accessor: (p) => {
         const remaining = Math.max(0, (p.agreedFare || 0) - (p.amountReceived || 0));
         return (
-          <span style={{ fontWeight: 500, color: remaining > 0 ? '#ef4444' : 'var(--text-muted)' }}>
+          <span style={{ fontWeight: 500, color: remaining > 0 ? 'var(--error)' : 'var(--text-muted)' }}>
             Rs. {remaining.toLocaleString()}
           </span>
         );
@@ -200,8 +200,8 @@ export default function FleetPaymentsPage() {
                 gap: '0.25rem',
                 fontSize: '0.75rem',
                 fontWeight: 600,
-                color: '#ef4444',
-                background: 'rgba(239, 68, 68, 0.1)',
+                color: 'var(--error)',
+                background: 'var(--tone-red-bg)',
                 padding: '2px 6px',
                 borderRadius: '4px',
               }}
@@ -274,9 +274,9 @@ export default function FleetPaymentsPage() {
               style={{
                 padding: '0.35rem 0.65rem',
                 borderRadius: '6px',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
-                background: 'rgba(239, 68, 68, 0.08)',
-                color: '#ef4444',
+                border: '1px solid var(--tone-red-line)',
+                background: 'var(--tone-red-bg)',
+                color: 'var(--error)',
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -313,10 +313,10 @@ export default function FleetPaymentsPage() {
         <div
           style={{
             padding: '0.85rem 1.25rem',
-            background: 'rgba(34, 197, 94, 0.1)',
-            border: '1px solid rgba(34, 197, 94, 0.3)',
+            background: 'var(--tone-green-bg)',
+            border: '1px solid var(--tone-green-line)',
             borderRadius: '8px',
-            color: '#16a34a',
+            color: 'var(--tone-green-fg)',
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
@@ -332,10 +332,10 @@ export default function FleetPaymentsPage() {
         <div
           style={{
             padding: '0.85rem 1.25rem',
-            background: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
+            background: 'var(--tone-red-bg)',
+            border: '1px solid var(--tone-red-line)',
             borderRadius: '8px',
-            color: '#ef4444',
+            color: 'var(--error)',
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
@@ -550,11 +550,11 @@ export default function FleetPaymentsPage() {
           <div
             style={{
               padding: '0.85rem',
-              background: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.2)',
+              background: 'var(--tone-red-bg)',
+              border: '1px solid var(--tone-red-line)',
               borderRadius: '8px',
               fontSize: '0.85rem',
-              color: '#ef4444',
+              color: 'var(--error)',
             }}
           >
             <strong>Warning (BR-26):</strong> Submitting this dispute will immediately freeze this payment ledger record.
@@ -605,7 +605,7 @@ export default function FleetPaymentsPage() {
               style={{
                 padding: '0.6rem 1.25rem',
                 borderRadius: '6px',
-                background: '#ef4444',
+                background: 'var(--error)',
                 color: 'white',
                 border: 'none',
                 fontWeight: 600,
@@ -636,7 +636,7 @@ export default function FleetPaymentsPage() {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <strong>Status:</strong> <StatusBadge status={historyRecord.status} />
-                {historyRecord.isFrozen && <span style={{ color: '#ef4444', fontWeight: 600 }}>Frozen</span>}
+                {historyRecord.isFrozen && <span style={{ color: 'var(--error)', fontWeight: 600 }}>Frozen</span>}
               </div>
               <div>
                 <strong>Completed:</strong>{' '}

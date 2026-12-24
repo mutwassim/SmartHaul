@@ -171,8 +171,8 @@ export default function AdminShipmentsPage() {
                 alignItems: 'center',
                 gap: '2px',
                 fontSize: '0.75rem',
-                color: '#ef4444',
-                background: 'rgba(239, 68, 68, 0.1)',
+                color: 'var(--error)',
+                background: 'var(--tone-red-bg)',
                 padding: '2px 6px',
                 borderRadius: '4px',
                 fontWeight: 600,
@@ -347,9 +347,9 @@ export default function AdminShipmentsPage() {
           style={{
             padding: '0.55rem 1.1rem',
             borderRadius: '8px',
-            border: onlyExceptions ? '2px solid #ef4444' : '1px solid var(--border-color)',
-            background: onlyExceptions ? 'rgba(239, 68, 68, 0.12)' : 'var(--bg-card)',
-            color: onlyExceptions ? '#ef4444' : 'var(--text-secondary)',
+            border: onlyExceptions ? '2px solid var(--error)' : '1px solid var(--border-color)',
+            background: onlyExceptions ? 'var(--tone-red-bg)' : 'var(--bg-card)',
+            color: onlyExceptions ? 'var(--error)' : 'var(--text-secondary)',
             fontWeight: 600,
             fontSize: '0.85rem',
             cursor: 'pointer',
@@ -427,7 +427,7 @@ export default function AdminShipmentsPage() {
           </button>
         </form>
       )}
-      {listError && <p style={{ color: '#ef4444', fontSize: '0.85rem' }}>{listError}</p>}
+      {listError && <p style={{ color: 'var(--error)', fontSize: '0.85rem' }}>{listError}</p>}
 
       {/* Shipment Directory Table */}
       <DataTable
@@ -494,13 +494,13 @@ export default function AdminShipmentsPage() {
             {/* Origin & Destination */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
-                <MapPin size={16} style={{ color: '#16a34a', marginTop: '2px', flexShrink: 0 }} />
+                <MapPin size={16} style={{ color: 'var(--tone-green-fg)', marginTop: '2px', flexShrink: 0 }} />
                 <div>
                   <strong>Pickup Origin:</strong> {selectedShipment.pickupAddress}
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
-                <MapPin size={16} style={{ color: '#ef4444', marginTop: '2px', flexShrink: 0 }} />
+                <MapPin size={16} style={{ color: 'var(--error)', marginTop: '2px', flexShrink: 0 }} />
                 <div>
                   <strong>Dropoff Destination:</strong> {selectedShipment.dropoffAddress}
                 </div>
@@ -571,7 +571,7 @@ export default function AdminShipmentsPage() {
             )}
 
             {/* Full record: status history, trip log, proof of delivery, payment, tracking, messages (FR-AD-7) */}
-            {detailError && <p style={{ color: '#ef4444' }}>{detailError}</p>}
+            {detailError && <p style={{ color: 'var(--error)' }}>{detailError}</p>}
             {!detail && !detailError && <p style={{ color: 'var(--text-muted)' }}>Loading full record...</p>}
             {detail && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>

@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { UserRole } from '../../types';
-import { Truck, Shield, Briefcase, Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react';
+import { LogoMark } from '../../components/ui/Logo';
+import { Shield, Briefcase, Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -66,20 +67,8 @@ export default function LoginPage() {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div
-            style={{
-              width: '52px',
-              height: '52px',
-              borderRadius: '12px',
-              background: 'linear-gradient(135deg, var(--primary), #1e40af)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#ffffff',
-              marginBottom: '12px',
-            }}
-          >
-            <Truck size={28} />
+          <div style={{ display: "inline-flex", marginBottom: "12px" }}>
+            <LogoMark size={52} />
           </div>
           <h2 style={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
             Portal Sign In
@@ -129,7 +118,7 @@ export default function LoginPage() {
               padding: '12px',
               borderRadius: 'var(--radius-sm)',
               backgroundColor: 'var(--accent-rose-bg)',
-              border: '1px solid rgba(244, 63, 94, 0.4)',
+              border: '1px solid var(--tone-red-line)',
               color: 'var(--accent-rose)',
               fontSize: '0.85rem',
               display: 'flex',

@@ -129,7 +129,7 @@ export default function FleetLiveMapPage() {
           const road = s.routePolyline ? decodePolyline(s.routePolyline) : [];
           const line: [number, number][] = road.length > 1 ? road : [[s.pickupLat, s.pickupLng], [s.dropoffLat, s.dropoffLng]];
           markersRef.current[`route-${trip.tripId}`] = L.polyline(line, {
-            color: '#64748b',
+            color: '#6a685f',
             weight: 3,
             opacity: 0.8,
             ...(road.length > 1 ? {} : { dashArray: '8 8' }),
@@ -141,8 +141,8 @@ export default function FleetLiveMapPage() {
               iconSize: [12, 12],
               iconAnchor: [6, 6],
             });
-          markersRef.current[`pickup-${trip.tripId}`] = L.marker([s.pickupLat, s.pickupLng], { icon: end('#16a34a'), title: 'Pickup' }).addTo(map);
-          markersRef.current[`dropoff-${trip.tripId}`] = L.marker([s.dropoffLat, s.dropoffLng], { icon: end('#dc2626'), title: 'Drop-off' }).addTo(map);
+          markersRef.current[`pickup-${trip.tripId}`] = L.marker([s.pickupLat, s.pickupLng], { icon: end('#146b2e'), title: 'Pickup' }).addTo(map);
+          markersRef.current[`dropoff-${trip.tripId}`] = L.marker([s.dropoffLat, s.dropoffLng], { icon: end('#a61b1b'), title: 'Drop-off' }).addTo(map);
           bounds.push([s.pickupLat, s.pickupLng], [s.dropoffLat, s.dropoffLng]);
         }
 
@@ -151,7 +151,7 @@ export default function FleetLiveMapPage() {
         const { latitude, longitude } = trip.lastKnownPosition;
         bounds.push([latitude, longitude]);
 
-        const markerColor = trip.isInterrupted ? '#ef4444' : '#2563eb';
+        const markerColor = trip.isInterrupted ? '#a61b1b' : '#111311';
 
         const customIcon = L.divIcon({
           className: 'custom-truck-marker',
@@ -185,14 +185,14 @@ export default function FleetLiveMapPage() {
 
         marker.bindPopup(`
           <div style="font-family: inherit; min-width: 180px; padding: 4px;">
-            <div style="font-weight: 700; color: #0f172a; margin-bottom: 4px;">${trip.shipment.shipmentNumber}</div>
-            <div style="font-size: 12px; color: #475569;">Driver: <strong>${trip.driver.name}</strong></div>
-            <div style="font-size: 12px; color: #475569;">Vehicle: <strong>${trip.vehicle.model}</strong></div>
-            <div style="font-size: 11px; color: #64748b; margin-top: 4px;">Status: <strong>${trip.shipment.status}</strong></div>
+            <div style="font-weight: 700; color: #111311; margin-bottom: 4px;">${trip.shipment.shipmentNumber}</div>
+            <div style="font-size: 12px; color: #4b4a43;">Driver: <strong>${trip.driver.name}</strong></div>
+            <div style="font-size: 12px; color: #4b4a43;">Vehicle: <strong>${trip.vehicle.model}</strong></div>
+            <div style="font-size: 11px; color: #6a685f; margin-top: 4px;">Status: <strong>${trip.shipment.status}</strong></div>
             ${
               trip.isInterrupted
-                ? '<div style="color: #ef4444; font-size: 11px; font-weight: 600; margin-top: 4px;">⚠ Tracking Interrupted (>120s)</div>'
-                : '<div style="color: #16a34a; font-size: 11px; font-weight: 600; margin-top: 4px;">● Live GPS Active</div>'
+                ? '<div style="color: #a61b1b; font-size: 11px; font-weight: 600; margin-top: 4px;">⚠ Tracking Interrupted (>120s)</div>'
+                : '<div style="color: #146b2e; font-size: 11px; font-weight: 600; margin-top: 4px;">● Live GPS Active</div>'
             }
           </div>
         `);
@@ -252,7 +252,7 @@ export default function FleetLiveMapPage() {
           <div
             style={{
               padding: '0.5rem',
-              background: 'rgba(37, 99, 235, 0.1)',
+              background: 'var(--saffron-tint)',
               borderRadius: '8px',
               color: 'var(--primary)',
             }}
@@ -283,8 +283,8 @@ export default function FleetLiveMapPage() {
               padding: '0.45rem 0.85rem',
               borderRadius: '6px',
               border: '1px solid var(--border-color)',
-              background: autoRefresh ? 'rgba(34, 197, 94, 0.1)' : 'transparent',
-              color: autoRefresh ? '#16a34a' : 'var(--text-muted)',
+              background: autoRefresh ? 'var(--tone-green-bg)' : 'transparent',
+              color: autoRefresh ? '#146b2e' : 'var(--text-muted)',
               fontSize: '0.8rem',
               fontWeight: 600,
               cursor: 'pointer',
@@ -298,7 +298,7 @@ export default function FleetLiveMapPage() {
                 width: '8px',
                 height: '8px',
                 borderRadius: '50%',
-                background: autoRefresh ? '#16a34a' : 'var(--text-muted)',
+                background: autoRefresh ? '#146b2e' : 'var(--text-muted)',
               }}
             />
             {autoRefresh ? 'Auto (15s)' : 'Paused'}
@@ -387,7 +387,7 @@ export default function FleetLiveMapPage() {
                       padding: '0.85rem',
                       borderRadius: '8px',
                       border: isSelected ? '2px solid var(--primary)' : '1px solid var(--border-color)',
-                      background: isSelected ? 'rgba(37, 99, 235, 0.06)' : 'var(--bg-card-hover)',
+                      background: isSelected ? 'var(--saffron-tint)' : 'var(--bg-card-hover)',
                       cursor: 'pointer',
                       transition: 'all 0.2s ease',
                       display: 'flex',
@@ -419,10 +419,10 @@ export default function FleetLiveMapPage() {
                           display: 'flex',
                           alignItems: 'center',
                           gap: '0.35rem',
-                          color: '#ef4444',
+                          color: '#a61b1b',
                           fontSize: '0.75rem',
                           fontWeight: 600,
-                          background: 'rgba(239, 68, 68, 0.08)',
+                          background: 'var(--tone-red-bg)',
                           padding: '0.25rem 0.5rem',
                           borderRadius: '4px',
                         }}
@@ -436,7 +436,7 @@ export default function FleetLiveMapPage() {
                           display: 'flex',
                           alignItems: 'center',
                           gap: '0.35rem',
-                          color: '#16a34a',
+                          color: '#146b2e',
                           fontSize: '0.75rem',
                           fontWeight: 500,
                         }}
@@ -461,7 +461,7 @@ export default function FleetLiveMapPage() {
             borderRadius: '12px',
             overflow: 'hidden',
             border: '1px solid var(--border-color)',
-            background: '#e2e8f0',
+            background: '#f1eee4',
           }}
         >
           <div ref={mapRef} style={{ width: '100%', height: '100%', minHeight: '400px' }} />
@@ -475,7 +475,7 @@ export default function FleetLiveMapPage() {
                 right: '16px',
                 left: isRTL ? '16px' : 'auto',
                 width: '320px',
-                background: 'rgba(15, 23, 42, 0.92)',
+                background: 'rgba(17, 19, 17, 0.94)',
                 backdropFilter: 'blur(8px)',
                 color: 'white',
                 padding: '1rem',
@@ -486,18 +486,18 @@ export default function FleetLiveMapPage() {
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <span style={{ fontWeight: 700, color: '#60a5fa' }}>{selectedTrip.shipment.shipmentNumber}</span>
-                <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '4px', background: '#334155' }}>
+                <span style={{ fontWeight: 700, color: '#ffc21a' }}>{selectedTrip.shipment.shipmentNumber}</span>
+                <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '4px', background: '#2a2c29' }}>
                   {selectedTrip.shipment.status}
                 </span>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', color: '#cbd5e1' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', color: '#e9e4d4' }}>
                 <div><strong>From:</strong> {selectedTrip.shipment.pickupAddress}</div>
                 <div><strong>To:</strong> {selectedTrip.shipment.dropoffAddress}</div>
                 <div><strong>Driver:</strong> {selectedTrip.driver.name} ({selectedTrip.driver.phone})</div>
                 <div><strong>Vehicle:</strong> {selectedTrip.vehicle.model} ({selectedTrip.vehicle.type})</div>
                 {selectedTrip.lastKnownPosition && (
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '4px' }}>
+                  <div style={{ fontSize: '0.75rem', color: '#bdb9ab', marginTop: '4px' }}>
                     Last Ping: {new Date(selectedTrip.lastKnownPosition.recordedAt).toLocaleTimeString()}
                   </div>
                 )}
