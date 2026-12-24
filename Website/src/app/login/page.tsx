@@ -3,25 +3,75 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ArrowRight, Briefcase, Lock, Mail, Shield } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { UserRole } from '../../types';
-import { LogoMark } from '../../components/ui/Logo';
-import { Shield, Briefcase, Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react';
+import { AuthShell, PasswordField, TextField, authStyles as s } from '../../components/auth/AuthShell';
+import { ErrorBanner } from '../../components/ui/States';
+import { friendlyError } from '../../utils/messages';
+
+const COPY = {
+  EN: {
+    panelTitle: 'Run your fleet from one screen',
+    panelPoints: ['Bid on loads that match your trucks', 'Assign drivers and vehicles', 'See every truck on the map'],
+    title: 'Sign in',
+    lead: 'Choose your portal, then enter your account details.',
+    portal: 'Portal',
+    fleet: 'Fleet owner',
+    admin: 'Administrator',
+    identifier: 'Email or contact number',
+    password: 'Password',
+    show: 'Show password',
+    hide: 'Hide password',
+    submit: 'Sign in',
+    busy: 'Signing in…',
+    forgot: 'Forgot password?',
+    register: 'Register a fleet',
+    required: 'Please fill this in.',
+    errorTitle: 'We couldn’t sign you in',
+    failed: 'Sign in failed. Check your details and the portal you chose.',
+  },
+  UR: {
+    panelTitle: 'اپنا فلیٹ ایک اسکرین سے چلائیں',
+    panelPoints: ['اپنے ٹرکوں کے مطابق لوڈز پر بولی', 'ڈرائیور اور گاڑیاں تفویض کریں', 'ہر ٹرک نقشے پر دیکھیں'],
+    title: 'سائن اِن',
+    lead: 'اپنا پورٹل منتخب کریں، پھر اپنے اکاؤنٹ کی تفصیلات درج کریں۔',
+    portal: 'پورٹل',
+    fleet: 'فلیٹ مالک',
+    admin: 'ایڈمنسٹریٹر',
+    identifier: 'ای میل یا رابطہ نمبر',
+    password: 'پاس ورڈ',
+    show: 'پاس ورڈ دکھائیں',
+    hide: 'پاس ورڈ چھپائیں',
+    submit: 'سائن اِن',
+    busy: 'سائن اِن ہو رہا ہے…',
+    forgot: 'پاس ورڈ بھول گئے؟',
+    register: 'فلیٹ رجسٹر کریں',
+    required: 'براہ کرم یہ پُر کریں۔',
+    errorTitle: 'سائن اِن نہیں ہو سکا',
+    failed: 'سائن اِن ناکام۔ اپنی تفصیلات اور منتخب پورٹل چیک کریں۔',
+  },
+} as const;
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const { t } = useLanguage();
+  const { language } = useLanguage();
+  const c = COPY[language === 'UR' ? 'UR' : 'EN'];
   const router = useRouter();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('ADMIN');
   const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState<{ identifier?: boolean; password?: boolean }>({});
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const gaps = { identifier: !identifier.trim(), password: !password };
+    setMissing(gaps);
+    if (gaps.identifier || gaps.password) return;
     setError(null);
     setIsLoading(true);
 
@@ -34,8 +84,8 @@ export default function LoginPage() {
       } else {
         router.push('/');
       }
-    } catch (err: any) {
-      setError(err.message || 'Login failed. Please verify credentials and role.');
+    } catch (err) {
+      setError(friendlyError(err, c.failed));
     } finally {
       setIsLoading(false);
     }
@@ -46,147 +96,71 @@ export default function LoginPage() {
     setError(null);
   };
 
+  const portals: { value: UserRole; label: string; icon: React.ElementType }[] = [
+    { value: 'FLEET_OWNER', label: c.fleet, icon: Briefcase },
+    { value: 'ADMIN', label: c.admin, icon: Shield },
+  ];
+
   return (
-    <div
-      style={{
-        minHeight: 'calc(100vh - 64px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px',
-      }}
-    >
-      <div
-        className="glass-card"
-        style={{
-          width: '100%',
-          maxWidth: '440px',
-          padding: '36px',
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: 'var(--shadow-lg)',
-        }}
-      >
-        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div style={{ display: "inline-flex", marginBottom: "12px" }}>
-            <LogoMark size={52} />
-          </div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-            Portal Sign In
-          </h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-            Access the Admin Control Room or Fleet Operations
-          </p>
-        </div>
-
-        {/* Portal selector */}
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
-          <button
-            type="button"
-            className="btn"
-            style={{
-              flex: 1,
-              padding: '8px',
-              fontSize: '0.8rem',
-              backgroundColor: role === 'ADMIN' ? 'var(--primary)' : 'var(--bg-tertiary)',
-              color: role === 'ADMIN' ? '#ffffff' : 'var(--text-secondary)',
-            }}
-            onClick={() => selectRole('ADMIN')}
-          >
-            <Shield size={14} />
-            <span>Admin Portal</span>
-          </button>
-          <button
-            type="button"
-            className="btn"
-            style={{
-              flex: 1,
-              padding: '8px',
-              fontSize: '0.8rem',
-              backgroundColor: role === 'FLEET_OWNER' ? 'var(--primary)' : 'var(--bg-tertiary)',
-              color: role === 'FLEET_OWNER' ? '#ffffff' : 'var(--text-secondary)',
-            }}
-            onClick={() => selectRole('FLEET_OWNER')}
-          >
-            <Briefcase size={14} />
-            <span>Fleet Portal</span>
-          </button>
-        </div>
-
-        {error && (
-          <div
-            style={{
-              padding: '12px',
-              borderRadius: 'var(--radius-sm)',
-              backgroundColor: 'var(--accent-rose-bg)',
-              border: '1px solid var(--tone-red-line)',
-              color: 'var(--accent-rose)',
-              fontSize: '0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              marginBottom: '20px',
-            }}
-          >
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Email or Contact Number
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Mail size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                type="text"
-                required
-                className="form-input"
-                style={{ paddingLeft: '36px' }}
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Password
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Lock size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                type="password"
-                required
-                className="form-input"
-                style={{ paddingLeft: '36px' }}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="btn btn-primary"
-            style={{ width: '100%', marginTop: '8px', padding: '12px' }}
-            disabled={isLoading}
-          >
-            <span>{isLoading ? 'Signing In...' : 'Sign In'}</span>
-            <ArrowRight size={16} />
-          </button>
-        </form>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '20px', fontSize: '0.85rem' }}>
-          <Link href="/forgot-password" style={{ color: 'var(--primary)' }}>
-            Forgot password?
-          </Link>
-          <Link href="/register" style={{ color: 'var(--primary)' }}>
-            Register a fleet
-          </Link>
-        </div>
+    <AuthShell panelTitle={c.panelTitle} panelPoints={[...c.panelPoints]}>
+      <div className={s.head}>
+        <h1 className={s.title}>{c.title}</h1>
+        <p className={s.lead}>{c.lead}</p>
       </div>
-    </div>
+
+      <form className={s.form} onSubmit={handleSubmit} noValidate>
+        <div>
+          <span className="form-label" id="portal-label">{c.portal}</span>
+          <div className={s.segment} role="radiogroup" aria-labelledby="portal-label">
+            {portals.map(({ value, label, icon: Icon }) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={role === value}
+                className={s.segBtn}
+                onClick={() => selectRole(value)}
+              >
+                <Icon size={18} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {error && <ErrorBanner title={c.errorTitle} message={error} />}
+
+        <TextField
+          label={c.identifier}
+          icon={Mail}
+          value={identifier}
+          onChange={(v) => { setIdentifier(v); setMissing((m) => ({ ...m, identifier: false })); }}
+          autoComplete="username"
+          dir="ltr"
+          error={missing.identifier ? c.required : undefined}
+        />
+        <PasswordField
+          label={c.password}
+          icon={Lock}
+          value={password}
+          onChange={(v) => { setPassword(v); setMissing((m) => ({ ...m, password: false })); }}
+          autoComplete="current-password"
+          showLabel={c.show}
+          hideLabel={c.hide}
+          error={missing.password ? c.required : undefined}
+        />
+
+        <button type="submit" className={`btn btn-primary ${s.submit}`} disabled={isLoading} aria-busy={isLoading}>
+          {isLoading ? <span className="spinner" aria-hidden="true" /> : null}
+          <span>{isLoading ? c.busy : c.submit}</span>
+          {!isLoading && <ArrowRight size={20} aria-hidden="true" />}
+        </button>
+      </form>
+
+      <div className={s.links}>
+        <Link href="/forgot-password" className={s.link}>{c.forgot}</Link>
+        <Link href="/register" className={s.link}>{c.register}</Link>
+      </div>
+    </AuthShell>
   );
 }
