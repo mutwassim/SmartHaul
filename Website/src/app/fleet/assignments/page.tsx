@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { Modal } from '../../../components/ui/Modal';
@@ -11,6 +12,7 @@ import { useToast } from '../../../components/ui/Toast';
 import { ErrorBanner } from '../../../components/ui/States';
 
 export default function FleetAssignmentsPage() {
+  const { t } = useLanguage();
   const notify = useToast();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -41,9 +43,6 @@ export default function FleetAssignmentsPage() {
       setVehicles(vData || []);
       setDrivers(dData || []);
       setShipments(sData || []);
-
-      if (vData && vData.length > 0) setSelectedVehicleId(vData[0].id);
-      if (dData && dData.length > 0) setSelectedDriverId(dData[0].id);
     } catch (err) {
       setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
@@ -51,8 +50,18 @@ export default function FleetAssignmentsPage() {
     }
   };
 
+  const availableVehicles = vehicles.filter((v) => v.availabilityStatus === 'AVAILABLE');
+  // Someone who has only been invited cannot be assigned until they accept
+  const verifiedDrivers = drivers.filter((d) => d.accountStatus === 'VERIFIED' && d.linkStatus !== 'INVITED');
+
   const handleOpenAssignModal = (shipment: Shipment) => {
     setSelectedShipment(shipment);
+    // Preselect only what the lists offer, so the form always sends what it shows:
+    // the right body type first, then any available vehicle that can carry the weight
+    const able = availableVehicles.filter((v) => v.ratedCapacity >= shipment.cargoWeight);
+    const fit = able.find((v) => v.vehicleType === shipment.requiredVehicleType) ?? able[0];
+    setSelectedVehicleId(fit?.id ?? '');
+    setSelectedDriverId(verifiedDrivers[0]?.id ?? '');
     setFormError(null);
     setIsAssignModalOpen(true);
   };
@@ -79,9 +88,6 @@ export default function FleetAssignmentsPage() {
     }
   };
 
-  const availableVehicles = vehicles.filter((v) => v.availabilityStatus === 'AVAILABLE');
-  const verifiedDrivers = drivers.filter((d) => d.accountStatus === 'VERIFIED');
-
   const columns: Column<Shipment>[] = [
     {
       header: 'Shipment',
@@ -95,11 +101,11 @@ export default function FleetAssignmentsPage() {
         <div>
           <div className="route-line">
             <span className="route-dot" aria-hidden="true" />
-            <span><span className="sr-only">Pickup: </span>{item.pickupAddress}</span>
+            <span><span className="sr-only">{t('Pickup:')}{' '}</span>{item.pickupAddress}</span>
           </div>
           <div className="route-line">
             <span className="route-dot is-end" aria-hidden="true" />
-            <span><span className="sr-only">Drop-off: </span>{item.dropoffAddress}</span>
+            <span><span className="sr-only">{t('Drop-off:')}{' '}</span>{item.dropoffAddress}</span>
           </div>
         </div>
       ),
@@ -108,8 +114,8 @@ export default function FleetAssignmentsPage() {
       header: 'Cargo',
       render: (item) => (
         <div>
-          <strong>{item.cargoWeight} tonnes</strong>
-          <span className="cell-sub">{humanise(item.cargoType)}</span>
+          <strong>{item.cargoWeight}{' '}{t('tonnes')}</strong>
+          <span className="cell-sub">{t(humanise(item.cargoType))}</span>
         </div>
       ),
     },
@@ -118,7 +124,7 @@ export default function FleetAssignmentsPage() {
       accessor: 'requiredVehicleType',
       render: (item) => (
         <span className="tag">
-          {humanise(item.requiredVehicleType)}
+          {t(humanise(item.requiredVehicleType))}
         </span>
       ),
     },
@@ -130,7 +136,7 @@ export default function FleetAssignmentsPage() {
           onClick={() => handleOpenAssignModal(item)}
         >
           <ClipboardList size={16} aria-hidden="true" />
-          <span>Assign driver and vehicle</span>
+          <span>{t('Assign driver and vehicle')}</span>
         </button>
       ),
     },
@@ -141,10 +147,10 @@ export default function FleetAssignmentsPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchData(); }} />}
       <div>
         <h1 className="page-title">
-          Assignments
+          {t('Assignments')}
         </h1>
         <p className="page-sub">
-          Choose the driver and vehicle for each load you have won.
+          {t('Choose the driver and vehicle for each load you have won.')}
         </p>
       </div>
 
@@ -152,9 +158,9 @@ export default function FleetAssignmentsPage() {
         columns={columns}
         data={shipments}
         keyExtractor={(item) => item.id}
-        searchPlaceholder="Search won bookings"
+        searchPlaceholder={t('Search won bookings')}
         isLoading={isLoading}
-        emptyMessage="No won bookings are waiting for a driver."
+        emptyMessage={t('No won bookings are waiting for a driver.')}
         emptyImage="/images/empty-bids.png"
       />
 
@@ -162,23 +168,23 @@ export default function FleetAssignmentsPage() {
       <Modal
         isOpen={isAssignModalOpen}
         onClose={() => setIsAssignModalOpen(false)}
-        title={`Assign to ${selectedShipment?.shipmentNumber || ''}`}
+        title={t('Assign to {0}', [selectedShipment?.shipmentNumber || ''])}
         maxWidth="500px"
       >
         <form onSubmit={handleAssign} className="form-stack">
           <dl className="facts">
             <div>
-              <dt>Vehicle needed</dt>
-              <dd>{humanise(selectedShipment?.requiredVehicleType)}</dd>
+              <dt>{t('Vehicle needed')}</dt>
+              <dd>{t(humanise(selectedShipment?.requiredVehicleType))}</dd>
             </div>
             <div>
-              <dt>Cargo weight</dt>
-              <dd>{selectedShipment?.cargoWeight} tonnes</dd>
+              <dt>{t('Cargo weight')}</dt>
+              <dd>{selectedShipment?.cargoWeight}{' '}{t('tonnes')}</dd>
             </div>
           </dl>
 
           <div>
-            <label className="form-label" htmlFor="select-fleet-vehicle">Vehicle</label>
+            <label className="form-label" htmlFor="select-fleet-vehicle">{t('Vehicle')}</label>
             <select
               id="select-fleet-vehicle"
               className="form-select"
@@ -186,21 +192,22 @@ export default function FleetAssignmentsPage() {
               value={selectedVehicleId}
               onChange={(e) => setSelectedVehicleId(e.target.value)}
             >
+              <option value="">{t('Choose a vehicle')}</option>
               {availableVehicles.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.registrationNumber}, {v.model} ({humanise(v.vehicleType)}, {v.ratedCapacity} t)
+                  {v.registrationNumber}, {v.model} ({t(humanise(v.vehicleType))}, {v.ratedCapacity} t)
                 </option>
               ))}
             </select>
             <p className="form-hint">
               {availableVehicles.length === 0
-                ? 'None of your vehicles is available right now.'
-                : `Available vehicles only. It must carry at least ${selectedShipment?.cargoWeight ?? 0} tonnes.`}
+                ? t('None of your vehicles is available right now.')
+                : t('Available vehicles only. It must carry at least {0} tonnes.', [selectedShipment?.cargoWeight ?? 0])}
             </p>
           </div>
 
           <div>
-            <label className="form-label" htmlFor="select-driver">Driver</label>
+            <label className="form-label" htmlFor="select-driver">{t('Driver')}</label>
             <select
               id="select-driver"
               className="form-select"
@@ -208,27 +215,28 @@ export default function FleetAssignmentsPage() {
               value={selectedDriverId}
               onChange={(e) => setSelectedDriverId(e.target.value)}
             >
+              <option value="">{t('Choose a driver')}</option>
               {verifiedDrivers.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name}, {d.phone} ({d.completedTripsCount} trips)
+                  {d.name}, {d.phone} ({d.completedTripsCount}{' '}{t('trips)')}
                 </option>
               ))}
             </select>
             <p className="form-hint">
-              {verifiedDrivers.length === 0 ? 'You have no verified drivers linked yet.' : 'Verified drivers only.'}
+              {verifiedDrivers.length === 0 ? t('No verified driver has joined your fleet yet.') : t('Verified drivers who have joined your fleet.')}
             </p>
           </div>
 
           {formError && (
-            <p className="field-error" role="alert">{formError}</p>
+            <p className="field-error" role="alert">{t(formError)}</p>
           )}
 
           <div className="modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setIsAssignModalOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="submit" className="btn btn-primary" disabled={isProcessing} aria-busy={isProcessing}>
-              Confirm assignment
+              {t('Confirm assignment')}
             </button>
           </div>
         </form>

@@ -80,6 +80,8 @@ export interface User {
   avgRating: number;
   totalRatings: number;
   completedTripsCount: number;
+  // On the fleet driver list: INVITED until the driver accepts
+  linkStatus?: string;
   createdAt: string;
 }
 

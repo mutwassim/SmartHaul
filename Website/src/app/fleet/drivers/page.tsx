@@ -10,7 +10,7 @@ import DataTable, { Column } from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
 import { ErrorBanner, SuccessBanner } from '@/components/ui/States';
 import { friendlyError } from '../../../utils/messages';
-import { Users, UserPlus, Star, ShieldCheck, Truck, Unlink, AlertTriangle } from 'lucide-react';
+import { Users, UserPlus, Star, ShieldCheck, Truck, Unlink, AlertTriangle, Clock } from 'lucide-react';
 
 interface AvailableDriver {
   id: string;
@@ -22,7 +22,7 @@ interface AvailableDriver {
 }
 
 export default function FleetDriversPage() {
-  const { isRTL } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const [drivers, setDrivers] = useState<User[]>([]);
   const [availableDrivers, setAvailableDrivers] = useState<AvailableDriver[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,7 +81,7 @@ export default function FleetDriversPage() {
       }
 
       await api.post('/fleet/drivers', payload);
-      setSuccessMsg('Driver linked to your fleet.');
+      setSuccessMsg('Invitation sent. The driver joins your fleet once they accept.');
       setIsLinkModalOpen(false);
       setSelectedDriverId('');
       setManualPhone('');
@@ -99,7 +99,7 @@ export default function FleetDriversPage() {
       setActionLoading(true);
       setError(null);
       await api.delete(`/fleet/drivers/${driverToUnlink.id}`);
-      setSuccessMsg(`${driverToUnlink.name} has been unlinked.`);
+      setSuccessMsg(t('{0} has been unlinked.', [driverToUnlink.name]));
       setDriverToUnlink(null);
       await fetchDrivers();
     } catch (err) {
@@ -112,10 +112,12 @@ export default function FleetDriversPage() {
   // KPIs
   const totalDrivers = drivers.length;
   const verifiedDrivers = drivers.filter((d) => d.accountStatus === 'VERIFIED').length;
+  // Drivers nobody has rated yet are left out, so they do not drag the average down
+  const ratedDrivers = drivers.filter((d) => d.avgRating > 0);
   const avgFleetRating =
-    drivers.length > 0
-      ? (drivers.reduce((acc, d) => acc + (d.avgRating || 0), 0) / drivers.length).toFixed(1)
-      : '0.0';
+    ratedDrivers.length > 0
+      ? (ratedDrivers.reduce((acc, d) => acc + d.avgRating, 0) / ratedDrivers.length).toFixed(1)
+      : null;
   const totalTrips = drivers.reduce((acc, d) => acc + (d.completedTripsCount || 0), 0);
 
   const columns: Column<User>[] = [
@@ -143,7 +145,17 @@ export default function FleetDriversPage() {
       header: 'Verification',
       accessor: 'accountStatus',
       sortable: true,
-      render: (driver) => <StatusBadge status={driver.accountStatus} size="sm" />,
+      render: (driver) => (
+        <div className="tags">
+          <StatusBadge status={driver.accountStatus} size="sm" />
+          {driver.linkStatus === 'INVITED' && (
+            <span className="tag tag-saffron">
+              <Clock size={14} aria-hidden="true" />
+              {t('Invited, not accepted yet')}
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       header: 'Rating',
@@ -157,9 +169,9 @@ export default function FleetDriversPage() {
               {driver.avgRating.toFixed(1)}
             </span>
           ) : (
-            <span className="quiet">No ratings yet</span>
+            <span className="quiet">{t('No ratings yet')}</span>
           )}
-          <span className="cell-sub">{driver.completedTripsCount || 0} trips</span>
+          <span className="cell-sub">{driver.completedTripsCount || 0}{' '}{t('trips')}</span>
         </div>
       ),
     },
@@ -171,7 +183,7 @@ export default function FleetDriversPage() {
             setDriverToUnlink(driver);
           }} className="btn btn-danger-soft btn-sm">
           <Unlink size={16} aria-hidden="true" />
-          Unlink
+          {t('Unlink')}
         </button>
       ),
     },
@@ -201,7 +213,7 @@ export default function FleetDriversPage() {
           className="btn btn-primary"
         >
           <UserPlus size={18} aria-hidden="true" />
-          {isRTL ? 'ڈرائیور لنک کریں' : 'Link a driver'}
+          {isRTL ? 'ڈرائیور کو دعوت دیں' : 'Invite a driver'}
         </button>
       </div>
 
@@ -231,9 +243,9 @@ export default function FleetDriversPage() {
         <StatsCard
           loading={loading}
           title={isRTL ? 'اوسط درجہ بندی' : 'Average rating'}
-          value={`${avgFleetRating} / 5`}
+          value={avgFleetRating ? `${avgFleetRating} / 5` : '—'}
           icon={Star}
-          description={isRTL ? 'تمام ڈرائیوروں کا اوسط' : 'Across your drivers'}
+          description={isRTL ? 'تمام ڈرائیوروں کا اوسط' : ratedDrivers.length > 0 ? 'Across your rated drivers' : 'No ratings yet'}
         />
         <StatsCard
           loading={loading}
@@ -253,7 +265,7 @@ export default function FleetDriversPage() {
         loading={loading}
         searchable={true}
         searchPlaceholder={isRTL ? 'نام یا فون نمبر سے تلاش کریں...' : 'Search by name or phone'}
-        emptyMessage={isRTL ? 'کوئی ڈرائیور نہیں ملا۔' : 'No drivers linked to your fleet yet. Use “Link a driver” to add one.'}
+        emptyMessage={isRTL ? 'کوئی ڈرائیور نہیں ملا۔' : 'No drivers linked to your fleet yet. Use “Invite a driver” to add one.'}
         emptyImage="/images/empty-history.png"
       />
 
@@ -261,10 +273,10 @@ export default function FleetDriversPage() {
       <Modal
         isOpen={isLinkModalOpen}
         onClose={() => setIsLinkModalOpen(false)}
-        title={isRTL ? 'بیڑے میں ڈرائیور شامل کریں' : 'Link driver to fleet'}
+        title={isRTL ? 'بیڑے میں ڈرائیور شامل کریں' : 'Invite a driver'}
       >
         <form onSubmit={handleLinkDriver} className="form-stack">
-          <div className="segmented segmented-fill" role="group" aria-label="How to find the driver">
+          <div className="segmented segmented-fill" role="group" aria-label={t('How to find the driver')}>
             <button type="button" aria-pressed={linkMode === 'SELECT'} onClick={() => setLinkMode('SELECT')}>
               {isRTL ? 'موجودہ مصدقہ ڈرائیور منتخب کریں' : 'Choose from list'}
             </button>
@@ -284,16 +296,16 @@ export default function FleetDriversPage() {
                   className="form-select"
                   required
                 >
-                  <option value="">Choose a driver</option>
+                  <option value="">{t('Choose a driver')}</option>
                   {availableDrivers.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.name}, {d.phone} ({d.avgRating ? `rated ${d.avgRating.toFixed(1)}, ` : ''}{d.completedTripsCount || 0} trips)
+                      {d.name}, {d.phone} ({d.avgRating ? t('rated {0},', [d.avgRating.toFixed(1)]) : ''}{d.completedTripsCount || 0}{' '}{t('trips)')}
                     </option>
                   ))}
                 </select>
               ) : (
                 <p className="note">
-                  No verified drivers are free right now. You can still link someone by phone number.
+                  {t('No verified drivers are free right now. You can still invite someone by phone number.')}
                 </p>
               )}
             </div>
@@ -310,12 +322,12 @@ export default function FleetDriversPage() {
                 required
               />
               <p className="form-hint">
-                The driver needs a SmartHaul driver account first.
+                {t('The driver needs a SmartHaul driver account first.')}
               </p>
             </div>
           )}
 
-          {error && <p className="field-error" role="alert">{error}</p>}
+          {error && <p className="field-error" role="alert">{t(error)}</p>}
 
           <div className="modal-actions">
             <button
@@ -323,14 +335,14 @@ export default function FleetDriversPage() {
               onClick={() => setIsLinkModalOpen(false)}
               className="btn btn-secondary"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="submit"
               disabled={actionLoading} aria-busy={actionLoading}
               className="btn btn-primary"
             >
-              {actionLoading ? 'Linking…' : 'Link driver'}
+              {actionLoading ? t('Sending…') : t('Send invitation')}
             </button>
           </div>
         </form>
@@ -344,20 +356,20 @@ export default function FleetDriversPage() {
       >
         <div className="form-stack">
           <p>
-            <strong>{driverToUnlink?.name}</strong> will leave your fleet and can no longer be assigned to your loads.
+            <strong>{driverToUnlink?.name}</strong>{' '}{t('will leave your fleet and can no longer be assigned to your loads.')}
           </p>
           <p className="note note-amber">
             <AlertTriangle size={20} aria-hidden="true" />
-            <span>A driver who is carrying one of your shipments cannot be unlinked until the trip ends.</span>
+            <span>{t('A driver who is carrying one of your shipments cannot be unlinked until the trip ends.')}</span>
           </p>
-          {error && <p className="field-error" role="alert">{error}</p>}
+          {error && <p className="field-error" role="alert">{t(error)}</p>}
           <div className="modal-actions">
             <button
               type="button"
               onClick={() => setDriverToUnlink(null)}
               className="btn btn-secondary"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="button"
@@ -365,7 +377,7 @@ export default function FleetDriversPage() {
               disabled={actionLoading}
               className="btn btn-danger"
             >
-              {actionLoading ? 'Unlinking…' : 'Unlink driver'}
+              {actionLoading ? t('Unlinking…') : t('Unlink driver')}
             </button>
           </div>
         </div>
