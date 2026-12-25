@@ -3,9 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../../common/utils/validators.dart';
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/section_card.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
+import '../../common/widgets/status_pill.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/models/user_model.dart';
 import '../../core/state/auth_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
@@ -82,7 +85,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final auth = context.watch<AuthProvider>();
-    final role = auth.user?.role ?? auth.role;
+    final user = auth.user;
+    final role = user?.role ?? auth.role;
     final isCargoOwner = role == UserRole.cargoOwner;
     final isDriver = role == UserRole.driver;
 
@@ -93,40 +97,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
-          child: ListView(
+          // Not a lazy list: every field must stay built so the form can check all of them
+          child: SingleChildScrollView(
             padding: AppShapes.screenPadding,
-            children: [
-              if (auth.error != null) ErrorBanner(message: auth.error!),
-              _field(_name, l10n.translate('fullName'), validator: requiredField),
-              if (isDriver)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(l10n.translate('nameChangeReverify'), style: AppTypography.bodySmall(color: AppColors.textSecondary)),
-                ),
-              _field(_phone, l10n.translate('phoneNumber'),
-                  keyboard: TextInputType.phone,
-                  validator: (v) => Validators.isPhone(v ?? '') ? null : l10n.translate('invalidPhone')),
-              _field(_email, l10n.translate('email'),
-                  keyboard: TextInputType.emailAddress,
-                  validator: (v) => Validators.isEmail((v ?? '').trim()) ? null : l10n.translate('invalidEmail')),
-              if (isCargoOwner) ...[
-                _field(_businessName, l10n.translate('businessNameOptional')),
-                _field(_businessAddress, l10n.translate('businessAddress'), lines: 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (user != null) ...[_ProfileHeader(user: user), const SizedBox(height: 12)],
+                if (auth.error != null) ErrorBanner(message: auth.error!),
+                SectionCard(title: l10n.translate('contactDetails'), children: [
+                  _field(_name, l10n.translate('fullName'),
+                      helper: isDriver ? l10n.translate('nameChangeReverify') : null, validator: requiredField),
+                  _field(_phone, l10n.translate('phoneNumber'),
+                      keyboard: TextInputType.phone,
+                      validator: (v) => Validators.isPhone(v ?? '') ? null : l10n.translate('invalidPhone')),
+                  _field(_email, l10n.translate('email'),
+                      keyboard: TextInputType.emailAddress,
+                      validator: (v) => Validators.isEmail((v ?? '').trim()) ? null : l10n.translate('invalidEmail')),
+                ]),
+                if (isCargoOwner)
+                  SectionCard(title: l10n.translate('businessDetails'), children: [
+                    _field(_businessName, l10n.translate('businessNameOptional')),
+                    _field(_businessAddress, l10n.translate('businessAddress'), lines: 2),
+                  ]),
+                if (isDriver)
+                  SectionCard(title: l10n.translate('workArea'), children: [
+                    _field(_serviceArea, l10n.translate('serviceArea'), helper: l10n.translate('serviceAreaHint')),
+                  ]),
               ],
-              if (isDriver)
-                _field(_serviceArea, l10n.translate('serviceArea'), hint: l10n.translate('serviceAreaHint')),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.onPrimary,
-                  minimumSize: const Size(double.infinity, AppShapes.dominantActionHeight),
-                ),
-                onPressed: auth.isLoading ? null : _save,
-                child: Text(l10n.translate('saveProfile')),
-              ),
-            ],
+            ),
           ),
+        ),
+      ),
+      bottomNavigationBar: BottomAction(
+        child: FilledButton(
+          onPressed: auth.isLoading ? null : _save,
+          child: BusyLabel(busy: auth.isLoading, text: l10n.translate('saveProfile')),
         ),
       ),
     );
@@ -135,7 +141,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _field(
     TextEditingController controller,
     String label, {
-    String? hint,
+    String? helper,
     int lines = 1,
     TextInputType? keyboard,
     String? Function(String?)? validator,
@@ -146,8 +152,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
           controller: controller,
           keyboardType: keyboard,
           maxLines: lines,
-          decoration: InputDecoration(labelText: label, hintText: hint, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: label, helperText: helper, helperMaxLines: 3),
           validator: validator,
         ),
       );
+}
+
+/// Who is signed in: initials, name, role and whether the account is verified.
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.user});
+
+  final UserModel user;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final name = user.fullName.trim();
+    final initials = name.isEmpty
+        ? '?'
+        : name.split(RegExp(r'\s+')).map((part) => part[0]).take(2).join().toUpperCase();
+    final (Color bg, Color fg, IconData icon, String key) = switch (user.verificationStatus) {
+      VerificationStatus.verified => (AppColors.greenBg, AppColors.greenFg, Icons.verified_user_rounded, 'docVERIFIED'),
+      VerificationStatus.pending => (AppColors.skyBg, AppColors.skyFg, Icons.schedule_rounded, 'docPENDING'),
+      VerificationStatus.rejected => (AppColors.redBg, AppColors.redFg, Icons.cancel_rounded, 'docREJECTED'),
+      VerificationStatus.suspended => (AppColors.redBg, AppColors.redFg, Icons.pause_circle_rounded, 'accountSuspended'),
+    };
+    return Container(
+      padding: AppShapes.cardPadding,
+      decoration: BoxDecoration(color: AppColors.saffronTint, borderRadius: AppShapes.roundedLarge),
+      child: Row(children: [
+        ExcludeSemantics(
+          child: Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: AppColors.saffron, shape: BoxShape.circle),
+            child: Text(initials, style: AppTypography.headlineMedium(fontWeight: FontWeight.w800)),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(user.fullName, style: AppTypography.headlineSmall(fontWeight: FontWeight.w800)),
+            Text(
+              l10n.translate(user.role == UserRole.driver ? 'truckDriver' : 'cargoOwner'),
+              style: AppTypography.bodySmall(color: AppColors.textBody, fontSize: 15),
+            ),
+            const SizedBox(height: 8),
+            TonePill(background: bg, foreground: fg, icon: icon, label: l10n.translate(key)),
+          ]),
+        ),
+      ]),
+    );
+  }
 }

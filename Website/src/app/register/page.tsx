@@ -3,16 +3,93 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api } from '../../services/api';
+import { BadgeCheck, Building2, IdCard, Lock, Mail, MapPin, Phone, User } from 'lucide-react';
+import { api, ApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { AlertCircle, Truck } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
+import { AuthShell, PasswordField, TextField, authStyles as s, fieldErrorsFrom } from '../../components/auth/AuthShell';
+import { ErrorBanner } from '../../components/ui/States';
+import { friendlyError } from '../../utils/messages';
 
-// Fleet owner self-registration (FR-SV-1, FR-SV-9). Administrators are provisioned, never registered (FR-AD-1).
+// Fleet owner self-registration. Administrators are provisioned, never registered.
+type Form = {
+  name: string;
+  phone: string;
+  email: string;
+  password: string;
+  cnicNumber: string;
+  businessName: string;
+  businessAddress: string;
+};
+
+const COPY = {
+  EN: {
+    panelTitle: 'Bring your fleet to SmartHaul',
+    panelPoints: ['Register once', 'Our team checks your documents', 'Then bid on loads across Pakistan'],
+    title: 'Register a fleet',
+    lead: 'An administrator reviews your account before you can bid.',
+    you: 'About you',
+    business: 'Your business',
+    signin: 'Sign-in details',
+    name: 'Full name',
+    phone: 'Contact number',
+    phoneHint: 'For example 03001234567',
+    cnic: 'CNIC number',
+    cnicHint: 'Format XXXXX-XXXXXXX-X',
+    businessName: 'Fleet or business name',
+    businessAddress: 'Business address',
+    email: 'Email',
+    password: 'Password',
+    passwordHint: 'At least 8 characters with upper case, lower case, a number and a symbol',
+    show: 'Show password',
+    hide: 'Hide password',
+    submit: 'Create account',
+    busy: 'Creating account…',
+    have: 'Already registered?',
+    signIn: 'Sign in',
+    required: 'Please fill this in.',
+    errorTitle: 'We couldn’t create your account',
+    fixFields: 'Please correct the highlighted fields.',
+    failed: 'Registration failed. Please try again.',
+  },
+  UR: {
+    panelTitle: 'اپنا فلیٹ اسمارٹ ہال پر لائیں',
+    panelPoints: ['ایک بار رجسٹر کریں', 'ہماری ٹیم آپ کے کاغذات چیک کرتی ہے', 'پھر پورے پاکستان میں لوڈز پر بولی لگائیں'],
+    title: 'فلیٹ رجسٹر کریں',
+    lead: 'بولی لگانے سے پہلے ایڈمنسٹریٹر آپ کے اکاؤنٹ کا جائزہ لیتا ہے۔',
+    you: 'آپ کی معلومات',
+    business: 'آپ کا کاروبار',
+    signin: 'سائن اِن کی تفصیلات',
+    name: 'پورا نام',
+    phone: 'رابطہ نمبر',
+    phoneHint: 'مثال کے طور پر 03001234567',
+    cnic: 'شناختی کارڈ نمبر',
+    cnicHint: 'فارمیٹ XXXXX-XXXXXXX-X',
+    businessName: 'فلیٹ یا کاروبار کا نام',
+    businessAddress: 'کاروبار کا پتہ',
+    email: 'ای میل',
+    password: 'پاس ورڈ',
+    passwordHint: 'کم از کم 8 حروف، بڑا اور چھوٹا حرف، ایک ہندسہ اور ایک علامت',
+    show: 'پاس ورڈ دکھائیں',
+    hide: 'پاس ورڈ چھپائیں',
+    submit: 'اکاؤنٹ بنائیں',
+    busy: 'اکاؤنٹ بن رہا ہے…',
+    have: 'پہلے سے رجسٹرڈ ہیں؟',
+    signIn: 'سائن اِن',
+    required: 'براہ کرم یہ پُر کریں۔',
+    errorTitle: 'اکاؤنٹ نہیں بن سکا',
+    fixFields: 'براہ کرم نشان زدہ خانے درست کریں۔',
+    failed: 'رجسٹریشن ناکام۔ دوبارہ کوشش کریں۔',
+  },
+} as const;
+
 export default function RegisterPage() {
   const { login } = useAuth();
+  const { language } = useLanguage();
+  const c = COPY[language === 'UR' ? 'UR' : 'EN'];
   const router = useRouter();
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<Form>({
     name: '',
     phone: '',
     email: '',
@@ -21,14 +98,28 @@ export default function RegisterPage() {
     businessName: '',
     businessAddress: '',
   });
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const update = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm((prev) => ({ ...prev, [field]: e.target.value }));
+  const set = (field: keyof Form) => (value: string) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // All seven fields were already required; only empty ones are checked here, the server checks the rest.
+    const empty: Partial<Record<keyof Form, string>> = {};
+    (Object.keys(form) as (keyof Form)[]).forEach((k) => {
+      if (!form[k].trim()) empty[k] = c.required;
+    });
+    if (Object.keys(empty).length) {
+      setFieldErrors(empty);
+      setError(c.fixFields);
+      return;
+    }
+
     setError(null);
     setIsLoading(true);
     try {
@@ -40,72 +131,62 @@ export default function RegisterPage() {
       });
       await login(form.email, form.password, 'FLEET_OWNER');
       router.push('/fleet/profile');
-    } catch (err: any) {
-      setError(err.message || 'Registration failed');
+    } catch (err) {
+      const perField = err instanceof ApiError ? fieldErrorsFrom(err.details) : {};
+      if (Object.keys(perField).length) {
+        setFieldErrors(perField as Partial<Record<keyof Form, string>>);
+        setError(c.fixFields);
+      } else {
+        setError(friendlyError(err, c.failed));
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
-  const fields: { key: keyof typeof form; label: string; type?: string; required?: boolean; hint?: string }[] = [
-    { key: 'name', label: 'Full Name', required: true },
-    { key: 'businessName', label: 'Fleet / Business Name', required: true },
-    { key: 'businessAddress', label: 'Business Address', required: true },
-    { key: 'phone', label: 'Contact Number', required: true, hint: 'e.g. 03001234567' },
-    { key: 'email', label: 'Email', type: 'email', required: true },
-    { key: 'cnicNumber', label: 'CNIC Number', required: true, hint: 'XXXXX-XXXXXXX-X' },
-    {
-      key: 'password',
-      label: 'Password',
-      type: 'password',
-      required: true,
-      hint: 'At least 8 characters with upper case, lower case, a number and a symbol',
-    },
-  ];
+  const fe = fieldErrors;
 
   return (
-    <div style={{ minHeight: 'calc(100vh - 64px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-      <div className="glass-card" style={{ width: '100%', maxWidth: '480px', padding: '36px', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-lg)' }}>
-        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-          <Truck size={28} color="var(--primary)" />
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, marginTop: '8px' }}>Register a Fleet</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-            Your account is reviewed by an administrator before you can bid.
-          </p>
-        </div>
-
-        {error && (
-          <div style={{ padding: '12px', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', fontSize: '0.85rem', display: 'flex', gap: '8px', marginBottom: '20px' }}>
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {fields.map((f) => (
-            <div key={f.key}>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>{f.label}</label>
-              <input
-                className="form-input"
-                type={f.type || 'text'}
-                required={f.required}
-                placeholder={f.hint}
-                value={form[f.key]}
-                onChange={update(f.key)}
-              />
-            </div>
-          ))}
-          <button type="submit" className="btn btn-primary" style={{ padding: '12px', marginTop: '8px' }} disabled={isLoading}>
-            {isLoading ? 'Creating account...' : 'Create Account'}
-          </button>
-        </form>
-
-        <p style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.85rem' }}>
-          <Link href="/login" style={{ color: 'var(--primary)' }}>
-            Back to sign in
-          </Link>
-        </p>
+    <AuthShell panelTitle={c.panelTitle} panelPoints={[...c.panelPoints]}>
+      <div className={s.head}>
+        <h1 className={s.title}>{c.title}</h1>
+        <p className={s.lead}>{c.lead}</p>
       </div>
-    </div>
+
+      <form className={s.form} onSubmit={handleSubmit} noValidate>
+        {error && <ErrorBanner title={c.errorTitle} message={error} />}
+
+        <fieldset className={s.group} style={{ border: 0 }}>
+          <legend className={s.groupTitle} style={{ marginBottom: 14 }}>{c.you}</legend>
+          <TextField label={c.name} icon={User} value={form.name} onChange={set('name')} autoComplete="name" error={fe.name} />
+          <div className={s.row2}>
+            <TextField label={c.phone} icon={Phone} value={form.phone} onChange={set('phone')} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" hint={c.phoneHint} error={fe.phone} />
+            <TextField label={c.cnic} icon={IdCard} value={form.cnicNumber} onChange={set('cnicNumber')} inputMode="numeric" dir="ltr" hint={c.cnicHint} error={fe.cnicNumber} />
+          </div>
+        </fieldset>
+
+        <fieldset className={s.group} style={{ border: 0 }}>
+          <legend className={s.groupTitle} style={{ marginBottom: 14 }}>{c.business}</legend>
+          <TextField label={c.businessName} icon={Building2} value={form.businessName} onChange={set('businessName')} autoComplete="organization" error={fe.businessName} />
+          <TextField label={c.businessAddress} icon={MapPin} value={form.businessAddress} onChange={set('businessAddress')} autoComplete="street-address" error={fe.businessAddress} />
+        </fieldset>
+
+        <fieldset className={s.group} style={{ border: 0 }}>
+          <legend className={s.groupTitle} style={{ marginBottom: 14 }}>{c.signin}</legend>
+          <TextField label={c.email} icon={Mail} value={form.email} onChange={set('email')} type="email" inputMode="email" autoComplete="email" dir="ltr" error={fe.email} />
+          <PasswordField label={c.password} icon={Lock} value={form.password} onChange={set('password')} autoComplete="new-password" hint={c.passwordHint} showLabel={c.show} hideLabel={c.hide} error={fe.password} />
+        </fieldset>
+
+        <button type="submit" className={`btn btn-primary ${s.submit}`} disabled={isLoading} aria-busy={isLoading}>
+          {isLoading ? <span className="spinner" aria-hidden="true" /> : <BadgeCheck size={20} aria-hidden="true" />}
+          <span>{isLoading ? c.busy : c.submit}</span>
+        </button>
+      </form>
+
+      <p className={s.muted}>
+        {c.have}{' '}
+        <Link href="/login" className={s.link}>{c.signIn}</Link>
+      </p>
+    </AuthShell>
   );
 }

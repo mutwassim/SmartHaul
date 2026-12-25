@@ -7,16 +7,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { api } from '../../services/api';
 import { Notification } from '../../types';
-import {
-  Truck,
-  Globe,
-  Bell,
-  LogOut,
-  User as UserIcon,
-  Shield,
-  Briefcase,
-  Check,
-} from 'lucide-react';
+import { Globe, Bell, LogOut, Check, BellOff } from 'lucide-react';
+import { Logo } from '../ui/Logo';
 
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
@@ -60,219 +52,176 @@ export const Navbar: React.FC = () => {
     router.push('/login');
   };
 
+  const initials = user?.name
+    ? user.name
+        .split(' ')
+        .map((part) => part.charAt(0))
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : '';
+
+  const roleLabel = user ? ({ ADMIN: 'Admin', FLEET_OWNER: 'Fleet owner', DRIVER: 'Driver', CARGO_OWNER: 'Cargo owner' } as Record<string, string>)[user.role] ?? '' : '';
+
   return (
-    <nav
-      style={{
-        height: '64px',
-        backgroundColor: 'var(--bg-secondary)',
-        borderBottom: '1px solid var(--border-color)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0 24px',
-        position: 'sticky',
-        top: 0,
-        zIndex: 100,
-      }}
-    >
-      {/* Brand & Tagline */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '8px',
-              background: 'linear-gradient(135deg, var(--primary), #1e40af)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#ffffff',
-            }}
-          >
-            <Truck size={20} />
-          </div>
-          <span style={{ fontSize: '1.25rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-            SmartHaul
-          </span>
+    <header className="site-header">
+      <div className="site-header-inner">
+        <Link href="/" aria-label={t('SmartHaul home')} style={{ color: 'var(--ink)' }}>
+          <Logo size={36} />
         </Link>
 
-        {user && (
-          <span
-            className="badge"
-            style={{
-              backgroundColor: user.role === 'ADMIN' ? 'var(--accent-purple-bg)' : 'var(--primary-glow)',
-              color: user.role === 'ADMIN' ? 'var(--accent-purple)' : 'var(--primary)',
-              border: `1px solid ${user.role === 'ADMIN' ? 'rgba(139, 92, 246, 0.4)' : 'rgba(59, 130, 246, 0.4)'}`,
-              marginLeft: '8px',
-            }}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {/* Language switch (OE-10, UI-7) */}
+          <button
+            type="button"
+            className="btn btn-secondary lang-switch"
+            style={{ minHeight: '44px', padding: '0 14px', background: 'var(--card)' }}
+            onClick={() => setLanguage(language === 'EN' ? 'UR' : 'EN')}
+            aria-label={language === 'EN' ? 'Switch to Urdu' : 'Switch to English'}
           >
-            {user.role === 'ADMIN' ? <Shield size={12} /> : <Briefcase size={12} />}
-            <span>{user.role.replace(/_/g, ' ')}</span>
-          </span>
-        )}
-      </div>
+            <Globe size={18} aria-hidden="true" />
+            <span>{language === 'EN' ? 'اردو' : 'English'}</span>
+          </button>
 
-      {/* Right Action Icons */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-        {/* Language Switcher (OE-10, UI-7) */}
-        <button
-          className="btn btn-secondary"
-          style={{ padding: '6px 12px', fontSize: '0.8rem', gap: '6px' }}
-          onClick={() => setLanguage(language === 'EN' ? 'UR' : 'EN')}
-          title="Switch Language (English / اردو)"
-        >
-          <Globe size={14} />
-          <span>{language === 'EN' ? 'اردو' : 'English'}</span>
-        </button>
-
-        {user ? (
-          <>
-            {/* Notification Drawer Trigger */}
-            <div style={{ position: 'relative' }}>
-              <button
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: 'var(--bg-tertiary)',
-                  color: 'var(--text-primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  position: 'relative',
-                }}
-                onClick={() => setShowNotifications(!showNotifications)}
-              >
-                <Bell size={18} />
-                {unreadCount > 0 && (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: '-4px',
-                      right: '-4px',
-                      backgroundColor: 'var(--accent-rose)',
-                      color: '#ffffff',
-                      fontSize: '0.65rem',
-                      fontWeight: 700,
-                      width: '18px',
-                      height: '18px',
-                      borderRadius: '50%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
-                )}
-              </button>
-
-              {/* Notification Dropdown */}
-              {showNotifications && (
-                <div
-                  className="glass-card"
+          {user ? (
+            <>
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  aria-label={unreadCount > 0 ? t('Notifications, {0} unread', [unreadCount]) : t('Notifications')}
+                  aria-expanded={showNotifications}
+                  onClick={() => setShowNotifications(!showNotifications)}
                   style={{
-                    position: 'absolute',
-                    right: 0,
-                    top: '48px',
-                    width: '320px',
-                    maxHeight: '400px',
-                    backgroundColor: 'var(--bg-secondary)',
-                    boxShadow: 'var(--shadow-lg)',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '16px',
-                    overflowY: 'auto',
-                    zIndex: 200,
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: '50%',
+                    background: 'var(--card)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    position: 'relative',
                   }}
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: '12px',
-                      paddingBottom: '8px',
-                      borderBottom: '1px solid var(--border-color)',
-                    }}
-                  >
-                    <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>Notifications</span>
-                    {unreadCount > 0 && (
-                      <button
-                        style={{ fontSize: '0.75rem', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '4px' }}
-                        onClick={handleMarkAllRead}
-                      >
-                        <Check size={12} />
-                        Mark all read
-                      </button>
+                  <Bell size={20} aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        top: '4px',
+                        right: '2px',
+                        minWidth: '20px',
+                        height: '20px',
+                        padding: '0 5px',
+                        borderRadius: '999px',
+                        background: 'var(--tone-red-fg)',
+                        color: '#ffffff',
+                        fontSize: '0.8125rem',
+                        fontWeight: 800,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        border: '2px solid var(--page)',
+                      }}
+                    >
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {showNotifications && (
+                  <div className="popover" role="dialog" aria-label={t('Notifications')}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: '10px',
+                      }}
+                    >
+                      <span style={{ fontWeight: 800, fontSize: '1.0625rem' }}>{t('Notifications')}</span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleMarkAllRead}
+                          style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.875rem', fontWeight: 700, minHeight: '36px' }}
+                        >
+                          <Check size={16} aria-hidden="true" />
+                          {t('Mark all read')}
+                        </button>
+                      )}
+                    </div>
+
+                    {notifications.length === 0 ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', padding: '24px 0', color: 'var(--text-body)' }}>
+                        <BellOff size={24} aria-hidden="true" />
+                        <p style={{ fontSize: '0.9375rem' }}>{t('You have no notifications yet.')}</p>
+                      </div>
+                    ) : (
+                      <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {notifications.slice(0, 5).map((n) => (
+                          <li
+                            key={n.id}
+                            style={{
+                              padding: '12px',
+                              borderRadius: '14px',
+                              background: n.isRead ? 'transparent' : 'var(--saffron-tint)',
+                              fontSize: '0.9375rem',
+                            }}
+                          >
+                            <strong style={{ display: 'block', marginBottom: '2px' }}>{n.title}</strong>
+                            <p style={{ color: 'var(--text-body)' }}>{n.message}</p>
+                            <span style={{ fontSize: '0.8125rem', color: 'var(--text-meta)', marginTop: '4px', display: 'block' }}>
+                              {new Date(n.createdAt).toLocaleTimeString()}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
                   </div>
-
-                  {notifications.length === 0 ? (
-                    <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', textAlign: 'center', padding: '16px 0' }}>
-                      No notifications
-                    </p>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {notifications.slice(0, 5).map((n) => (
-                        <div
-                          key={n.id}
-                          style={{
-                            padding: '10px',
-                            borderRadius: 'var(--radius-sm)',
-                            backgroundColor: n.isRead ? 'transparent' : 'rgba(59, 130, 246, 0.08)',
-                            border: '1px solid var(--border-color)',
-                            fontSize: '0.8rem',
-                          }}
-                        >
-                          <strong style={{ display: 'block', color: 'var(--text-primary)', marginBottom: '2px' }}>
-                            {n.title}
-                          </strong>
-                          <p style={{ color: 'var(--text-secondary)' }}>{n.message}</p>
-                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
-                            {new Date(n.createdAt).toLocaleTimeString()}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* User Info & Logout */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div
-                style={{
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '50%',
-                  backgroundColor: 'var(--bg-tertiary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                <UserIcon size={18} />
+                )}
               </div>
-              <span style={{ fontSize: '0.875rem', fontWeight: 500 }}>{user.name}</span>
-              <button
-                className="btn btn-secondary"
-                style={{ padding: '6px 10px' }}
-                onClick={handleLogout}
-                title="Logout"
-              >
-                <LogOut size={16} />
-              </button>
-            </div>
-          </>
-        ) : (
-          <Link href="/login" className="btn btn-primary" style={{ padding: '6px 16px' }}>
-            {t('login')}
-          </Link>
-        )}
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span
+                  aria-hidden="true"
+                  className="hide-on-phone"
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '50%',
+                    background: 'var(--saffron)',
+                    color: 'var(--ink)',
+                    fontWeight: 800,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {initials}
+                </span>
+                <span className="hide-on-phone" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.9375rem' }}>{user.name}</span>
+                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-meta)' }}>{t(roleLabel)}</span>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ minHeight: '44px', width: '44px', padding: 0, background: 'var(--card)' }}
+                  onClick={handleLogout}
+                  aria-label={t('Sign out')}
+                >
+                  <LogOut size={18} aria-hidden="true" />
+                </button>
+              </div>
+            </>
+          ) : (
+            <Link href="/login" className="btn btn-dark" style={{ minHeight: '44px', borderRadius: '999px' }}>
+              {t('login')}
+            </Link>
+          )}
+        </div>
       </div>
-    </nav>
+    </header>
   );
 };

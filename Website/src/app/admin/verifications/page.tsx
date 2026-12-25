@@ -1,13 +1,17 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
 import { DocumentViewerModal } from '../../../components/ui/DocumentViewerModal';
 import { VerificationDocument } from '../../../types';
-import { CheckCircle, XCircle, Eye, Clock, ShieldCheck, AlertCircle } from 'lucide-react';
+import { CheckCircle, XCircle, Eye, Clock } from 'lucide-react';
+import { friendlyError, humanise } from '../../../utils/messages';
+import { useToast } from '../../../components/ui/Toast';
+import { ErrorBanner } from '../../../components/ui/States';
 
 interface VerificationQueueItem {
   id: string;
@@ -22,7 +26,10 @@ interface VerificationQueueItem {
 }
 
 export default function VerificationsPage() {
+  const { t } = useLanguage();
+  const notify = useToast();
   const [queue, setQueue] = useState<VerificationQueueItem[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [userDocs, setUserDocs] = useState<VerificationDocument[]>([]);
@@ -38,11 +45,12 @@ export default function VerificationsPage() {
   }, []);
 
   const fetchQueue = async () => {
+    setLoadError(null);
     try {
       const data = await api.get<VerificationQueueItem[]>('/admin/verification-queue');
       setQueue(data || []);
     } catch (err) {
-      console.error('Error fetching verification queue:', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -58,14 +66,14 @@ export default function VerificationsPage() {
       setSelectedUser(data.user);
       setUserDocs(data.documents || []);
       setIsReviewModalOpen(true);
-    } catch (err: any) {
-      alert(err.message || 'Failed to fetch user documents');
+    } catch (err) {
+      notify(friendlyError(err, 'We couldn’t load this person’s documents.'), 'error');
     }
   };
 
   const handleDecision = async (decision: 'APPROVED' | 'REJECTED') => {
     if (decision === 'REJECTED' && !rejectionReason.trim()) {
-      setActionError('A recorded rejection reason is mandatory (FR-AD-4).');
+      setActionError('Write a rejection reason so the applicant knows what to fix.');
       return;
     }
 
@@ -80,8 +88,8 @@ export default function VerificationsPage() {
 
       setIsReviewModalOpen(false);
       fetchQueue();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to process decision');
+    } catch (err) {
+      setActionError(friendlyError(err, 'Failed to process decision'));
     } finally {
       setIsProcessing(false);
     }
@@ -89,13 +97,13 @@ export default function VerificationsPage() {
 
   const columns: Column<VerificationQueueItem>[] = [
     {
-      header: 'Applicant Name',
+      header: 'Applicant name',
       accessor: 'name',
       sortable: true,
       render: (item) => (
         <div>
           <strong style={{ display: 'block' }}>{item.name}</strong>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{item.email}</span>
+          <span className="cell-sub">{item.email}</span>
         </div>
       ),
     },
@@ -110,13 +118,13 @@ export default function VerificationsPage() {
       accessor: 'phone',
     },
     {
-      header: 'Submitted Time',
+      header: 'Waiting since',
       accessor: 'submittedAt',
       sortable: true,
       render: (item) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Clock size={14} style={{ color: 'var(--accent-amber)' }} />
-          <span>{item.elapsedWaitingHours}h ago</span>
+        <div className="num" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <Clock size={16} aria-hidden="true" />
+          <span>{item.elapsedWaitingHours}{' '}{t('h ago')}</span>
         </div>
       ),
     },
@@ -124,8 +132,8 @@ export default function VerificationsPage() {
       header: 'Documents',
       accessor: 'documentsCount',
       render: (item) => (
-        <span className="badge" style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-primary)' }}>
-          {item.documentsCount} uploaded
+        <span className="tag">
+          {item.documentsCount}{' '}{t('uploaded')}
         </span>
       ),
     },
@@ -133,12 +141,11 @@ export default function VerificationsPage() {
       header: 'Actions',
       render: (item) => (
         <button
-          className="btn btn-primary"
-          style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+          className="btn btn-primary btn-sm"
           onClick={() => handleOpenReview(item)}
         >
-          <Eye size={14} />
-          <span>Review Documents</span>
+          <Eye size={16} aria-hidden="true" />
+          <span>{t('Review documents')}</span>
         </button>
       ),
     },
@@ -146,12 +153,13 @@ export default function VerificationsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchQueue(); }} />}
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-          Verification Queue (FR-AD-2, UC-13)
+        <h1 className="page-title">
+          {t('Verification queue')}
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-          Review submitted CNIC, driving license, and vehicle documents before granting bidding permissions (BR-3)
+        <p className="page-sub">
+          {t('Check each person’s CNIC, licence and vehicle documents before they can bid.')}
         </p>
       </div>
 
@@ -159,130 +167,83 @@ export default function VerificationsPage() {
         columns={columns}
         data={queue}
         keyExtractor={(item) => item.id}
-        searchPlaceholder="Search applicant by name or email..."
+        searchPlaceholder={t('Search applicant by name or email')}
         isLoading={isLoading}
-        emptyMessage="No pending verification requests in the queue."
+        emptyMessage={t('No one is waiting for verification.')}
+        emptyImage="/images/verification-pending.png"
       />
 
       {/* Verification Review Modal (FR-AD-3, UI-23) */}
       <Modal
         isOpen={isReviewModalOpen}
         onClose={() => setIsReviewModalOpen(false)}
-        title={`Verify Account: ${selectedUser?.name || ''}`}
+        title={t('Verify account: {0}', [selectedUser?.name || ''])}
         maxWidth="720px"
       >
         {selectedUser && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {/* Applicant Summary */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '12px',
-                background: 'var(--bg-primary)',
-                padding: '16px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '0.875rem',
-              }}
-            >
+            {/* Applicant */}
+            <dl className="facts">
               <div>
-                <span style={{ color: 'var(--text-muted)' }}>Role: </span>
-                <strong>{selectedUser.role}</strong>
+                <dt>{t('Role')}</dt>
+                <dd>{t(humanise(selectedUser.role))}</dd>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)' }}>Phone: </span>
-                <strong>{selectedUser.phone}</strong>
+                <dt>{t('Phone')}</dt>
+                <dd className="num">{selectedUser.phone}</dd>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)' }}>Email: </span>
-                <strong>{selectedUser.email}</strong>
+                <dt>{t('Email')}</dt>
+                <dd>{selectedUser.email}</dd>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)' }}>Business Name: </span>
-                <strong>{selectedUser.businessName || 'Individual Owner'}</strong>
+                <dt>{t('Business name')}</dt>
+                <dd>{selectedUser.businessName || t('Individual owner')}</dd>
               </div>
-            </div>
+            </dl>
 
             {/* Document Gallery (UI-23) */}
-            <div>
-              <h4 style={{ fontSize: '0.9rem', marginBottom: '10px', color: 'var(--text-secondary)' }}>
-                Uploaded Verification Documents (15-min Signed Links)
-              </h4>
+            <section>
+              <h3 style={{ fontSize: '1.0625rem', fontWeight: 800 }}>{t('Uploaded documents')}</h3>
+              <p className="form-hint" style={{ marginTop: '2px', marginBottom: '12px' }}>{t('Document links expire after 15 minutes.')}</p>
 
               {userDocs.length === 0 ? (
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No documents uploaded yet.</p>
+                <p className="quiet">{t('No documents uploaded yet.')}</p>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                <ul className="row-list">
                   {userDocs.map((doc) => (
-                    <div
-                      key={doc.id}
-                      className="glass-card"
-                      style={{
-                        padding: '12px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        gap: '8px',
-                      }}
-                    >
-                      <div>
-                        <strong style={{ fontSize: '0.85rem', display: 'block' }}>
-                          {doc.documentType.replace(/_/g, ' ')}
-                        </strong>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          Status: {doc.verificationStatus}
-                        </span>
+                    <li key={doc.id} className="row-item">
+                      <div className="tags" style={{ alignItems: 'center' }}>
+                        <strong>{t(humanise(doc.documentType))}</strong>
+                        <StatusBadge status={doc.verificationStatus} size="sm" />
                       </div>
-
-                      <button
-                        className="btn btn-secondary"
-                        style={{ width: '100%', padding: '6px', fontSize: '0.75rem' }}
-                        onClick={() => setInspectingDoc(doc)}
-                      >
-                        <Eye size={12} />
-                        <span>Inspect Image</span>
+                      <button type="button" className="btn btn-dark btn-sm" onClick={() => setInspectingDoc(doc)}>
+                        <Eye size={16} aria-hidden="true" />
+                        <span>{t('Inspect image')}</span>
                       </button>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
-            </div>
-
-            {actionError && (
-              <div
-                style={{
-                  padding: '10px 14px',
-                  backgroundColor: 'var(--accent-rose-bg)',
-                  border: '1px solid rgba(244, 63, 94, 0.4)',
-                  color: 'var(--accent-rose)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: '0.85rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <AlertCircle size={16} />
-                <span>{actionError}</span>
-              </div>
-            )}
+            </section>
 
             {/* Rejection Remarks Form */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                Rejection Reason (Mandatory if rejecting, FR-AD-4)
-              </label>
+              <label className="form-label" htmlFor="rejection-reason">{t('Rejection reason (required to reject)')}</label>
               <textarea
+                id="rejection-reason"
                 className="form-textarea"
                 rows={3}
-                placeholder="State specific reason (e.g. CNIC photo blurry, driving license expired)..."
+                placeholder={t('Say exactly what to fix, e.g. CNIC photo is blurry or the licence has expired')}
+                aria-invalid={!!actionError}
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
               />
+              {actionError && <p className="field-error" role="alert">{t(actionError)}</p>}
             </div>
 
             {/* Actions */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-color)' }}>
+            <div className="modal-actions">
               <button
                 type="button"
                 className="btn btn-danger"
@@ -290,7 +251,7 @@ export default function VerificationsPage() {
                 onClick={() => handleDecision('REJECTED')}
               >
                 <XCircle size={16} />
-                <span>Reject Application</span>
+                <span>{t('Reject application')}</span>
               </button>
 
               <button
@@ -300,7 +261,7 @@ export default function VerificationsPage() {
                 onClick={() => handleDecision('APPROVED')}
               >
                 <CheckCircle size={16} />
-                <span>Approve & Grant Permissions</span>
+                <span>{t('Approve account')}</span>
               </button>
             </div>
           </div>

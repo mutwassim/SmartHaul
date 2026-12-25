@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/utils/money.dart';
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/verification_banner.dart';
 import '../../common/widgets/shipment_card.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/state/app_state_provider.dart';
 import '../../core/state/auth_provider.dart';
@@ -15,6 +15,7 @@ import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
 import 'bids_comparison_screen.dart';
 import 'create_shipment_screen.dart';
+import '../../common/widgets/empty_state.dart';
 
 /// Cargo owner dashboard: what is moving, what is waiting for bids, and what
 /// has been recorded as paid (FR-CO-6, FR-CO-12, FR-PM-2).
@@ -53,16 +54,33 @@ class CargoHomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (cargo.error != null) ErrorBanner(message: cargo.error!, onRetry: cargo.load),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.onPrimary,
-              minimumSize: const Size(double.infinity, AppShapes.dominantActionHeight),
+          // The one main action on this screen
+          Material(
+            color: AppColors.saffron,
+            borderRadius: AppShapes.roundedLarge,
+            child: InkWell(
+              borderRadius: AppShapes.roundedLarge,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreateShipmentScreen())),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppShapes.roundedMedium),
+                    child: const Icon(Icons.add_rounded, color: AppColors.saffron, size: 32),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      l10n.translate('createNewShipment'),
+                      style: AppTypography.titleLarge(color: AppColors.ink).copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_rounded, color: AppColors.ink),
+                ]),
+              ),
             ),
-            icon: const Icon(Icons.add_circle_outline),
-            label: Text(l10n.translate('createNewShipment'), style: const TextStyle(fontWeight: FontWeight.bold)),
-            onPressed: () =>
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreateShipmentScreen())),
           ),
           const SizedBox(height: 16),
           Row(children: [
@@ -74,7 +92,7 @@ class CargoHomeScreen extends StatelessWidget {
           if (cargo.isLoading && cargo.shipments.isEmpty)
             const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
           if (awaitingBids.isNotEmpty) ...[
-            Text(l10n.translate('marketplaceBids'), style: AppTypography.titleMedium()),
+            Text(l10n.translate('marketplaceBids'), style: AppTypography.titleLarge().copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             for (final shipment in awaitingBids)
               ShipmentCard(
@@ -82,42 +100,42 @@ class CargoHomeScreen extends StatelessWidget {
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => BidsComparisonScreen(shipmentId: shipment.id)),
                 ),
-                footer: Text(
-                  '${l10n.translate('compareBids')} (${shipment.bids.where((b) => b.status == 'ACTIVE').length})',
-                  style: AppTypography.labelLarge(color: AppColors.secondary),
-                ),
+                footer: Row(children: [
+                  Text(
+                    '${l10n.translate('compareBids')} (${shipment.bids.where((b) => b.status == 'ACTIVE').length})',
+                    style: AppTypography.labelLarge(color: AppColors.ink).copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.arrow_forward_rounded, size: 20, color: AppColors.ink),
+                ]),
               ),
           ],
           if (!cargo.isLoading && cargo.shipments.isEmpty && cargo.error == null)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: Text(l10n.translate('noShipmentsYet'),
-                    style: AppTypography.bodyMedium(color: AppColors.textSecondary)),
-              ),
+            Center(
+              child: EmptyState(image: 'empty-history.png', message: l10n.translate('noShipmentsYet')),
             ),
           const SizedBox(height: 8),
           InkWell(
+            borderRadius: AppShapes.roundedLarge,
             onTap: () => context.read<AppStateProvider>().setNavIndex(3),
             child: Container(
               padding: AppShapes.cardPadding,
               decoration: BoxDecoration(
-                color: AppColors.surfaceContainerLowest,
+                color: AppColors.ink,
                 borderRadius: AppShapes.roundedLarge,
-                border: Border.all(color: AppColors.outlineVariant),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(l10n.translate('nonCustodialLedger'), style: AppTypography.labelMedium()),
+                      Text(l10n.translate('nonCustodialLedger'), style: AppTypography.labelMedium(color: const Color(0xFFD9D6CC))),
                       const SizedBox(height: 4),
-                      Text('${AppConstants.currencySymbol} ${payments.totalPaid.toStringAsFixed(0)} / ${payments.totalAgreed.toStringAsFixed(0)}',
-                          style: AppTypography.titleMedium()),
+                      Text('${money(payments.totalPaid)} / ${money(payments.totalAgreed)}',
+                          style: AppTypography.headlineSmall(color: Colors.white).copyWith(fontWeight: FontWeight.w800)),
                     ]),
                   ),
-                  Text(l10n.translate('viewStatements'), style: AppTypography.labelLarge(color: AppColors.secondary)),
+                  Text(l10n.translate('viewStatements'), style: AppTypography.labelLarge(color: AppColors.saffron)),
                 ],
               ),
             ),
@@ -138,14 +156,14 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: AppShapes.cardPadding,
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainerLowest,
+          color: AppColors.card,
           borderRadius: AppShapes.roundedLarge,
-          border: Border.all(color: AppColors.outlineVariant),
+          border: Border.all(color: AppColors.line),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: AppTypography.labelMedium()),
+          Text(label, style: AppTypography.labelMedium(color: AppColors.textBody)),
           const SizedBox(height: 4),
-          Text(value, style: AppTypography.headlineMedium(color: AppColors.primary)),
+          Text(value, style: AppTypography.headlineLarge(color: AppColors.ink).copyWith(fontWeight: FontWeight.w800)),
         ]),
       );
 }

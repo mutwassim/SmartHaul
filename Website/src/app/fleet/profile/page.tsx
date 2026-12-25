@@ -1,10 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { ErrorBanner, SuccessBanner } from '../../../components/ui/States';
+import { ShieldAlert } from 'lucide-react';
 import { VerificationDocument } from '../../../types';
+import { friendlyError, humanise } from '../../../utils/messages';
 
 // Fleet profile and verification documents (FR-FO-2, FR-SV-8, FR-SV-10)
 const DOCUMENT_TYPES = [
@@ -14,6 +18,7 @@ const DOCUMENT_TYPES = [
 ];
 
 export default function FleetProfilePage() {
+  const { t } = useLanguage();
   const { user, refreshProfile } = useAuth();
 
   const [name, setName] = useState(user?.name || '');
@@ -33,8 +38,8 @@ export default function FleetProfilePage() {
   const loadDocuments = async () => {
     try {
       setDocuments((await api.get<VerificationDocument[]>('/users/me/documents')) || []);
-    } catch (err: any) {
-      setMessage({ ok: false, text: err.message || 'Could not load documents' });
+    } catch (err) {
+      setMessage({ ok: false, text: friendlyError(err, 'Could not load documents') });
     }
   };
 
@@ -59,8 +64,8 @@ export default function FleetProfilePage() {
       });
       await refreshProfile();
       setMessage({ ok: true, text: 'Profile saved.' });
-    } catch (err: any) {
-      setMessage({ ok: false, text: err.message || 'Could not save profile' });
+    } catch (err) {
+      setMessage({ ok: false, text: friendlyError(err, 'Could not save profile') });
     } finally {
       setIsSaving(false);
     }
@@ -81,118 +86,119 @@ export default function FleetProfilePage() {
       setExpiryDate('');
       await loadDocuments();
       setMessage({ ok: true, text: 'Document uploaded for verification.' });
-    } catch (err: any) {
-      setMessage({ ok: false, text: err.message || 'Upload failed' });
+    } catch (err) {
+      setMessage({ ok: false, text: friendlyError(err, 'Upload failed') });
     } finally {
       setIsUploading(false);
     }
   };
 
-  const label = { display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' } as const;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '760px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '860px' }}>
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>Fleet Profile (FR-FO-2)</h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          Account status: {user && <StatusBadge status={user.accountStatus} size="sm" />}
+        <h1 className="page-title">{t('Fleet profile')}</h1>
+        <p className="page-sub">
+          {t('Your contact details and the documents we check before you can bid.')}
         </p>
-        {user && user.accountStatus === 'PENDING' && (
-          <p style={{ color: 'var(--accent-amber)', fontSize: '0.85rem', marginTop: '8px' }}>
-            Upload your documents below. You can register vehicles and bid once an administrator verifies the account (FR-FO-1).
-          </p>
-        )}
+        {user && <StatusBadge status={user.accountStatus} />}
       </div>
 
-      {message && (
-        <div
-          style={{
-            padding: '12px',
-            borderRadius: 'var(--radius-sm)',
-            fontSize: '0.85rem',
-            backgroundColor: message.ok ? 'var(--accent-emerald-bg)' : 'var(--accent-rose-bg)',
-            color: message.ok ? 'var(--accent-emerald)' : 'var(--accent-rose)',
-          }}
-        >
-          {message.text}
+      {user && user.accountStatus === 'PENDING' && (
+        <div className="note note-amber">
+          <ShieldAlert size={22} aria-hidden="true" />
+          <span>{t('Upload your documents below. You can register vehicles and bid once an administrator verifies the account.')}</span>
         </div>
       )}
 
-      <form onSubmit={handleSave} className="glass-card" style={{ padding: '24px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+      {message && (message.ok ? <SuccessBanner message={message.text} /> : <ErrorBanner message={message.text} />)}
+
+      <form onSubmit={handleSave} className="card panel">
+        <h2 className="section-title">{t('Contact and business details')}</h2>
+        <div className="form-grid">
         <div>
-          <label style={label}>Name</label>
-          <input className="form-input" value={name} onChange={(e) => setName(e.target.value)} required />
-        </div>
-        <div>
-          <label style={label}>Contact Number</label>
-          <input className="form-input" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-        </div>
-        <div>
-          <label style={label}>Fleet / Business Name</label>
-          <input className="form-input" value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
+          <label className="form-label" htmlFor="name">{t('Name')}</label>
+          <input
+            id="name" className="form-input" value={name} onChange={(e) => setName(e.target.value)} required />
         </div>
         <div>
-          <label style={label}>Business Address</label>
-          <input className="form-input" value={businessAddress} onChange={(e) => setBusinessAddress(e.target.value)} />
+          <label className="form-label" htmlFor="contact-number">{t('Contact number')}</label>
+          <input
+            id="contact-number" className="form-input" value={phone} onChange={(e) => setPhone(e.target.value)} required />
         </div>
-        <div style={{ gridColumn: '1 / -1' }}>
-          <label style={label}>Service Area (cities, comma separated)</label>
-          <input className="form-input" value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} />
+        <div>
+          <label className="form-label" htmlFor="fleet-business-name">{t('Fleet or business name')}</label>
+          <input
+            id="fleet-business-name" className="form-input" value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
         </div>
-        <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="submit" className="btn btn-primary" disabled={isSaving}>
-            Save Profile
+        <div>
+          <label className="form-label" htmlFor="business-address">{t('Business address')}</label>
+          <input
+            id="business-address" className="form-input" value={businessAddress} onChange={(e) => setBusinessAddress(e.target.value)} />
+        </div>
+        <div className="span-2">
+          <label className="form-label" htmlFor="service-area">{t('Service area (cities, comma separated)')}</label>
+          <input
+            id="service-area" className="form-input" value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} />
+        </div>
+        </div>
+        <div className="modal-actions">
+          <button type="submit" className="btn btn-primary" disabled={isSaving} aria-busy={isSaving}>
+            {t('Save profile')}
           </button>
         </div>
       </form>
 
-      <div className="glass-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <h2 style={{ fontSize: '1.1rem', fontWeight: 600 }}>Verification Documents (FR-SV-8)</h2>
+      <section className="card panel">
+        <h2 className="section-title">{t('Verification documents')}</h2>
 
         {documents.length === 0 ? (
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No documents uploaded yet.</p>
+          <p className="quiet">{t('No documents uploaded yet.')}</p>
         ) : (
-          <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <ul className="row-list">
             {documents.map((d) => (
-              <li key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem' }}>
-                <span>{d.documentType.replace(/_/g, ' ')}</span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <li key={d.id} className="row-item">
+                <span>
+                  <strong>{t(humanise(d.documentType))}</strong>
                   {d.verificationStatus === 'REJECTED' && d.rejectionReason && (
-                    <span style={{ color: 'var(--accent-rose)' }}>{d.rejectionReason}</span>
+                    <span className="cell-sub" style={{ color: 'var(--error)' }}>{d.rejectionReason}</span>
                   )}
-                  <StatusBadge status={d.verificationStatus} size="sm" />
                 </span>
+                <StatusBadge status={d.verificationStatus} size="sm" />
               </li>
             ))}
           </ul>
         )}
 
-        <form onSubmit={handleUpload} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '16px', borderTop: '1px solid var(--border-color)' }}>
+        <form onSubmit={handleUpload} className="form-grid section-block">
           <div>
-            <label style={label}>Document Type</label>
-            <select className="form-select" value={documentType} onChange={(e) => setDocumentType(e.target.value)}>
+            <label className="form-label" htmlFor="document-type">{t('Document type')}</label>
+            <select
+              id="document-type" className="form-select" value={documentType} onChange={(e) => setDocumentType(e.target.value)}>
               {DOCUMENT_TYPES.map((d) => (
                 <option key={d.value} value={d.value}>
-                  {d.label}
+                  {t(d.label)}
                 </option>
               ))}
             </select>
           </div>
           <div>
-            <label style={label}>Expiry Date (if any)</label>
-            <input className="form-input" type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
+            <label className="form-label" htmlFor="expiry-date">{t('Expiry date (if any)')}</label>
+            <input
+              id="expiry-date" className="form-input" type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
           </div>
-          <div style={{ gridColumn: '1 / -1' }}>
-            <label style={label}>File (JPG or PNG, up to the size limit)</label>
-            <input type="file" accept="image/jpeg,image/png" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          <div className="span-2">
+            <label className="form-label" htmlFor="file">{t('File (JPG or PNG, up to the size limit)')}</label>
+            <input
+              id="file" type="file" className="form-input" accept="image/jpeg,image/png" onChange={(e) => setFile(e.target.files?.[0] || null)} />
           </div>
-          <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
-            <button type="submit" className="btn btn-primary" disabled={!file || isUploading}>
-              Upload Document
+          <div className="span-2 modal-actions">
+            <button type="submit" className="btn btn-primary" disabled={!file || isUploading} aria-busy={isUploading}>
+              {t('Upload document')}
             </button>
           </div>
         </form>
-      </div>
+      </section>
     </div>
   );
 }

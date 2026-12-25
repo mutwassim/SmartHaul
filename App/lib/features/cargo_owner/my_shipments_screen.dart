@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/utils/money.dart';
 import '../../common/utils/dispose_later.dart';
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/shipment_card.dart';
@@ -12,6 +13,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
 import 'bids_comparison_screen.dart';
+import '../../common/widgets/empty_state.dart';
 
 /// Every shipment the owner has, with the action that fits its state
 /// (FR-CO-5 to FR-CO-8, FR-CO-18).
@@ -45,12 +47,15 @@ class MyShipmentsScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     Widget button(String key, VoidCallback onPressed) =>
         TextButton(onPressed: cargo.isLoading ? null : onPressed, child: Text(l10n.translate(key)));
+    // The step that moves this shipment on
+    Widget mainButton(String key, VoidCallback onPressed) =>
+        FilledButton(onPressed: cargo.isLoading ? null : onPressed, child: Text(l10n.translate(key)));
 
-    if (s.isDraft) return [button('publishDraft', () => cargo.publishDraft(s.id))];
+    if (s.isDraft) return [mainButton('publishDraft', () => cargo.publishDraft(s.id))];
     switch (s.status) {
       case ShipmentStatus.pending:
         return [
-          button('compareBids', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BidsComparisonScreen(shipmentId: s.id)))),
+          mainButton('compareBids', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BidsComparisonScreen(shipmentId: s.id)))),
           button('cancelShipment', () async {
             final reason = await _ask(context, l10n.translate('cancelShipment'), l10n.translate('cancelReason'),
                 note: l10n.translate('cancelPendingConsequence'));
@@ -90,9 +95,9 @@ class MyShipmentsScreen extends StatelessWidget {
     Widget line(IconData icon, String text) => Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, size: 16, color: AppColors.textSecondary),
-            const SizedBox(width: 6),
-            Expanded(child: Text(text, style: AppTypography.bodySmall())),
+            Icon(icon, size: 18, color: AppColors.textMeta),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: AppTypography.bodyMedium(color: AppColors.textBody))),
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -100,7 +105,7 @@ class MyShipmentsScreen extends StatelessWidget {
       line(Icons.place, s.dropoffAddress),
       line(Icons.local_shipping, carrier),
       line(Icons.payments_outlined,
-          '${l10n.translate('agreedFare')}: ${s.agreedFare > 0 ? '${AppConstants.currencySymbol} ${s.agreedFare.toStringAsFixed(0)}' : '—'} · $payment'),
+          '${l10n.translate('agreedFare')}: ${s.agreedFare > 0 ? money(s.agreedFare) : '—'} · $payment'),
     ]);
   }
 
@@ -126,19 +131,24 @@ class MyShipmentsScreen extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           if (cargo.error != null) ErrorBanner(message: cargo.error!, onRetry: cargo.load),
-          if (cargo.shipments.isEmpty && !cargo.isLoading)
-            Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(l10n.translate('noShipmentsYet')))),
+          if (cargo.shipments.isEmpty && !cargo.isLoading && cargo.error == null)
+            Center(child: EmptyState(image: 'empty-history.png', message: l10n.translate('noShipmentsYet'))),
           if (cargo.shipments.isNotEmpty && shown.isEmpty && !cargo.isLoading)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(child: Text(l10n.translate('noShipmentsInFilter'), textAlign: TextAlign.center)),
-            ),
+            Center(child: EmptyState(image: 'empty-loads.png', message: l10n.translate('noShipmentsInFilter'))),
+          if (cargo.shipments.isEmpty && cargo.isLoading)
+            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
           for (final shipment in shown)
             ShipmentCard(
               shipment: shipment,
               footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 _details(context, shipment),
-                Wrap(alignment: WrapAlignment.end, children: _actions(context, shipment, cargo)),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: _actions(context, shipment, cargo),
+                ),
               ]),
             ),
         ],

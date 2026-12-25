@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
@@ -26,6 +26,16 @@ export const Sidebar: React.FC = () => {
   const { user } = useAuth();
   const { t } = useLanguage();
   const pathname = usePathname();
+  const listRef = useRef<HTMLElement>(null);
+
+  // On phones the menu is a sideways strip: bring the current page's tab into view
+  useEffect(() => {
+    const list = listRef.current;
+    const active = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !active || list.scrollWidth <= list.clientWidth) return;
+    const offset = active.getBoundingClientRect().left - list.getBoundingClientRect().left;
+    list.scrollLeft += offset - (list.clientWidth - active.offsetWidth) / 2;
+  }, [pathname, user]);
 
   if (!user) return null;
 
@@ -58,50 +68,29 @@ export const Sidebar: React.FC = () => {
   const navItems = isAdmin ? adminNavItems : fleetNavItems;
 
   return (
-    <aside
-      style={{
-        width: '240px',
-        backgroundColor: 'var(--bg-secondary)',
-        borderRight: '1px solid var(--border-color)',
-        minHeight: 'calc(100vh - 64px)',
-        padding: '20px 12px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '4px',
-        flexShrink: 0,
-      }}
-    >
-      <div style={{ padding: '0 12px 12px 12px', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-        {isAdmin ? 'Administration Portal' : 'Fleet Operations'}
-      </div>
+    <aside className="portal-nav" aria-label={isAdmin ? t('Administration') : t('Fleet')}>
+      <p className="portal-nav-heading">{isAdmin ? t('Administration') : t('Fleet operations')}</p>
 
-      {navItems.map((item) => {
-        const Icon = item.icon;
-        const isActive = pathname === item.href || (item.href !== '/admin' && item.href !== '/fleet' && pathname.startsWith(item.href));
+      <nav ref={listRef} className="portal-nav-list">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isActive =
+            pathname === item.href ||
+            (item.href !== '/admin' && item.href !== '/fleet' && pathname.startsWith(item.href));
 
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              padding: '10px 14px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '0.875rem',
-              fontWeight: isActive ? 600 : 400,
-              backgroundColor: isActive ? 'var(--primary-glow)' : 'transparent',
-              color: isActive ? 'var(--primary)' : 'var(--text-secondary)',
-              border: isActive ? '1px solid rgba(59, 130, 246, 0.3)' : '1px solid transparent',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <Icon size={18} />
-            <span>{item.label}</span>
-          </Link>
-        );
-      })}
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={isActive ? 'page' : undefined}
+              className={`portal-nav-link${isActive ? ' is-active' : ''}`}
+            >
+              <Icon size={20} aria-hidden="true" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </aside>
   );
 };

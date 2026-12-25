@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_shapes.dart';
 import '../utils/polyline.dart';
 
 /// OpenStreetMap tiles used by every map in the app (CON-5, ADR-5).
@@ -41,7 +42,7 @@ class RouteMap extends StatelessWidget {
     return SizedBox(
       height: height,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppShapes.roundedMedium,
         child: FlutterMap(
           options: MapOptions(
             initialCameraFit: CameraFit.coordinates(coordinates: points, padding: const EdgeInsets.all(32)),
@@ -62,7 +63,7 @@ class RouteMap extends StatelessWidget {
             MarkerLayer(
               markers: [
                 Marker(point: pickup, width: 28, height: 28, child: const _Pin(color: AppColors.secondary, icon: Icons.trip_origin)),
-                Marker(point: dropoff, width: 28, height: 28, child: const _Pin(color: AppColors.error, icon: Icons.place)),
+                Marker(point: dropoff, width: 28, height: 28, alignment: Alignment.topCenter, child: const _Pin(color: AppColors.error, icon: Icons.place)),
               ],
             ),
             SimpleAttributionWidget(source: const Text('OpenStreetMap contributors')),

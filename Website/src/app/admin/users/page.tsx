@@ -1,19 +1,26 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
 import { User } from '../../../types';
-import { UserPlus, ShieldAlert, ShieldCheck, UserCheck, Phone, Mail } from 'lucide-react';
+import { UserPlus, AlertTriangle } from 'lucide-react';
+import { friendlyError } from '../../../utils/messages';
+import { useToast } from '../../../components/ui/Toast';
+import { ErrorBanner } from '../../../components/ui/States';
 
 // Reinstatement restores the status held before suspension (FR-AD-5)
 const reinstateStatus = (user: User | null) =>
   user?.statusBeforeSuspension || (user?.role === 'CARGO_OWNER' ? 'ACTIVE' : 'VERIFIED');
 
 export default function UsersManagementPage() {
+  const { t } = useLanguage();
+  const notify = useToast();
   const [users, setUsers] = useState<User[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Suspend modal state
@@ -53,6 +60,7 @@ export default function UsersManagementPage() {
   }, [filtersReady, roleFilter, statusFilter]);
 
   const fetchUsers = async () => {
+    setLoadError(null);
     setIsLoading(true);
     try {
       const query = new URLSearchParams({ limit: '100' });
@@ -61,7 +69,7 @@ export default function UsersManagementPage() {
       const data = await api.get<User[]>(`/admin/users?${query.toString()}`);
       setUsers(data || []);
     } catch (err) {
-      console.error('Error fetching users:', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -77,7 +85,7 @@ export default function UsersManagementPage() {
 
   const handleUpdateStatus = async () => {
     if (!statusReason.trim()) {
-      setFormError('A recorded reason is mandatory when changing account status (BR-28).');
+      setFormError('A recorded reason is mandatory when changing account status.');
       return;
     }
 
@@ -92,8 +100,8 @@ export default function UsersManagementPage() {
 
       setIsStatusModalOpen(false);
       fetchUsers();
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to update account status');
+    } catch (err) {
+      setFormError(friendlyError(err, 'Failed to update account status'));
     } finally {
       setIsProcessing(false);
     }
@@ -101,7 +109,7 @@ export default function UsersManagementPage() {
 
   const handleIssueResetToken = async () => {
     if (resetReason.trim().length < 3) {
-      setFormError('Record how the identity of the account owner was checked (FR-SV-4).');
+      setFormError('Record how the identity of the account owner was checked.');
       return;
     }
     setIsProcessing(true);
@@ -111,8 +119,8 @@ export default function UsersManagementPage() {
         reason: resetReason,
       });
       setResetToken(res.resetToken);
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to issue reset token');
+    } catch (err) {
+      setFormError(friendlyError(err, 'Failed to issue reset token'));
     } finally {
       setIsProcessing(false);
     }
@@ -136,9 +144,9 @@ export default function UsersManagementPage() {
       setAdminEmail('');
       setAdminPhone('');
       setAdminPassword('');
-      alert('Administrator account provisioned successfully (FR-AD-1)');
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to provision administrator');
+      notify('Administrator account created.');
+    } catch (err) {
+      setFormError(friendlyError(err, 'Failed to provision administrator'));
     } finally {
       setIsProcessing(false);
     }
@@ -152,8 +160,8 @@ export default function UsersManagementPage() {
       render: (item) => (
         <div>
           <strong>{item.name}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            {item.businessName || 'Individual'}
+          <span className="cell-sub">
+            {item.businessName || t('Individual')}
           </span>
         </div>
       ),
@@ -167,22 +175,22 @@ export default function UsersManagementPage() {
     {
       header: 'Contact',
       render: (item) => (
-        <div style={{ fontSize: '0.8rem' }}>
-          <div>{item.phone}</div>
-          <div style={{ color: 'var(--text-muted)' }}>{item.email}</div>
+        <div>
+          <div className="num">{item.phone}</div>
+          <div className="cell-sub">{item.email}</div>
         </div>
       ),
     },
     {
-      header: 'Account Status',
+      header: 'Account status',
       accessor: 'accountStatus',
       sortable: true,
       render: (item) => (
         <div>
           <StatusBadge status={item.accountStatus} size="sm" />
           {item.activeTripShipment && (
-            <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-              On trip {item.activeTripShipment}
+            <span className="cell-sub">
+              {t('On trip')}{' '}{item.activeTripShipment}
             </span>
           )}
         </div>
@@ -192,17 +200,15 @@ export default function UsersManagementPage() {
       header: 'Actions',
       render: (item) =>
         item.role === 'ADMIN' ? null : (
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div className="row-actions">
             <button
-              className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              className="btn btn-secondary btn-sm"
               onClick={() => handleOpenStatusModal(item)}
             >
-              {item.accountStatus === 'SUSPENDED' ? 'Reinstate' : 'Suspend Account'}
+              {item.accountStatus === 'SUSPENDED' ? t('Reinstate') : t('Suspend')}
             </button>
             <button
-              className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              className="btn btn-secondary btn-sm"
               onClick={() => {
                 setResetUser(item);
                 setResetReason('');
@@ -210,7 +216,7 @@ export default function UsersManagementPage() {
                 setFormError(null);
               }}
             >
-              Reset Password
+              {t('Reset password')}
             </button>
           </div>
         ),
@@ -219,49 +225,49 @@ export default function UsersManagementPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchUsers(); }} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-            User Account Management (FR-SV-11, FR-AD-5)
+          <h1 className="page-title">
+            {t('User account management')}
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-            Manage platform accounts, suspend/reinstate users with recorded reasons, and provision staff
+          <p className="page-sub">
+            {t('Suspend or reinstate accounts with a recorded reason, help people reset passwords, and add administrators.')}
           </p>
         </div>
 
         <button
           className="btn btn-primary"
-          style={{ padding: '10px 18px', gap: '8px' }}
           onClick={() => {
             setFormError(null);
             setIsProvisionModalOpen(true);
           }}
         >
-          <UserPlus size={16} />
-          <span>Provision Administrator (FR-AD-1)</span>
+          <UserPlus size={18} aria-hidden="true" />
+          <span>{t('Add administrator')}</span>
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
-          Role
+      <div className="toolbar">
+        <label className="field">
+          <span className="form-label">{t('Role')}</span>
           <select className="form-select" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
-            <option value="">All roles</option>
-            <option value="CARGO_OWNER">Cargo owner</option>
-            <option value="DRIVER">Driver</option>
-            <option value="FLEET_OWNER">Fleet owner</option>
-            <option value="ADMIN">Administrator</option>
+            <option value="">{t('All roles')}</option>
+            <option value="CARGO_OWNER">{t('Cargo owner')}</option>
+            <option value="DRIVER">{t('Driver')}</option>
+            <option value="FLEET_OWNER">{t('Fleet owner')}</option>
+            <option value="ADMIN">{t('Administrator')}</option>
           </select>
         </label>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
-          Account Status
+        <label className="field">
+          <span className="form-label">{t('Account status')}</span>
           <select className="form-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option value="">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="PENDING">Pending</option>
-            <option value="VERIFIED">Verified</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="SUSPENDED">Suspended</option>
+            <option value="">{t('All statuses')}</option>
+            <option value="ACTIVE">{t('Active')}</option>
+            <option value="PENDING">{t('Pending')}</option>
+            <option value="VERIFIED">{t('Verified')}</option>
+            <option value="REJECTED">{t('Rejected')}</option>
+            <option value="SUSPENDED">{t('Suspended')}</option>
           </select>
         </label>
       </div>
@@ -270,61 +276,62 @@ export default function UsersManagementPage() {
         columns={columns}
         data={users}
         keyExtractor={(item) => item.id}
-        searchPlaceholder="Search users by name, phone, or email..."
+        searchPlaceholder={t('Search by name, phone or email')}
         isLoading={isLoading}
+        emptyMessage={t('No accounts match these filters.')}
+        emptyImage="/images/empty-history.png"
       />
 
       {/* Account Status Modal (FR-AD-5) */}
       <Modal
         isOpen={isStatusModalOpen}
         onClose={() => setIsStatusModalOpen(false)}
-        title={`Change Status: ${selectedUser?.name || ''}`}
+        title={t('Change status: {0}', [selectedUser?.name || ''])}
         maxWidth="500px"
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="form-stack">
           {/* Check for a trip in progress before suspending (FR-AD-5) */}
           {newStatus === 'SUSPENDED' && selectedUser?.activeTripShipment && (
-            <div style={{ padding: '10px', backgroundColor: 'var(--accent-amber-bg)', color: 'var(--accent-amber)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
-              <strong>Trip in progress:</strong> shipment {selectedUser.activeTripShipment}. Suspension signs this user out, so the
-              trip cannot be updated until the account is reinstated.
+            <div className="note note-amber">
+              <AlertTriangle size={20} aria-hidden="true" />
+              <span>
+                <strong>{t('Trip in progress:')}</strong>{' '}{t('shipment')}{' '}{selectedUser.activeTripShipment}{t('. Suspension signs this user out, so the trip cannot be updated until the account is reinstated.')}
+            </span>
             </div>
           )}
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Target Status
-            </label>
+            <label className="form-label" htmlFor="target-status">{t('New status')}</label>
             <select
+              id="target-status"
               className="form-select"
               value={newStatus}
               onChange={(e) => setNewStatus(e.target.value as any)}
             >
-              <option value="SUSPENDED">Suspended (Block bidding & trips, FR-AD-5)</option>
-              <option value="VERIFIED">Verified / Active (Reinstated)</option>
+              <option value="SUSPENDED">{t('Suspended (blocks bidding and trips)')}</option>
+              <option value="VERIFIED">{t('Reinstated (verified or active)')}</option>
             </select>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Recorded Reason (Mandatory for audit log, BR-28)
-            </label>
+            <label className="form-label" htmlFor="recorded-reason">{t('Recorded reason (required, saved to the audit log)')}</label>
             <textarea
+              id="recorded-reason"
               className="form-textarea"
               rows={3}
-              placeholder="State reason for suspension or reinstatement..."
+              placeholder={t('Why is this status changing?')}
+              aria-invalid={!!formError}
               value={statusReason}
               onChange={(e) => setStatusReason(e.target.value)}
             />
           </div>
 
           {formError && (
-            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
-              {formError}
-            </div>
+            <p className="field-error" role="alert">{t(formError)}</p>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-color)' }}>
+          <div className="modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setIsStatusModalOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="button"
@@ -332,7 +339,7 @@ export default function UsersManagementPage() {
               disabled={isProcessing}
               onClick={handleUpdateStatus}
             >
-              Confirm Status Change
+              {t('Confirm status change')}
             </button>
           </div>
         </div>
@@ -342,41 +349,38 @@ export default function UsersManagementPage() {
       <Modal
         isOpen={resetUser !== null}
         onClose={() => setResetUser(null)}
-        title={`Reset Password: ${resetUser?.name || ''}`}
+        title={t('Reset password: {0}', [resetUser?.name || ''])}
         maxWidth="500px"
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="form-stack">
           {resetToken ? (
             <>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Give this single-use token to the account owner. It expires in 15 minutes and is not shown again.
+              <p>
+                {t('Give this single-use token to the account owner. It expires in 15 minutes and is not shown again.')}
               </p>
-              <code style={{ padding: '12px', wordBreak: 'break-all', backgroundColor: 'var(--bg-tertiary)', borderRadius: 'var(--radius-sm)' }}>
+              <code style={{ padding: '16px', wordBreak: 'break-all', backgroundColor: 'var(--saffron-tint)', borderRadius: '16px', fontSize: '1.0625rem', fontWeight: 700 }}>
                 {resetToken}
               </code>
             </>
           ) : (
             <>
-              <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                How was the identity of the account owner checked? (recorded in the audit log)
-              </label>
+              <label className="form-label" htmlFor="how-was-the-identity-of-the-acco">{t('How was the identity of the account owner checked? (recorded in the audit log)')}</label>
               <textarea
+                id="how-was-the-identity-of-the-acco"
                 className="form-textarea"
                 rows={3}
                 value={resetReason}
                 onChange={(e) => setResetReason(e.target.value)}
               />
               {formError && (
-                <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
-                  {formError}
-                </div>
+                <p className="field-error" role="alert">{t(formError)}</p>
               )}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+              <div className="modal-actions">
                 <button type="button" className="btn btn-secondary" onClick={() => setResetUser(null)}>
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button type="button" className="btn btn-primary" disabled={isProcessing} onClick={handleIssueResetToken}>
-                  Issue Token
+                  {t('Issue token')}
                 </button>
               </div>
             </>
@@ -388,15 +392,14 @@ export default function UsersManagementPage() {
       <Modal
         isOpen={isProvisionModalOpen}
         onClose={() => setIsProvisionModalOpen(false)}
-        title="Provision Administrator Account (FR-AD-1)"
+        title={t('Add an administrator')}
         maxWidth="520px"
       >
-        <form onSubmit={handleProvisionAdmin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={handleProvisionAdmin} className="form-stack">
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Full Name
-            </label>
+            <label className="form-label" htmlFor="full-name">{t('Full name')}</label>
             <input
+              id="full-name"
               type="text"
               required
               className="form-input"
@@ -406,10 +409,9 @@ export default function UsersManagementPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Official Email
-            </label>
+            <label className="form-label" htmlFor="official-email">{t('Official email')}</label>
             <input
+              id="official-email"
               type="email"
               required
               className="form-input"
@@ -419,10 +421,9 @@ export default function UsersManagementPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Phone Number
-            </label>
+            <label className="form-label" htmlFor="phone-number">{t('Phone number')}</label>
             <input
+              id="phone-number"
               type="text"
               required
               className="form-input"
@@ -432,10 +433,9 @@ export default function UsersManagementPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Temporary Password (min 8 chars, 1 uppercase, 1 special)
-            </label>
+            <label className="form-label" htmlFor="temporary-password">{t('Temporary password (at least 8 characters, 1 capital, 1 symbol)')}</label>
             <input
+              id="temporary-password"
               type="password"
               required
               className="form-input"
@@ -445,17 +445,15 @@ export default function UsersManagementPage() {
           </div>
 
           {formError && (
-            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
-              {formError}
-            </div>
+            <p className="field-error" role="alert">{t(formError)}</p>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-color)' }}>
+          <div className="modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setIsProvisionModalOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
-            <button type="submit" className="btn btn-primary" disabled={isProcessing}>
-              Provision Account
+            <button type="submit" className="btn btn-primary" disabled={isProcessing} aria-busy={isProcessing}>
+              {t('Create account')}
             </button>
           </div>
         </form>

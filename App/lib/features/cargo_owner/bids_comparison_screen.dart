@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/utils/money.dart';
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/models/bid_model.dart';
 import '../../core/models/shipment_model.dart';
@@ -50,7 +50,7 @@ class _BidsComparisonScreenState extends State<BidsComparisonScreen> {
       builder: (dialog) => AlertDialog(
         title: Text(l10n.translate('confirmBooking')),
         content: Text(
-          '${bid.bidderName}\n${AppConstants.currencySymbol} ${bid.amount.toStringAsFixed(0)}\n\n'
+          '${bid.bidderName}\n${money(bid.amount)}\n\n'
           '${l10n.translate('acceptanceFinal')}\n\n'
           '${l10n.translate('confirmBookingNote')}',
         ),
@@ -167,12 +167,15 @@ class _BidCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: AppShapes.cardPadding,
       decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
+        color: AppColors.card,
         borderRadius: AppShapes.roundedLarge,
         border: Border.all(
-          color: bid.isLowestBid ? AppColors.secondary : AppColors.outlineVariant,
-          width: bid.isLowestBid ? 1.8 : 1.0,
+          color: bid.isLowestBid ? AppColors.saffron : AppColors.line,
+          width: bid.isLowestBid ? 3 : 1.5,
         ),
+        boxShadow: bid.isLowestBid
+            ? const [BoxShadow(color: Color(0x24302808), blurRadius: 20, offset: Offset(0, 8))]
+            : null,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -184,12 +187,12 @@ class _BidCard extends StatelessWidget {
                   Flexible(
                     child: Text(
                       bid.bidderName,
-                      style: AppTypography.titleMedium().copyWith(decoration: TextDecoration.underline),
+                      style: AppTypography.titleMedium().copyWith(fontWeight: FontWeight.w800, decoration: TextDecoration.underline),
                     ),
                   ),
                   if (bid.isVerified) ...[
                     const SizedBox(width: 4),
-                    const Icon(Icons.verified, color: AppColors.secondary, size: 16),
+                    const Icon(Icons.verified_rounded, color: AppColors.greenFg, size: 18),
                   ],
                 ]),
               ),
@@ -200,15 +203,19 @@ class _BidCard extends StatelessWidget {
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(
-              '${AppConstants.currencySymbol} ${bid.amount.toStringAsFixed(0)}',
-              style: AppTypography.telematicCode(
-                color: bid.isLowestBid ? AppColors.secondary : AppColors.primary,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
+              money(bid.amount),
+              style: AppTypography.headlineSmall(color: AppColors.ink).copyWith(
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
             if (bid.isLowestBid)
-              Text(l10n.translate('lowestOffer'), style: AppTypography.labelSmall(color: AppColors.secondary)),
+              Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: AppColors.saffron, borderRadius: AppShapes.roundedPill),
+                child: Text(l10n.translate('lowestOffer'), style: AppTypography.labelSmall(color: AppColors.ink)),
+              ),
           ]),
         ]),
         const SizedBox(height: 12),
@@ -221,9 +228,7 @@ class _BidCard extends StatelessWidget {
         const SizedBox(height: 12),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: bid.isLowestBid ? AppColors.secondary : AppColors.primary,
-            foregroundColor: AppColors.onPrimary,
-            minimumSize: const Size(double.infinity, 44),
+            minimumSize: const Size(double.infinity, 52),
           ),
           onPressed: busy ? null : onAccept,
           child: Text(l10n.translate('bookCarrier')),
@@ -264,7 +269,14 @@ class _RatingsSheet extends StatelessWidget {
               for (final r in ratings)
                 ListTile(
                   dense: true,
-                  leading: Text('${r.score}★', style: AppTypography.titleMedium(color: AppColors.secondary)),
+                  leading: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.star_rounded, size: 20, color: AppColors.amberFg),
+                      const SizedBox(width: 2),
+                      Text('${r.score}/5', style: AppTypography.titleMedium()),
+                    ],
+                  ),
                   title: Text(r.review.isEmpty ? '—' : r.review),
                   subtitle: Text(r.fromName),
                 ),

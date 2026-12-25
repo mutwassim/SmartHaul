@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { AdminAuditLog } from '../../../types';
-import { ScrollText, ShieldAlert, Clock, Terminal } from 'lucide-react';
+import { friendlyError, humanise } from '../../../utils/messages';
+import { ErrorBanner } from '../../../components/ui/States';
 
 // One authentication record (FR-SV-13)
 interface AuthLogEntry {
@@ -30,7 +32,9 @@ const AUTH_ACTIONS = [
 ];
 
 export default function AuditLogsPage() {
+  const { t } = useLanguage();
   const [logs, setLogs] = useState<AdminAuditLog[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [view, setView] = useState<'admin' | 'auth'>('admin');
   const [authLogs, setAuthLogs] = useState<AuthLogEntry[]>([]);
@@ -61,8 +65,8 @@ export default function AuditLogsPage() {
       if (authTo) query.set('to', authTo);
       const data = await api.get<AuthLogEntry[]>(`/admin/auth-logs?${query.toString()}`);
       setAuthLogs(data || []);
-    } catch (err: any) {
-      setAuthError(err.message || 'Could not load login records');
+    } catch (err) {
+      setAuthError(friendlyError(err, 'Could not load login records'));
     } finally {
       setAuthLoading(false);
     }
@@ -75,13 +79,15 @@ export default function AuditLogsPage() {
       sortable: true,
       render: (item) => (
         <span
-          className="badge"
-          style={{
-            backgroundColor: item.action === 'LOGIN_SUCCESS' ? 'var(--accent-emerald-bg)' : item.action === 'LOGIN_FAILED' || item.action === 'ACCOUNT_LOCKED' ? 'var(--accent-rose-bg)' : 'var(--primary-glow)',
-            color: item.action === 'LOGIN_SUCCESS' ? 'var(--accent-emerald)' : item.action === 'LOGIN_FAILED' || item.action === 'ACCOUNT_LOCKED' ? 'var(--accent-rose)' : 'var(--primary)',
-          }}
+          className={`tag${
+            item.action === 'LOGIN_SUCCESS'
+              ? ' tag-green'
+              : item.action === 'LOGIN_FAILED' || item.action === 'ACCOUNT_LOCKED'
+                ? ' tag-red'
+                : ''
+          }`}
         >
-          {item.action.replace(/_/g, ' ')}
+          {t(humanise(item.action))}
         </span>
       ),
     },
@@ -89,35 +95,36 @@ export default function AuditLogsPage() {
       header: 'Account',
       render: (item) => (
         <div>
-          <strong>{item.user?.name || 'Unknown account'}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <strong>{item.user?.name || t('Unknown account')}</strong>
+          <span className="cell-sub">
             {item.identifier}
-            {item.user?.role ? ` · ${item.user.role.replace(/_/g, ' ')}` : ''}
+            {item.user?.role ? ` · ${t(humanise(item.user.role))}` : ''}
           </span>
         </div>
       ),
     },
     {
-      header: 'Network Address',
+      header: 'Network address',
       accessor: 'ipAddress',
-      render: (item) => <code style={{ fontSize: '0.8rem' }}>{item.ipAddress}</code>,
+      render: (item) => <code className="num">{item.ipAddress}</code>,
     },
     {
       header: 'Timestamp',
       accessor: 'timestamp',
       sortable: true,
       render: (item) => (
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{new Date(item.timestamp).toLocaleString()}</div>
+        <div className="num">{new Date(item.timestamp).toLocaleString()}</div>
       ),
     },
   ];
 
   const fetchLogs = async () => {
+    setLoadError(null);
     try {
       const data = await api.get<AdminAuditLog[]>('/admin/audit-logs');
       setLogs(data || []);
     } catch (err) {
-      console.error('Error fetching audit logs:', err);
+      setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -125,19 +132,12 @@ export default function AuditLogsPage() {
 
   const columns: Column<AdminAuditLog>[] = [
     {
-      header: 'Action Performed',
+      header: 'Action performed',
       accessor: 'action',
       sortable: true,
       render: (item) => (
-        <span
-          className="badge"
-          style={{
-            backgroundColor: 'var(--primary-glow)',
-            color: 'var(--primary)',
-            border: '1px solid rgba(59, 130, 246, 0.4)',
-          }}
-        >
-          {item.action}
+        <span className="tag tag-saffron">
+          {t(humanise(item.action))}
         </span>
       ),
     },
@@ -145,27 +145,27 @@ export default function AuditLogsPage() {
       header: 'Administrator',
       render: (item) => (
         <div>
-          <strong>{item.admin?.name || 'Admin'}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+          <strong>{item.admin?.name || t('Admin')}</strong>
+          <span className="cell-sub">
             {item.admin?.email}
           </span>
         </div>
       ),
     },
     {
-      header: 'Target Record',
+      header: 'Target record',
       render: (item) => (
-        <div style={{ fontSize: '0.8rem' }}>
-          <span style={{ color: 'var(--text-muted)' }}>{item.targetType}: </span>
-          <code>{item.targetId.substring(0, 12)}...</code>
+        <div>
+          <span>{t(humanise(item.targetType))}</span>
+          <code className="cell-sub">{item.targetId.substring(0, 12)}...</code>
         </div>
       ),
     },
     {
-      header: 'Recorded Reason',
+      header: 'Recorded reason',
       accessor: 'reason',
       render: (item) => (
-        <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+        <span>
           {item.reason || '—'}
         </span>
       ),
@@ -175,7 +175,7 @@ export default function AuditLogsPage() {
       accessor: 'timestamp',
       sortable: true,
       render: (item) => (
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+        <div className="num">
           {new Date(item.timestamp).toLocaleString()}
         </div>
       ),
@@ -184,21 +184,22 @@ export default function AuditLogsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchLogs(); }} />}
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-          Administrative Audit Log (FR-AD-13, BR-28, SEC-15)
+        <h1 className="page-title">
+          {t('Administrative audit log')}
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
-          Append-only, immutable record of every administrator action affecting verifications, accounts, complaints, and payment dispute settlements
+        <p className="page-sub">
+          {t('A permanent record of every administrator decision and every sign-in. Entries cannot be edited or removed.')}
         </p>
       </div>
 
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <button className={`btn ${view === 'admin' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setView('admin')}>
-          Administrator Actions
+      <div className="segmented" role="group" aria-label={t('Choose a log')} style={{ alignSelf: 'flex-start' }}>
+        <button type="button" aria-pressed={view === 'admin'} onClick={() => setView('admin')}>
+          {t('Administrator actions')}
         </button>
-        <button className={`btn ${view === 'auth' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setView('auth')}>
-          Login Records (FR-SV-13)
+        <button type="button" aria-pressed={view === 'auth'} onClick={() => setView('auth')}>
+          {t('Login records')}
         </button>
       </div>
 
@@ -207,51 +208,53 @@ export default function AuditLogsPage() {
           columns={columns}
           data={logs}
           keyExtractor={(item) => item.id}
-          searchPlaceholder="Search audit log by action or admin..."
+          searchPlaceholder={t('Search by action or administrator')}
           isLoading={isLoading}
-          emptyMessage="No administrative audit records logged."
+          emptyMessage={t('No administrator actions recorded yet.')}
+          emptyImage="/images/empty-history.png"
         />
       ) : (
         <>
-          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
-              Event
+          <div className="toolbar">
+            <label className="field">
+              <span className="form-label">{t('Event')}</span>
               <select className="form-select" value={authAction} onChange={(e) => setAuthAction(e.target.value)}>
-                <option value="">All events</option>
+                <option value="">{t('All events')}</option>
                 {AUTH_ACTIONS.map((a) => (
                   <option key={a} value={a}>
-                    {a.replace(/_/g, ' ')}
+                    {t(humanise(a))}
                   </option>
                 ))}
               </select>
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
-              Role
+            <label className="field">
+              <span className="form-label">{t('Role')}</span>
               <select className="form-select" value={authRole} onChange={(e) => setAuthRole(e.target.value)}>
-                <option value="">All roles</option>
-                <option value="ADMIN">Administrator</option>
-                <option value="CARGO_OWNER">Cargo owner</option>
-                <option value="DRIVER">Driver</option>
-                <option value="FLEET_OWNER">Fleet owner</option>
+                <option value="">{t('All roles')}</option>
+                <option value="ADMIN">{t('Administrator')}</option>
+                <option value="CARGO_OWNER">{t('Cargo owner')}</option>
+                <option value="DRIVER">{t('Driver')}</option>
+                <option value="FLEET_OWNER">{t('Fleet owner')}</option>
               </select>
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
-              From
+            <label className="field">
+              <span className="form-label">{t('From')}</span>
               <input className="form-input" type="date" value={authFrom} onChange={(e) => setAuthFrom(e.target.value)} />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem' }}>
-              To
+            <label className="field">
+              <span className="form-label">{t('To')}</span>
               <input className="form-input" type="date" value={authTo} onChange={(e) => setAuthTo(e.target.value)} />
             </label>
           </div>
-          {authError && <p style={{ color: 'var(--accent-rose)', fontSize: '0.85rem' }}>{authError}</p>}
+          {authError && <ErrorBanner message={authError} onRetry={() => { void fetchAuthLogs(); }} />}
           <DataTable
             columns={authColumns}
             data={authLogs}
             keyExtractor={(item) => item.id}
-            searchPlaceholder="Search by email, phone or address..."
+            searchPlaceholder={t('Search by email, phone or address')}
             isLoading={authLoading}
-            emptyMessage="No login records match these filters."
+            emptyMessage={t('No login records match these filters.')}
+            emptyImage="/images/empty-history.png"
           />
         </>
       )}

@@ -17,52 +17,100 @@ class ShipmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: AppColors.card,
         borderRadius: AppShapes.roundedLarge,
-        border: Border.all(color: AppColors.outlineVariant),
-        boxShadow: AppColors.cardShadow,
-      ),
-      child: InkWell(
-        borderRadius: AppShapes.roundedLarge,
-        onTap: onTap,
-        child: Padding(
-          padding: AppShapes.cardPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(shipment.trackingNumber, style: AppTypography.telematicCode(color: AppColors.primary)),
-                  StatusPill(status: shipment.status),
-                ],
-              ),
-              if (shipment.isReturnLoad) ...[
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(color: AppColors.secondaryContainer, borderRadius: AppShapes.roundedMedium),
-                  child: Text(
-                    AppLocalizations.of(context).translate('returnLoad'),
-                    style: AppTypography.labelSmall(color: AppColors.secondary),
-                  ),
+        child: InkWell(
+          borderRadius: AppShapes.roundedLarge,
+          onTap: onTap,
+          child: Padding(
+            padding: AppShapes.cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        shipment.trackingNumber,
+                        style: AppTypography.telematicCode(color: AppColors.textMeta),
+                      ),
+                    ),
+                    Flexible(
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (shipment.isReturnLoad)
+                            Container(
+                              constraints: const BoxConstraints(minHeight: 30),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                              decoration: BoxDecoration(color: AppColors.saffronTint, borderRadius: AppShapes.roundedPill),
+                              child: Text(
+                                l10n.translate('returnLoad'),
+                                style: AppTypography.labelMedium(color: AppColors.amberFg).copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          StatusPill(status: shipment.status),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 3),
+                      child: Icon(Icons.route_rounded, size: 22, color: AppColors.ink),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${shipment.originCity} → ${shipment.destinationCity}',
+                        style: AppTypography.titleLarge(fontSize: 21),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _Fact(shipment.cargoTitle),
+                    _Fact('${shipment.weightTonnes} MT'),
+                    _Fact(shipment.vehicleRequired),
+                  ],
+                ),
+                if (footer != null) ...[const SizedBox(height: 16), footer!],
               ],
-              const SizedBox(height: 8),
-              Text('${shipment.originCity} → ${shipment.destinationCity}', style: AppTypography.titleMedium()),
-              const SizedBox(height: 2),
-              Text(
-                '${shipment.cargoTitle} · ${shipment.weightTonnes} MT · ${shipment.vehicleRequired}',
-                style: AppTypography.bodySmall(color: AppColors.textSecondary),
-              ),
-              if (footer != null) ...[const SizedBox(height: 12), footer!],
-            ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    if (text.trim().isEmpty) return const SizedBox.shrink();
+    return Container(
+      constraints: const BoxConstraints(minHeight: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(color: AppColors.soft, borderRadius: AppShapes.roundedSmall),
+      child: Text(text, style: AppTypography.labelMedium(color: AppColors.ink)),
     );
   }
 }
