@@ -41,14 +41,19 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
     final due = load.expectedDeliveryDate;
 
     Widget row(IconData icon, String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, size: 20, color: AppColors.textSecondary),
-            const SizedBox(width: 10),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: AppColors.soft, borderRadius: AppShapes.roundedSmall),
+              child: Icon(icon, size: 22, color: AppColors.ink),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: AppTypography.labelSmall()),
-                Text(value, style: AppTypography.bodyMedium()),
+                Text(label, style: AppTypography.labelMedium(color: AppColors.textMeta)),
+                Text(value, style: AppTypography.titleMedium().copyWith(fontWeight: FontWeight.w700)),
               ]),
             ),
           ]),
@@ -84,7 +89,15 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
               ),
             if (opened == null && driver.isLoading)
               const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator()),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: AppShapes.roundedLarge,
+                border: Border.all(color: AppColors.line),
+              ),
+              child: Column(children: [
             row(Icons.trip_origin, l10n.translate('pickupAddress'), load.pickupAddress.isEmpty ? load.originCity : load.pickupAddress),
             row(Icons.place, l10n.translate('dropoffAddress'), load.dropoffAddress.isEmpty ? load.destinationCity : load.dropoffAddress),
             row(Icons.category_outlined, l10n.translate('cargoType'), load.cargoTitle),
@@ -94,13 +107,16 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
             row(Icons.local_shipping_outlined, l10n.translate('vehicleRequired'), load.vehicleRequired),
             row(Icons.event, l10n.translate('expectedDelivery'), due == null ? '—' : due.toLocal().toIso8601String().substring(0, 10)),
             row(Icons.route, l10n.translate('roadDistance'), distance),
+              ]),
+            ),
             const SizedBox(height: 16),
             if (!widget.canBid)
-              Text(l10n.translate('verifyToBid'), style: AppTypography.bodySmall(color: AppColors.error)),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(l10n.translate('verifyToBid'), style: AppTypography.bodyMedium(color: AppColors.error)),
+              ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.onPrimary,
                 minimumSize: const Size(double.infinity, AppShapes.dominantActionHeight),
               ),
               onPressed: widget.canBid && load.isOpenForBids ? () => Navigator.of(context).pop(true) : null,

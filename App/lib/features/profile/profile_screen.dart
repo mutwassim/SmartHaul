@@ -118,8 +118,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 8),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.onPrimary,
                   minimumSize: const Size(double.infinity, AppShapes.dominantActionHeight),
                 ),
                 onPressed: auth.isLoading ? null : _save,

@@ -71,28 +71,51 @@ class DriverTripProgressScreen extends StatelessWidget {
             : ListView(
                 padding: AppShapes.screenPadding,
                 children: [
-                  Text(trip.trackingNumber, style: AppTypography.telematicCode(color: AppColors.primary)),
-                  Text('${trip.originCity} → ${trip.destinationCity}', style: AppTypography.headlineSmall()),
-                  Text('${trip.cargoTitle} · ${trip.weightTonnes} MT', style: AppTypography.bodyMedium(color: AppColors.textSecondary)),
+                  // Trip summary
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppShapes.roundedLarge),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: AppColors.saffron, borderRadius: AppShapes.roundedPill),
+                        child: Text(trip.trackingNumber, style: AppTypography.labelMedium(color: AppColors.ink).copyWith(fontWeight: FontWeight.w800)),
+                      ),
+                      const SizedBox(height: 12),
+                      Text('${trip.originCity} → ${trip.destinationCity}',
+                          style: AppTypography.headlineMedium(color: Colors.white).copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text('${trip.cargoTitle} · ${trip.weightTonnes} MT', style: AppTypography.bodyMedium(color: const Color(0xFFD9D6CC))),
+                    ]),
+                  ),
                   const SizedBox(height: 16),
                   if (driver.error != null) ErrorBanner(message: driver.error!),
                   if (driver.pendingUpdates > 0)
                     ErrorBanner(message: '${driver.pendingUpdates} ${l10n.translate('updatesWaiting')}', onRetry: driver.syncQueued),
-                  for (var i = 0; i < _stepKeys.length; i++)
-                    ListTile(
-                      leading: Icon(
-                        i <= trip.activeMilestoneIndex ? Icons.check_circle : Icons.radio_button_unchecked,
-                        color: i <= trip.activeMilestoneIndex ? AppColors.secondary : AppColors.outline,
-                      ),
-                      title: Text(l10n.translate(_stepKeys[i])),
+                  // Five-step timeline
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.card,
+                      borderRadius: AppShapes.roundedLarge,
+                      border: Border.all(color: AppColors.line),
                     ),
+                    child: Column(children: [
+                      for (var i = 0; i < _stepKeys.length; i++)
+                        _Step(
+                          label: l10n.translate(_stepKeys[i]),
+                          done: i <= trip.activeMilestoneIndex,
+                          current: i == trip.activeMilestoneIndex + 1,
+                          last: i == _stepKeys.length - 1,
+                        ),
+                    ]),
+                  ),
                   const SizedBox(height: 16),
                   if (next != null)
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: AppColors.onPrimary,
                         minimumSize: const Size(double.infinity, AppShapes.dominantActionHeight),
+                        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                       ),
                       onPressed: driver.isLoading
                           ? null
@@ -108,7 +131,8 @@ class DriverTripProgressScreen extends StatelessWidget {
                     ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
-                    icon: const Icon(Icons.navigation),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 52)),
+                    icon: const Icon(Icons.navigation_rounded),
                     label: Text(l10n.translate(trip.status == ShipmentStatus.assigned ? 'navigateToPickup' : 'navigateToDropoff')),
                     onPressed: () async {
                       final toPickup = trip.status == ShipmentStatus.assigned;
@@ -121,10 +145,62 @@ class DriverTripProgressScreen extends StatelessWidget {
                     },
                   ),
                   if (driver.canCancel)
-                    TextButton(onPressed: driver.isLoading ? null : () => _cancel(context), child: Text(l10n.translate('cancelTrip'))),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: TextButton(
+                        style: TextButton.styleFrom(foregroundColor: AppColors.error, minimumSize: const Size(double.infinity, 48)),
+                        onPressed: driver.isLoading ? null : () => _cancel(context),
+                        child: Text(l10n.translate('cancelTrip')),
+                      ),
+                    ),
                 ],
               ),
       ),
+    );
+  }
+}
+
+/// One row of the trip timeline: a dot, a connecting line and the step name.
+class _Step extends StatelessWidget {
+  const _Step({required this.label, required this.done, required this.current, required this.last});
+
+  final String label;
+  final bool done;
+  final bool current;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Column(children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: done ? AppColors.ink : (current ? AppColors.saffron : AppColors.soft),
+              border: current ? Border.all(color: AppColors.ink, width: 2) : null,
+            ),
+            child: done ? const Icon(Icons.check_rounded, size: 18, color: AppColors.saffron) : null,
+          ),
+          if (!last)
+            Expanded(
+              child: Container(width: 3, margin: const EdgeInsets.symmetric(vertical: 2), color: done ? AppColors.ink : AppColors.line),
+            ),
+        ]),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(top: 4, bottom: last ? 8 : 20),
+            child: Text(
+              label,
+              style: AppTypography.titleMedium(color: done || current ? AppColors.ink : AppColors.textMeta)
+                  .copyWith(fontWeight: done || current ? FontWeight.w800 : FontWeight.w600),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

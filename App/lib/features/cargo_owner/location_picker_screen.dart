@@ -74,7 +74,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 ),
                 const SizedBox(height: 8),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.onPrimary),
+                  style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                   onPressed: point == null
                       ? null
                       : () => Navigator.of(context).pop(PickedLocation(point.latitude, point.longitude)),

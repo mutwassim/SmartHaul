@@ -314,8 +314,6 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
               if (cargo.error != null) ErrorBanner(message: cargo.error!),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.onPrimary,
                   minimumSize: const Size(double.infinity, AppShapes.dominantActionHeight),
                 ),
                 onPressed: cargo.isLoading ? null : () => _submit(publish: true),
