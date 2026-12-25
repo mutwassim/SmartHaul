@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/utils/money.dart';
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/models/bid_model.dart';
 import '../../core/models/shipment_model.dart';
@@ -50,7 +50,7 @@ class _BidsComparisonScreenState extends State<BidsComparisonScreen> {
       builder: (dialog) => AlertDialog(
         title: Text(l10n.translate('confirmBooking')),
         content: Text(
-          '${bid.bidderName}\n${AppConstants.currencySymbol} ${bid.amount.toStringAsFixed(0)}\n\n'
+          '${bid.bidderName}\n${money(bid.amount)}\n\n'
           '${l10n.translate('acceptanceFinal')}\n\n'
           '${l10n.translate('confirmBookingNote')}',
         ),
@@ -203,7 +203,7 @@ class _BidCard extends StatelessWidget {
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(
-              '${AppConstants.currencySymbol} ${bid.amount.toStringAsFixed(0)}',
+              money(bid.amount),
               style: AppTypography.headlineSmall(color: AppColors.ink).copyWith(
                 fontWeight: FontWeight.w800,
                 fontFeatures: const [FontFeature.tabularFigures()],

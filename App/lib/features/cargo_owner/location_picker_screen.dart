@@ -8,7 +8,6 @@ import '../../common/widgets/smart_haul_app_bar.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/state/cargo_provider.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
 
 /// What the picker returns: a point, and the address when a previous place was chosen.
@@ -46,7 +45,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         child: Column(
           children: [
             Expanded(
-              flex: 3,
               child: FlutterMap(
                 options: MapOptions(
                   initialCenter: LatLng(widget.initialLat, widget.initialLng),
@@ -57,53 +55,71 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   TileLayer(urlTemplate: osmTileUrl, userAgentPackageName: osmUserAgent),
                   if (point != null)
                     MarkerLayer(markers: [
-                      Marker(point: point, width: 36, height: 36, child: const Icon(Icons.place, color: AppColors.error, size: 36)),
+                      // The tip of the pin, not its middle, sits on the chosen point
+                      Marker(
+                        point: point,
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.topCenter,
+                        child: const Icon(Icons.place_rounded, color: AppColors.ink, size: 48),
+                      ),
                     ]),
                   SimpleAttributionWidget(source: const Text('OpenStreetMap contributors')),
                 ],
               ),
             ),
-            Padding(
-              padding: AppShapes.screenPadding,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(
-                  point == null
-                      ? l10n.translate('tapMapToChoose')
-                      : '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
-                  style: AppTypography.bodyMedium(),
-                ),
-                const SizedBox(height: 8),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  onPressed: point == null
-                      ? null
-                      : () => Navigator.of(context).pop(PickedLocation(point.latitude, point.longitude)),
-                  child: Text(l10n.translate('usePoint')),
-                ),
-              ]),
-            ),
-            if (places.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(l10n.translate('previousPlaces'), style: AppTypography.titleMedium()),
-                ),
-              ),
-              Expanded(
-                flex: 2,
-                child: ListView(
+            Material(
+              color: AppColors.card,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final place in places)
-                      ListTile(
-                        leading: const Icon(Icons.history),
-                        title: Text(place.address),
-                        onTap: () => Navigator.of(context).pop(PickedLocation(place.lat, place.lng, address: place.address)),
+                    Row(children: [
+                      Icon(point == null ? Icons.touch_app_rounded : Icons.place_rounded, color: AppColors.ink),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          point == null
+                              ? l10n.translate('tapMapToChoose')
+                              : '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
+                          style: AppTypography.titleMedium(),
+                        ),
                       ),
+                    ]),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: point == null
+                          ? null
+                          : () => Navigator.of(context).pop(PickedLocation(point.latitude, point.longitude)),
+                      child: Text(l10n.translate('usePoint')),
+                    ),
+                    if (places.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text(l10n.translate('previousPlaces'), style: AppTypography.labelMedium(color: AppColors.textMeta)),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.24),
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: [
+                            for (final place in places)
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                minTileHeight: 56,
+                                leading: const Icon(Icons.history_rounded, color: AppColors.textMeta),
+                                title: Text(place.address, style: AppTypography.bodyMedium(color: AppColors.ink)),
+                                onTap: () =>
+                                    Navigator.of(context).pop(PickedLocation(place.lat, place.lng, address: place.address)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-            ],
+            ),
           ],
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/utils/money.dart';
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/verification_banner.dart';
 import '../../common/widgets/shipment_card.dart';
@@ -142,7 +143,7 @@ class CargoHomeScreen extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(l10n.translate('nonCustodialLedger'), style: AppTypography.labelMedium(color: const Color(0xFFD9D6CC))),
                       const SizedBox(height: 4),
-                      Text('${AppConstants.currencySymbol} ${payments.totalPaid.toStringAsFixed(0)} / ${payments.totalAgreed.toStringAsFixed(0)}',
+                      Text('${money(payments.totalPaid)} / ${money(payments.totalAgreed)}',
                           style: AppTypography.headlineSmall(color: Colors.white).copyWith(fontWeight: FontWeight.w800)),
                     ]),
                   ),

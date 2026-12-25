@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/route_map.dart';
+import '../../common/widgets/section_card.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
 import '../../core/constants/freight_catalog.dart';
 import '../../core/localization/app_localizations.dart';
@@ -184,147 +185,154 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
-          child: ListView(
+          // Not a lazy list: every field must stay built so the form can check all of them
+          child: SingleChildScrollView(
             padding: AppShapes.screenPadding,
-            children: [
-              _cityPicker(l10n.translate('pickupCity'), _pickupCity, (c) => setState(() {
-                    _pickupCity = c;
-                    _gpsLat = null;
-                    _gpsLng = null;
-                  })),
-              _text(_pickupHub, l10n.translate('pickupAddress')),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Wrap(spacing: 8, runSpacing: 8, children: [
-                  OutlinedButton.icon(
-                    icon: Icon(_gpsLat == null ? Icons.my_location : Icons.check_circle),
-                    label: Text(l10n.translate(_gpsLat == null ? 'useMyLocation' : 'locationFilled')),
-                    onPressed: _useCurrentLocation,
-                  ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.map_outlined),
-                    label: Text(l10n.translate('chooseOnMap')),
-                    onPressed: () => _choosePlace(pickup: true),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionCard(title: l10n.translate('sectionPickup'), children: [
+                  _cityPicker(l10n.translate('pickupCity'), _pickupCity, (c) => setState(() {
+                        _pickupCity = c;
+                        _gpsLat = null;
+                        _gpsLng = null;
+                      })),
+                  _text(_pickupHub, l10n.translate('pickupAddress')),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Wrap(spacing: 8, runSpacing: 8, children: [
+                      OutlinedButton.icon(
+                        icon: Icon(_gpsLat == null ? Icons.my_location : Icons.check_circle),
+                        label: Text(l10n.translate(_gpsLat == null ? 'useMyLocation' : 'locationFilled')),
+                        onPressed: _useCurrentLocation,
+                      ),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.map_outlined),
+                        label: Text(l10n.translate('chooseOnMap')),
+                        onPressed: () => _choosePlace(pickup: true),
+                      ),
+                    ]),
                   ),
                 ]),
-              ),
-              _cityPicker(l10n.translate('dropoffCity'), _dropoffCity, (c) => setState(() {
-                    _dropoffCity = c;
-                    _dropLat = null;
-                    _dropLng = null;
-                  })),
-              _text(_dropoffHub, l10n.translate('dropoffAddress')),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: OutlinedButton.icon(
-                    icon: Icon(_dropLat == null ? Icons.map_outlined : Icons.check_circle),
-                    label: Text(l10n.translate(_dropLat == null ? 'chooseOnMap' : 'placeChosen')),
-                    onPressed: () => _choosePlace(pickup: false),
+                SectionCard(title: l10n.translate('sectionDropoff'), children: [
+                  _cityPicker(l10n.translate('dropoffCity'), _dropoffCity, (c) => setState(() {
+                        _dropoffCity = c;
+                        _dropLat = null;
+                        _dropLng = null;
+                      })),
+                  _text(_dropoffHub, l10n.translate('dropoffAddress')),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        icon: Icon(_dropLat == null ? Icons.map_outlined : Icons.check_circle),
+                        label: Text(l10n.translate(_dropLat == null ? 'chooseOnMap' : 'placeChosen')),
+                        onPressed: () => _choosePlace(pickup: false),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              DropdownButtonFormField<VehicleSpec>(
-                value: _vehicle,
-                decoration: InputDecoration(labelText: l10n.translate('vehicleRequired')),
-                isExpanded: true,
-                items: [
-                  for (final v in FreightCatalog.vehicles) DropdownMenuItem(value: v, child: Text(v.label, overflow: TextOverflow.ellipsis)),
-                ],
-                onChanged: (v) => setState(() {
-                  _vehicle = v!;
-                  _cargo = _vehicle.compatibleCargos.first;
-                }),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                key: ValueKey(_vehicle.code),
-                value: _cargo,
-                decoration: InputDecoration(labelText: l10n.translate('cargoType')),
-                isExpanded: true,
-                items: [
-                  for (final c in _vehicle.compatibleCargos) DropdownMenuItem(value: c, child: Text(FreightCatalog.cargoLabel(c))),
-                ],
-                onChanged: (c) => setState(() => _cargo = c),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _weight,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: '${l10n.translate('weightTonnes')} (${_vehicle.minCapacity}–${_vehicle.maxCapacity})',
-                ),
-                validator: (value) {
-                  final text = (value ?? '').trim();
-                  // Up to two decimals (FR-CO-2)
-                  if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(text)) return l10n.translate('weightDecimals');
-                  final weight = double.tryParse(text);
-                  if (weight == null || weight <= 0 || weight > _vehicle.maxCapacity) {
-                    return '${l10n.translate('weightRange')} ${_vehicle.maxCapacity} MT';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _dimensions,
-                decoration: InputDecoration(
-                  labelText: l10n.translate('cargoDimensions'),
-                  hintText: l10n.translate('cargoDimensionsHint'),
-                ),
-                validator: (v) => (v ?? '').trim().length > 100 ? l10n.translate('dimensionsTooLong') : null,
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.event),
-                label: Text(_deliveryDate == null
-                    ? l10n.translate('expectedDelivery')
-                    : _deliveryDate!.toIso8601String().substring(0, 10)),
-                onPressed: _pickDate,
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.alt_route),
-                label: Text(l10n.translate('previewRoute')),
-                onPressed: cargo.isLoading ? null : _preview,
-              ),
-              if (preview != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    '${preview.distanceKm.toStringAsFixed(0)} km · ${preview.durationMinutes ~/ 60} h ${preview.durationMinutes % 60} min'
-                    '${preview.isApproximate ? ' (${l10n.translate('approximate')})' : ''}',
-                    style: AppTypography.titleMedium(color: AppColors.primary),
+                ]),
+                SectionCard(title: l10n.translate('sectionCargo'), children: [
+                  DropdownButtonFormField<VehicleSpec>(
+                    value: _vehicle,
+                    decoration: InputDecoration(labelText: l10n.translate('vehicleRequired')),
+                    isExpanded: true,
+                    items: [
+                      for (final v in FreightCatalog.vehicles) DropdownMenuItem(value: v, child: Text(v.label, overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _vehicle = v!;
+                      _cargo = _vehicle.compatibleCargos.first;
+                    }),
                   ),
-                ),
-              // Road route on the map before publishing (FR-CO-4, FR-RT-3)
-              if (preview != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: RouteMap(
-                    pickupLat: _gpsLat ?? _pickupCity.lat,
-                    pickupLng: _gpsLng ?? _pickupCity.lng,
-                    dropoffLat: _dropLat ?? _dropoffCity.lat,
-                    dropoffLng: _dropLng ?? _dropoffCity.lng,
-                    polyline: preview.polyline,
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(_vehicle.code),
+                    value: _cargo,
+                    decoration: InputDecoration(labelText: l10n.translate('cargoType')),
+                    isExpanded: true,
+                    items: [
+                      for (final c in _vehicle.compatibleCargos) DropdownMenuItem(value: c, child: Text(FreightCatalog.cargoLabel(c))),
+                    ],
+                    onChanged: (c) => setState(() => _cargo = c),
                   ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _weight,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: '${l10n.translate('weightTonnes')} (${_vehicle.minCapacity}–${_vehicle.maxCapacity})',
+                    ),
+                    validator: (value) {
+                      final text = (value ?? '').trim();
+                      // Up to two decimals (FR-CO-2)
+                      if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(text)) return l10n.translate('weightDecimals');
+                      final weight = double.tryParse(text);
+                      if (weight == null || weight <= 0 || weight > _vehicle.maxCapacity) {
+                        return '${l10n.translate('weightRange')} ${_vehicle.maxCapacity} MT';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _dimensions,
+                    decoration: InputDecoration(
+                      labelText: l10n.translate('cargoDimensions'),
+                      hintText: l10n.translate('cargoDimensionsHint'),
+                    ),
+                    validator: (v) => (v ?? '').trim().length > 100 ? l10n.translate('dimensionsTooLong') : null,
+                  ),
+                ]),
+                SectionCard(title: l10n.translate('sectionDelivery'), children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.event_rounded),
+                    label: Text(_deliveryDate == null
+                        ? l10n.translate('expectedDelivery')
+                        : _deliveryDate!.toIso8601String().substring(0, 10)),
+                    onPressed: _pickDate,
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.alt_route_rounded),
+                    label: Text(l10n.translate('previewRoute')),
+                    onPressed: cargo.isLoading ? null : _preview,
+                  ),
+                  if (preview != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        '${preview.distanceKm.toStringAsFixed(0)} km · ${preview.durationMinutes ~/ 60} h ${preview.durationMinutes % 60} min'
+                        '${preview.isApproximate ? ' (${l10n.translate('approximate')})' : ''}',
+                        style: AppTypography.titleMedium(color: AppColors.primary),
+                      ),
+                    ),
+                  // Road route on the map before publishing (FR-CO-4, FR-RT-3)
+                  if (preview != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: RouteMap(
+                        pickupLat: _gpsLat ?? _pickupCity.lat,
+                        pickupLng: _gpsLng ?? _pickupCity.lng,
+                        dropoffLat: _dropLat ?? _dropoffCity.lat,
+                        dropoffLng: _dropLng ?? _dropoffCity.lng,
+                        polyline: preview.polyline,
+                      ),
+                    ),
+                ]),
+                if (cargo.error != null) ErrorBanner(message: cargo.error!),
+                FilledButton(
+                  onPressed: cargo.isLoading ? null : () => _submit(publish: true),
+                  child: BusyLabel(busy: cargo.isLoading, text: l10n.translate('publishRequisition')),
                 ),
-              const SizedBox(height: 16),
-              if (cargo.error != null) ErrorBanner(message: cargo.error!),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, AppShapes.dominantActionHeight),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: cargo.isLoading ? null : () => _submit(publish: false),
+                  child: Text(l10n.translate('saveDraft')),
                 ),
-                onPressed: cargo.isLoading ? null : () => _submit(publish: true),
-                child: Text(l10n.translate('publishRequisition')),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: cargo.isLoading ? null : () => _submit(publish: false),
-                child: Text(l10n.translate('saveDraft')),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

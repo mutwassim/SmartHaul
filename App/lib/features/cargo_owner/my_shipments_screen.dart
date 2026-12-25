@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/utils/money.dart';
 import '../../common/utils/dispose_later.dart';
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/shipment_card.dart';
@@ -60,10 +61,11 @@ class MyShipmentsScreen extends StatelessWidget {
       builder: (dialog) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           title: Text(l10n.translate('rateDriver')),
-          content: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          content: Wrap(alignment: WrapAlignment.center, children: [
             for (var i = 1; i <= 5; i++)
               IconButton(
-                icon: Icon(i <= score ? Icons.star : Icons.star_border, color: Colors.amber),
+                icon: Icon(i <= score ? Icons.star_rounded : Icons.star_border_rounded, size: 32, color: AppColors.amberFg),
+                tooltip: '$i / 5',
                 onPressed: () => setState(() => score = i),
               ),
           ]),
@@ -88,12 +90,13 @@ class MyShipmentsScreen extends StatelessWidget {
         builder: (context, setState) => AlertDialog(
           title: Text(l10n.translate('raiseComplaint')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            DropdownButton<String>(
+            DropdownButtonFormField<String>(
               value: category,
               isExpanded: true,
               items: [for (final c in _complaintCategories) DropdownMenuItem(value: c, child: Text(l10n.translate('complaint_$c')))],
               onChanged: (c) => setState(() => category = c!),
             ),
+            const SizedBox(height: 12),
             TextField(controller: description, maxLines: 3, decoration: InputDecoration(labelText: l10n.translate('complaintDescription'))),
           ]),
           actions: [
@@ -114,12 +117,15 @@ class MyShipmentsScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     Widget button(String key, VoidCallback onPressed) =>
         TextButton(onPressed: cargo.isLoading ? null : onPressed, child: Text(l10n.translate(key)));
+    // The step that moves this shipment on
+    Widget mainButton(String key, VoidCallback onPressed) =>
+        FilledButton(onPressed: cargo.isLoading ? null : onPressed, child: Text(l10n.translate(key)));
 
-    if (s.isDraft) return [button('publishDraft', () => cargo.publishDraft(s.id))];
+    if (s.isDraft) return [mainButton('publishDraft', () => cargo.publishDraft(s.id))];
     switch (s.status) {
       case ShipmentStatus.pending:
         return [
-          button('compareBids', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BidsComparisonScreen(shipmentId: s.id)))),
+          mainButton('compareBids', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BidsComparisonScreen(shipmentId: s.id)))),
           button('cancelShipment', () async {
             final reason = await _ask(context, l10n.translate('cancelShipment'), l10n.translate('cancelReason'),
                 note: l10n.translate('cancelPendingConsequence'));
@@ -139,10 +145,10 @@ class MyShipmentsScreen extends StatelessWidget {
           }),
         ];
       case ShipmentStatus.delivered:
-        return [button('confirmDelivery', () => cargo.confirmDelivery(s.id)), button('raiseComplaint', () => _complain(context, s))];
+        return [mainButton('confirmDelivery', () => cargo.confirmDelivery(s.id)), button('raiseComplaint', () => _complain(context, s))];
       case ShipmentStatus.completed:
         return [
-          button('rateDriver', () => _rate(context, s)),
+          mainButton('rateDriver', () => _rate(context, s)),
           button('repeatShipment', () => cargo.repeat(s.id)),
           button('raiseComplaint', () => _complain(context, s)),
         ];
@@ -176,7 +182,7 @@ class MyShipmentsScreen extends StatelessWidget {
       line(Icons.place, s.dropoffAddress),
       line(Icons.local_shipping, carrier),
       line(Icons.payments_outlined,
-          '${l10n.translate('agreedFare')}: ${s.agreedFare > 0 ? '${AppConstants.currencySymbol} ${s.agreedFare.toStringAsFixed(0)}' : '—'} · $payment'),
+          '${l10n.translate('agreedFare')}: ${s.agreedFare > 0 ? money(s.agreedFare) : '—'} · $payment'),
     ]);
   }
 
@@ -202,19 +208,24 @@ class MyShipmentsScreen extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           if (cargo.error != null) ErrorBanner(message: cargo.error!, onRetry: cargo.load),
-          if (cargo.shipments.isEmpty && !cargo.isLoading)
+          if (cargo.shipments.isEmpty && !cargo.isLoading && cargo.error == null)
             Center(child: EmptyState(image: 'empty-history.png', message: l10n.translate('noShipmentsYet'))),
           if (cargo.shipments.isNotEmpty && shown.isEmpty && !cargo.isLoading)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(child: Text(l10n.translate('noShipmentsInFilter'), textAlign: TextAlign.center)),
-            ),
+            Center(child: EmptyState(image: 'empty-loads.png', message: l10n.translate('noShipmentsInFilter'))),
+          if (cargo.shipments.isEmpty && cargo.isLoading)
+            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
           for (final shipment in shown)
             ShipmentCard(
               shipment: shipment,
               footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 _details(context, shipment),
-                Wrap(alignment: WrapAlignment.end, children: _actions(context, shipment, cargo)),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: _actions(context, shipment, cargo),
+                ),
               ]),
             ),
         ],
