@@ -23,7 +23,7 @@ const DISPUTE_LABEL: Record<string, string> = {
 const rs = (n: number | undefined) => `Rs. ${(n ?? 0).toLocaleString()}`;
 
 export default function FleetPaymentsPage() {
-  const { isRTL } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -89,7 +89,7 @@ export default function FleetPaymentsPage() {
         amountReceived: Number(newAmountReceived),
       });
 
-      setSuccessMsg(`Payment for shipment ${activePayment.shipment?.shipmentNumber || activePayment.id} updated.`);
+      setSuccessMsg(t('Payment for shipment {0} updated.', [activePayment.shipment?.shipmentNumber || activePayment.id]));
       setActivePayment(null);
       await fetchPayments();
     } catch (err) {
@@ -143,7 +143,7 @@ export default function FleetPaymentsPage() {
       render: (p) => (
         <div>
           <div className="cell-main num">{p.shipment?.shipmentNumber || p.shipmentId.slice(0, 8)}</div>
-          {p.shipment?.cargoType && <div className="cell-sub">{humanise(p.shipment.cargoType)}</div>}
+          {p.shipment?.cargoType && <div className="cell-sub">{t(humanise(p.shipment.cargoType))}</div>}
         </div>
       ),
     },
@@ -175,13 +175,13 @@ export default function FleetPaymentsPage() {
             <StatusBadge status={p.status} size="sm" />
             {p.isFrozen && (
               <span className="tag tag-red">
-                <Lock size={13} aria-hidden="true" /> Frozen
+                <Lock size={13} aria-hidden="true" />{' '}{t('Frozen')}
               </span>
             )}
           </div>
           {p.dispute && (
             <span className="cell-sub">
-              Dispute {p.dispute.referenceCode}: {DISPUTE_LABEL[p.dispute.status] || p.dispute.status}
+              {t('Dispute')}{' '}{p.dispute.referenceCode}: {t(DISPUTE_LABEL[p.dispute.status] || p.dispute.status)}
             </span>
           )}
         </div>
@@ -203,11 +203,11 @@ export default function FleetPaymentsPage() {
             className="btn btn-primary btn-sm"
           >
             <Edit3 size={16} aria-hidden="true" />
-            Update
+            {t('Update')}
           </button>
           <button type="button" onClick={() => openHistory(p)} className="btn btn-secondary btn-sm">
             <History size={16} aria-hidden="true" />
-            History
+            {t('History')}
           </button>
           {!p.isFrozen && p.status !== 'PAID' && (
             <button
@@ -220,7 +220,7 @@ export default function FleetPaymentsPage() {
               className="btn btn-danger-soft btn-sm"
             >
               <ShieldAlert size={16} aria-hidden="true" />
-              Dispute
+              {t('Dispute')}
             </button>
           )}
         </div>
@@ -281,13 +281,13 @@ export default function FleetPaymentsPage() {
       </div>
 
       {/* Filter Tabs */}
-      <div className="segmented" role="group" aria-label="Filter by payment status" style={{ alignSelf: 'flex-start' }}>
+      <div className="segmented" role="group" aria-label={t('Filter by payment status')} style={{ alignSelf: 'flex-start' }}>
         {[
-          { id: 'ALL', label: 'All' },
-          { id: 'PENDING', label: 'Pending' },
-          { id: 'PARTIAL', label: 'Partial' },
-          { id: 'PAID', label: 'Paid' },
-          { id: 'FROZEN', label: 'Frozen by dispute' },
+          { id: 'ALL', label: t('All') },
+          { id: 'PENDING', label: t('Pending') },
+          { id: 'PARTIAL', label: t('Partial') },
+          { id: 'PAID', label: t('Paid') },
+          { id: 'FROZEN', label: t('Frozen by dispute') },
         ].map((tab) => (
           <button key={tab.id} type="button" aria-pressed={selectedStatus === tab.id} onClick={() => setSelectedStatus(tab.id)}>
             {tab.label}
@@ -304,7 +304,7 @@ export default function FleetPaymentsPage() {
         loading={loading}
         searchable={true}
         searchPlaceholder={isRTL ? 'شپمنٹ نمبر سے تلاش کریں...' : 'Search by shipment or cargo'}
-        emptyMessage="No payment records match this filter."
+        emptyMessage={t('No payment records match this filter.')}
         emptyImage="/images/empty-history.png"
       />
 
@@ -317,17 +317,17 @@ export default function FleetPaymentsPage() {
         <form onSubmit={handleUpdatePayment} className="form-stack">
           <dl className="facts">
             <div>
-              <dt>Shipment</dt>
+              <dt>{t('Shipment')}</dt>
               <dd className="num">{activePayment?.shipment?.shipmentNumber}</dd>
             </div>
             <div>
-              <dt>Agreed fare</dt>
+              <dt>{t('Agreed fare')}</dt>
               <dd className="num">{rs(activePayment?.agreedFare)}</dd>
             </div>
           </dl>
 
           <div>
-            <label className="form-label" htmlFor="settlement-status">Status</label>
+            <label className="form-label" htmlFor="settlement-status">{t('Status')}</label>
             <select
               id="settlement-status"
               value={newStatus}
@@ -341,13 +341,13 @@ export default function FleetPaymentsPage() {
               className="form-select"
               required
             >
-              <option value="PARTIAL">Partial: some of the fare received</option>
-              <option value="PAID">Paid: the full fare received</option>
+              <option value="PARTIAL">{t('Partial: some of the fare received')}</option>
+              <option value="PAID">{t('Paid: the full fare received')}</option>
             </select>
           </div>
 
           <div>
-            <label className="form-label" htmlFor="amount-collected-to-date">Total received so far (PKR)</label>
+            <label className="form-label" htmlFor="amount-collected-to-date">{t('Total received so far (PKR)')}</label>
             <input
               id="amount-collected-to-date"
               type="number"
@@ -360,7 +360,7 @@ export default function FleetPaymentsPage() {
             />
           </div>
 
-          {error && <p className="field-error" role="alert">{error}</p>}
+          {error && <p className="field-error" role="alert">{t(error)}</p>}
 
           <div className="modal-actions">
             <button
@@ -368,14 +368,14 @@ export default function FleetPaymentsPage() {
               onClick={() => setActivePayment(null)}
               className="btn btn-secondary"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="submit"
               disabled={actionLoading} aria-busy={actionLoading}
               className="btn btn-primary"
             >
-              {actionLoading ? 'Saving…' : 'Save payment'}
+              {actionLoading ? t('Saving…') : t('Save payment')}
             </button>
           </div>
         </form>
@@ -390,23 +390,23 @@ export default function FleetPaymentsPage() {
         <form onSubmit={handleRaiseDispute} className="form-stack">
           <p className="note note-amber">
             <Lock size={20} aria-hidden="true" />
-            <span>This freezes the payment record straight away. A SmartHaul administrator will review it and tell both sides the decision.</span>
+            <span>{t('This freezes the payment record straight away. A SmartHaul administrator will review it and tell both sides the decision.')}</span>
           </p>
 
           <div>
-            <label className="form-label" htmlFor="reason-for-non-payment-dispute-d">What is wrong with this payment?</label>
+            <label className="form-label" htmlFor="reason-for-non-payment-dispute-d">{t('What is wrong with this payment?')}</label>
             <textarea
               id="reason-for-non-payment-dispute-d"
               rows={4}
               value={disputeReason}
               onChange={(e) => setDisputeReason(e.target.value)}
-              placeholder="e.g. The cargo was delivered on Monday but the balance has not been paid"
+              placeholder={t('e.g. The cargo was delivered on Monday but the balance has not been paid')}
               className="form-textarea"
               required
             />
           </div>
 
-          {error && <p className="field-error" role="alert">{error}</p>}
+          {error && <p className="field-error" role="alert">{t(error)}</p>}
 
           <div className="modal-actions">
             <button
@@ -414,14 +414,14 @@ export default function FleetPaymentsPage() {
               onClick={() => setDisputePayment(null)}
               className="btn btn-secondary"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="submit"
               disabled={actionLoading} aria-busy={actionLoading}
               className="btn btn-danger"
             >
-              {actionLoading ? 'Sending…' : 'Freeze and send dispute'}
+              {actionLoading ? t('Sending…') : t('Freeze and send dispute')}
             </button>
           </div>
         </form>
@@ -431,43 +431,43 @@ export default function FleetPaymentsPage() {
       <Modal
         isOpen={!!historyRecord}
         onClose={() => setHistoryRecord(null)}
-        title={`Payment history: ${historyRecord?.shipment?.shipmentNumber || ''}`}
+        title={t('Payment history: {0}', [historyRecord?.shipment?.shipmentNumber || ''])}
       >
         {historyRecord && (
           <div className="form-stack">
             <dl className="facts">
               <div className="span-all">
-                <dt>Route</dt>
+                <dt>{t('Route')}</dt>
                 <dd>{historyRecord.shipment?.pickupAddress} → {historyRecord.shipment?.dropoffAddress}</dd>
               </div>
               <div>
-                <dt>Agreed fare</dt>
+                <dt>{t('Agreed fare')}</dt>
                 <dd className="num">{rs(historyRecord.agreedFare)}</dd>
               </div>
               <div>
-                <dt>Received so far</dt>
+                <dt>{t('Received so far')}</dt>
                 <dd className="num">{rs(historyRecord.amountReceived)}</dd>
               </div>
               <div>
-                <dt>Status</dt>
+                <dt>{t('Status')}</dt>
                 <dd className="tags">
                   <StatusBadge status={historyRecord.status} size="sm" />
                   {historyRecord.isFrozen && (
-                    <span className="tag tag-red"><Lock size={13} aria-hidden="true" /> Frozen</span>
+                    <span className="tag tag-red"><Lock size={13} aria-hidden="true" />{' '}{t('Frozen')}</span>
                   )}
                 </dd>
               </div>
               <div>
-                <dt>Completed</dt>
+                <dt>{t('Completed')}</dt>
                 <dd>
-                  {historyRecord.shipment?.completedAt ? new Date(historyRecord.shipment.completedAt).toLocaleDateString() : 'Not completed yet'}
+                  {historyRecord.shipment?.completedAt ? new Date(historyRecord.shipment.completedAt).toLocaleDateString() : t('Not completed yet')}
                 </dd>
               </div>
               {historyRecord.dispute && (
                 <div className="span-all">
-                  <dt>Dispute {historyRecord.dispute.referenceCode}</dt>
+                  <dt>{t('Dispute')}{' '}{historyRecord.dispute.referenceCode}</dt>
                   <dd>
-                    {DISPUTE_LABEL[historyRecord.dispute.status] || historyRecord.dispute.status}
+                    {t(DISPUTE_LABEL[historyRecord.dispute.status] || historyRecord.dispute.status)}
                     {historyRecord.dispute.adminRemarks ? `: ${historyRecord.dispute.adminRemarks}` : ''}
                   </dd>
                 </div>
@@ -476,16 +476,16 @@ export default function FleetPaymentsPage() {
 
             {historyLoading ? (
               <div role="status">
-                <span className="sr-only">Loading history</span>
+                <span className="sr-only">{t('Loading history')}</span>
                 <div className="skeleton" aria-hidden="true" style={{ height: '72px' }} />
               </div>
             ) : !historyRecord.statusLogs || historyRecord.statusLogs.length === 0 ? (
-              <p className="quiet">No payment has been recorded yet.</p>
+              <p className="quiet">{t('No payment has been recorded yet.')}</p>
             ) : (
               <ul className="log">
                 {historyRecord.statusLogs.map((log) => (
                   <li key={log.id}>
-                    <strong className="num">{rs(log.amountReceived)}</strong> received to date · {humanise(log.previousStatus)} → {humanise(log.newStatus)}
+                    <strong className="num">{rs(log.amountReceived)}</strong>{' '}{t('received to date ·')}{' '}{t(humanise(log.previousStatus))} → {t(humanise(log.newStatus))}
                     {log.note && <span className="cell-sub">{log.note}</span>}
                     <time dateTime={log.timestamp}>
                       {new Date(log.timestamp).toLocaleString()}

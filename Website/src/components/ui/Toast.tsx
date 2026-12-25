@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 
 type Tone = 'success' | 'error';
@@ -10,6 +11,7 @@ const ToastContext = createContext<(message: string, tone?: Tone) => void>(() =>
 
 /** Short notices in the corner (replaces browser alert boxes). Success fades after 4 s, errors after 7 s. */
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useLanguage();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const next = useRef(1);
 
@@ -28,11 +30,11 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <ToastContext.Provider value={notify}>
       {children}
       <div className="toast-stack" aria-live="polite" aria-atomic="false">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.tone}`} role={t.tone === 'error' ? 'alert' : 'status'}>
-            {t.tone === 'error' ? <AlertCircle size={22} aria-hidden="true" /> : <CheckCircle2 size={22} aria-hidden="true" />}
-            <span style={{ flex: 1 }}>{t.message}</span>
-            <button type="button" className="toast-close" aria-label="Dismiss" onClick={() => dismiss(t.id)}>
+        {toasts.map((toast) => (
+          <div key={toast.id} className={`toast toast-${toast.tone}`} role={toast.tone === 'error' ? 'alert' : 'status'}>
+            {toast.tone === 'error' ? <AlertCircle size={22} aria-hidden="true" /> : <CheckCircle2 size={22} aria-hidden="true" />}
+            <span style={{ flex: 1 }}>{t(toast.message)}</span>
+            <button type="button" className="toast-close" aria-label={t('Dismiss')} onClick={() => dismiss(toast.id)}>
               <X size={18} aria-hidden="true" />
             </button>
           </div>

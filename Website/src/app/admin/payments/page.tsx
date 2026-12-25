@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
@@ -26,6 +27,7 @@ const rs = (n: number | undefined) => `Rs. ${(n ?? 0).toLocaleString()}`;
  * Disputes are decided, and records corrected or released, from the complaints page (FR-AD-11, FR-PM-5).
  */
 export default function AdminPaymentsPage() {
+  const { t } = useLanguage();
   const [records, setRecords] = useState<PaymentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -84,13 +86,13 @@ export default function AdminPaymentsPage() {
             <StatusBadge status={r.status} size="sm" />
             {r.isFrozen && (
               <span className="tag tag-red">
-                <Lock size={13} aria-hidden="true" /> Frozen
+                <Lock size={13} aria-hidden="true" />{' '}{t('Frozen')}
               </span>
             )}
           </div>
           {r.dispute && (
             <span className="cell-sub">
-              Dispute {r.dispute.referenceCode}: {DISPUTE_LABEL[r.dispute.status] || r.dispute.status}
+              {t('Dispute')}{' '}{r.dispute.referenceCode}: {t(DISPUTE_LABEL[r.dispute.status] || r.dispute.status)}
             </span>
           )}
         </div>
@@ -102,11 +104,11 @@ export default function AdminPaymentsPage() {
         <div className="row-actions">
           <button className="btn btn-secondary btn-sm" onClick={() => openHistory(r)}>
             <History size={16} aria-hidden="true" />
-            <span>History</span>
+            <span>{t('History')}</span>
           </button>
           {r.dispute && (r.dispute.status === 'PENDING' || r.dispute.status === 'UNDER_REVIEW') && (
             <Link href="/admin/complaints" className="btn btn-primary btn-sm">
-              Decide dispute
+              {t('Decide dispute')}
             </Link>
           )}
         </div>
@@ -117,17 +119,16 @@ export default function AdminPaymentsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
-        <h1 className="page-title">Payment records</h1>
+        <h1 className="page-title">{t('Payment records')}</h1>
         <p className="page-sub">
-          SmartHaul records payments made outside the platform. A dispute freezes a record until it is decided on the
-          complaints page.
+          {t('SmartHaul records payments made outside the platform. A dispute freezes a record until it is decided on the complaints page.')}
         </p>
       </div>
 
-      <div className="segmented" role="group" aria-label="Filter by payment status" style={{ alignSelf: 'flex-start' }}>
+      <div className="segmented" role="group" aria-label={t('Filter by payment status')} style={{ alignSelf: 'flex-start' }}>
         {(['ALL', 'PENDING', 'PARTIAL', 'PAID', 'FROZEN'] as const).map((f) => (
           <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {f === 'ALL' ? 'All' : f === 'FROZEN' ? 'Frozen by dispute' : f.charAt(0) + f.slice(1).toLowerCase()}
+            {f === 'ALL' ? t('All') : f === 'FROZEN' ? t('Frozen by dispute') : t(humanise(f))}
           </button>
         ))}
       </div>
@@ -138,48 +139,48 @@ export default function AdminPaymentsPage() {
         columns={columns}
         data={records}
         keyExtractor={(r) => r.id}
-        searchPlaceholder="Search payment records"
+        searchPlaceholder={t('Search payment records')}
         isLoading={loading}
-        emptyMessage="No payment records match this filter."
+        emptyMessage={t('No payment records match this filter.')}
         emptyImage="/images/empty-history.png"
       />
 
-      <Modal isOpen={!!historyRecord} onClose={() => setHistoryRecord(null)} title={`Payment history: ${historyRecord?.shipment?.shipmentNumber || ''}`}>
+      <Modal isOpen={!!historyRecord} onClose={() => setHistoryRecord(null)} title={t('Payment history: {0}', [historyRecord?.shipment?.shipmentNumber || ''])}>
         {historyRecord && (
           <div className="form-stack">
             <dl className="facts">
               <div className="span-all">
-                <dt>Route</dt>
+                <dt>{t('Route')}</dt>
                 <dd>{historyRecord.shipment?.pickupAddress} → {historyRecord.shipment?.dropoffAddress}</dd>
               </div>
               <div>
-                <dt>Agreed fare</dt>
+                <dt>{t('Agreed fare')}</dt>
                 <dd className="num">{rs(historyRecord.agreedFare)}</dd>
               </div>
               <div>
-                <dt>Received so far</dt>
+                <dt>{t('Received so far')}</dt>
                 <dd className="num">{rs(historyRecord.amountReceived)}</dd>
               </div>
               <div>
-                <dt>Status</dt>
+                <dt>{t('Status')}</dt>
                 <dd className="tags">
                   <StatusBadge status={historyRecord.status} size="sm" />
                   {historyRecord.isFrozen && (
-                    <span className="tag tag-red"><Lock size={13} aria-hidden="true" /> Frozen</span>
+                    <span className="tag tag-red"><Lock size={13} aria-hidden="true" />{' '}{t('Frozen')}</span>
                   )}
                 </dd>
               </div>
               <div>
-                <dt>Completed</dt>
+                <dt>{t('Completed')}</dt>
                 <dd>
-                  {historyRecord.shipment?.completedAt ? new Date(historyRecord.shipment.completedAt).toLocaleDateString() : 'Not completed yet'}
+                  {historyRecord.shipment?.completedAt ? new Date(historyRecord.shipment.completedAt).toLocaleDateString() : t('Not completed yet')}
                 </dd>
               </div>
               {historyRecord.dispute && (
                 <div className="span-all">
-                  <dt>Dispute {historyRecord.dispute.referenceCode}</dt>
+                  <dt>{t('Dispute')}{' '}{historyRecord.dispute.referenceCode}</dt>
                   <dd>
-                    {DISPUTE_LABEL[historyRecord.dispute.status] || historyRecord.dispute.status}
+                    {t(DISPUTE_LABEL[historyRecord.dispute.status] || historyRecord.dispute.status)}
                     {historyRecord.dispute.adminRemarks ? `: ${historyRecord.dispute.adminRemarks}` : ''}
                   </dd>
                 </div>
@@ -188,16 +189,16 @@ export default function AdminPaymentsPage() {
 
             {historyLoading ? (
               <div role="status">
-                <span className="sr-only">Loading history</span>
+                <span className="sr-only">{t('Loading history')}</span>
                 <div className="skeleton" aria-hidden="true" style={{ height: '72px' }} />
               </div>
             ) : !historyRecord.statusLogs || historyRecord.statusLogs.length === 0 ? (
-              <p className="quiet">No payment has been recorded yet.</p>
+              <p className="quiet">{t('No payment has been recorded yet.')}</p>
             ) : (
               <ul className="log">
                 {historyRecord.statusLogs.map((log) => (
                   <li key={log.id}>
-                    <strong className="num">{rs(log.amountReceived)}</strong> received to date · {humanise(log.previousStatus)} → {humanise(log.newStatus)}
+                    <strong className="num">{rs(log.amountReceived)}</strong>{' '}{t('received to date ·')}{' '}{t(humanise(log.previousStatus))} → {t(humanise(log.newStatus))}
                     {log.note && <span className="cell-sub">{log.note}</span>}
                     <time dateTime={log.timestamp}>
                       {new Date(log.timestamp).toLocaleString()}

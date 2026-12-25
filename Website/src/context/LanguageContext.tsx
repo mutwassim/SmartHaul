@@ -1,13 +1,15 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { PORTAL_UR } from './portalUrdu';
 
 type Language = 'EN' | 'UR';
 
 interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
-  t: (key: string) => string;
+  /** Text in the current language. {0}, {1}… in the text are filled from `values`. */
+  t: (key: string, values?: (string | number)[]) => string;
   isRTL: boolean;
 }
 
@@ -76,7 +78,7 @@ const translations: Record<Language, Record<string, string>> = {
     fleet: 'فلیٹ مینجمنٹ',
     vehicles: 'گاڑیاں',
     drivers: 'ڈرائیورز',
-    bids: 'موزوں بولیاں',
+    bids: 'موزوں لوڈز',
     assignments: 'گاڑی و ڈرائیور تعیناتی',
     live_map: 'لائیو نقشہ',
     payments: 'ادائیگیاں',
@@ -138,8 +140,9 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     document.documentElement.lang = lang.toLowerCase();
   };
 
-  const t = (key: string): string => {
-    return translations[language][key] || key;
+  const t = (key: string, values?: (string | number)[]): string => {
+    const text = translations[language][key] || (language === 'UR' ? PORTAL_UR[key] : undefined) || key;
+    return values ? text.replace(/\{(\d+)\}/g, (_, n) => String(values[Number(n)] ?? '')) : text;
   };
 
   const isRTL = language === 'UR';

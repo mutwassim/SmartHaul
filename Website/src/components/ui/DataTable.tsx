@@ -119,7 +119,7 @@ export function DataTable<T extends Record<string, any>>({
   return (
     <div className="card" style={{ padding: '20px' }}>
       {title && (
-        <h2 style={{ marginBottom: '14px', fontWeight: 800, fontSize: '1.25rem', color: 'var(--text)' }}>{title}</h2>
+        <h2 style={{ marginBottom: '14px', fontWeight: 800, fontSize: '1.25rem', color: 'var(--text)' }}>{t(title)}</h2>
       )}
 
       <div
@@ -163,8 +163,8 @@ export function DataTable<T extends Record<string, any>>({
         )}
 
         <p aria-live="polite" style={{ fontSize: '0.875rem', color: 'var(--text-meta)' }}>
-          Showing <strong style={{ color: 'var(--text)' }}>{paginatedData.length}</strong> of{' '}
-          <strong style={{ color: 'var(--text)' }}>{sortedData.length}</strong> records
+          {t('Showing')}{' '}<strong style={{ color: 'var(--text)' }}>{paginatedData.length}</strong>{' '}{t('of')}{' '}
+          <strong style={{ color: 'var(--text)' }}>{sortedData.length}</strong>{' '}{t('records')}
         </p>
       </div>
 
@@ -192,11 +192,11 @@ export function DataTable<T extends Record<string, any>>({
                       onClick={() => handleSort(idx)}
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', font: 'inherit', color: 'inherit', minHeight: '32px' }}
                     >
-                      {col.header}
+                      {t(col.header)}
                       <ArrowUpDown size={14} aria-hidden="true" />
                     </button>
                   ) : (
-                    col.header
+                    t(col.header)
                   )}
                 </th>
               ))}
@@ -236,10 +236,10 @@ export function DataTable<T extends Record<string, any>>({
                       <Inbox size={26} aria-hidden="true" />
                     </span>
                     )}
-                    <p style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text)' }}>{emptyMessage}</p>
+                    <p style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text)' }}>{t(emptyMessage)}</p>
                     {searchTerm && (
                       <button type="button" className="btn btn-secondary" onClick={() => setSearchTerm('')}>
-                        Clear search
+                        {t('Clear search')}
                       </button>
                     )}
                   </div>
@@ -249,7 +249,7 @@ export function DataTable<T extends Record<string, any>>({
               paginatedData.map((item) => (
                 <tr key={keyExtractor(item)} className="dt-row" style={{ borderTop: '1px solid var(--soft)' }}>
                   {columns.map((col, idx) => (
-                    <td key={idx} data-label={col.header} style={{ padding: '14px', fontSize: '0.9375rem' }}>
+                    <td key={idx} data-label={t(col.header)} className={col.header === 'Actions' ? 'dt-actions' : undefined} style={{ padding: '14px', fontSize: '0.9375rem' }}>
                       {renderCell(col, item)}
                     </td>
                   ))}
@@ -262,7 +262,7 @@ export function DataTable<T extends Record<string, any>>({
 
       {totalPages > 1 && (
         <nav
-          aria-label="Pages"
+          aria-label={t('Pages')}
           style={{
             display: 'flex',
             justifyContent: 'space-between',
@@ -279,12 +279,12 @@ export function DataTable<T extends Record<string, any>>({
             disabled={currentPage === 1}
             onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
           >
-            <ChevronLeft size={18} aria-hidden="true" />
-            <span>Previous</span>
+            <ChevronLeft size={18} aria-hidden="true" className="flip-rtl" />
+            <span>{t('Previous')}</span>
           </button>
 
           <span style={{ fontSize: '0.9375rem', color: 'var(--text-body)' }}>
-            Page {currentPage} of {totalPages}
+            {t('Page')}{' '}{currentPage}{' '}{t('of')}{' '}{totalPages}
           </span>
 
           <button
@@ -293,8 +293,8 @@ export function DataTable<T extends Record<string, any>>({
             disabled={currentPage === totalPages}
             onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
           >
-            <span>Next</span>
-            <ChevronRight size={18} aria-hidden="true" />
+            <span>{t('Next')}</span>
+            <ChevronRight className="flip-rtl" size={18} aria-hidden="true" />
           </button>
         </nav>
       )}

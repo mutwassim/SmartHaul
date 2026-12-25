@@ -71,7 +71,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' })
   const config = STATUS[status] ?? { tone: 'neutral' as Tone, icon: CircleDashed };
   const Icon = config.icon;
   const translated = t(status);
-  const label = translated === status ? humanise(status) : translated;
+  const label = translated === status ? t(humanise(status)) : translated;
 
   return (
     <span

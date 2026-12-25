@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -28,6 +29,7 @@ export const Modal: React.FC<ModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const { t } = useLanguage();
   const titleId = React.useId();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -73,7 +75,7 @@ export const Modal: React.FC<ModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('Close')}
             style={{
               width: '44px',
               height: '44px',

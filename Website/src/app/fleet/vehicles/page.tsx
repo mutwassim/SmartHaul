@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
@@ -12,6 +13,7 @@ import { useToast } from '../../../components/ui/Toast';
 import { ErrorBanner } from '../../../components/ui/States';
 
 export default function FleetVehiclesPage() {
+  const { t } = useLanguage();
   const notify = useToast();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -123,7 +125,7 @@ export default function FleetVehiclesPage() {
       sortable: true,
       render: (item) => (
         <span className="tag">
-          {humanise(item.vehicleType)}
+          {t(humanise(item.vehicleType))}
         </span>
       ),
     },
@@ -131,15 +133,15 @@ export default function FleetVehiclesPage() {
       header: 'Capacity',
       accessor: 'ratedCapacity',
       sortable: true,
-      render: (item) => <strong>{item.ratedCapacity} tonnes</strong>,
+      render: (item) => <strong>{item.ratedCapacity}{' '}{t('tonnes')}</strong>,
     },
     {
       header: 'Space left',
       accessor: 'remainingCapacity',
       sortable: true,
       render: (item) => (
-        <span title={`${item.assignedCargoTonnes ?? 0} t on active shipments`}>
-          {(item.remainingCapacity ?? item.ratedCapacity).toLocaleString()} tonnes
+        <span title={t('{0} t on active shipments', [item.assignedCargoTonnes ?? 0])}>
+          {(item.remainingCapacity ?? item.ratedCapacity).toLocaleString()}{' '}{t('tonnes')}
         </span>
       ),
     },
@@ -162,14 +164,14 @@ export default function FleetVehiclesPage() {
             ) : (
               <Wrench size={16} aria-hidden="true" />
             )}
-            <span>{item.availabilityStatus === 'UNDER_MAINTENANCE' ? 'Set available' : 'Maintenance'}</span>
+            <span>{item.availabilityStatus === 'UNDER_MAINTENANCE' ? t('Set available') : t('Maintenance')}</span>
           </button>
           <button
             type="button"
             className="btn btn-danger-soft btn-sm btn-icon"
             onClick={() => setVehicleToRemove(item)}
-            aria-label={`Remove ${item.registrationNumber}`}
-            title="Remove vehicle"
+            aria-label={t('Remove {0}', [item.registrationNumber])}
+            title={t('Remove vehicle')}
           >
             <Trash2 size={18} aria-hidden="true" />
           </button>
@@ -184,10 +186,10 @@ export default function FleetVehiclesPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h1 className="page-title">
-            Vehicles
+            {t('Vehicles')}
           </h1>
           <p className="page-sub">
-            Your fleet’s trucks. Loads are matched by body type, capacity and availability.
+            {t('Your fleet’s trucks. Loads are matched by body type, capacity and availability.')}
           </p>
         </div>
 
@@ -199,7 +201,7 @@ export default function FleetVehiclesPage() {
           }}
         >
           <PlusCircle size={18} aria-hidden="true" />
-          <span>Register vehicle</span>
+          <span>{t('Register vehicle')}</span>
         </button>
       </div>
 
@@ -207,9 +209,9 @@ export default function FleetVehiclesPage() {
         columns={columns}
         data={vehicles}
         keyExtractor={(item) => item.id}
-        searchPlaceholder="Search by model or registration"
+        searchPlaceholder={t('Search by model or registration')}
         isLoading={isLoading}
-        emptyMessage="No vehicles yet. Register your first one to start seeing loads."
+        emptyMessage={t('No vehicles yet. Register your first one to start seeing loads.')}
         emptyImage="/images/empty-loads.png"
       />
 
@@ -217,17 +219,17 @@ export default function FleetVehiclesPage() {
       <Modal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
-        title="Register a vehicle"
+        title={t('Register a vehicle')}
         maxWidth="540px"
       >
         <form onSubmit={handleAddVehicle} className="form-stack">
           <div>
-            <label className="form-label" htmlFor="vehicle-registration-number">Registration number</label>
+            <label className="form-label" htmlFor="vehicle-registration-number">{t('Registration number')}</label>
             <input
               id="vehicle-registration-number"
               type="text"
               required
-              placeholder="e.g. LES-2024-9988"
+              placeholder={t('e.g. LES-2024-9988')}
               className="form-input"
               value={registrationNumber}
               onChange={(e) => setRegistrationNumber(e.target.value)}
@@ -236,19 +238,19 @@ export default function FleetVehiclesPage() {
 
           <div className="form-grid">
             <div>
-              <label className="form-label" htmlFor="vehicle-make-model">Make and model</label>
+              <label className="form-label" htmlFor="vehicle-make-model">{t('Make and model')}</label>
               <input
                 id="vehicle-make-model"
                 type="text"
                 required
-                placeholder="e.g. Hino 500 Super Dolphin"
+                placeholder={t('e.g. Hino 500 Super Dolphin')}
                 className="form-input"
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
               />
             </div>
             <div>
-              <label className="form-label" htmlFor="manufacturing-year">Year</label>
+              <label className="form-label" htmlFor="manufacturing-year">{t('Year')}</label>
               <input
                 id="manufacturing-year"
                 type="number"
@@ -262,26 +264,26 @@ export default function FleetVehiclesPage() {
 
           <div className="form-grid">
             <div>
-              <label className="form-label" htmlFor="vehicle-body-type">Body type</label>
+              <label className="form-label" htmlFor="vehicle-body-type">{t('Body type')}</label>
               <select
                 id="vehicle-body-type"
                 className="form-select"
                 value={vehicleType}
                 onChange={(e) => setVehicleType(e.target.value as VehicleType)}
               >
-                <option value="OPEN_BODY">Open-body truck (1–3t)</option>
-                <option value="MAZDA_MGV">Mazda / medium goods (3–8t)</option>
-                <option value="HEAVY_SIX_WHEELER">Heavy six wheeler (8–16t)</option>
-                <option value="HEAVY_TEN_TWELVE_WHEELER">Heavy ten/twelve wheeler (16–30t)</option>
-                <option value="TRAILER_FLATBED">Trailer, flatbed (20–40t)</option>
-                <option value="CONTAINER_MOUNTED">Container-mounted trailer (20–30t)</option>
-                <option value="REFRIGERATED">Refrigerated vehicle (1–15t)</option>
-                <option value="TANKER">Tanker (10–30t)</option>
-                <option value="DUMPER">Dumper (10–25t)</option>
+                <option value="OPEN_BODY">{t('Open-body truck (1–3t)')}</option>
+                <option value="MAZDA_MGV">{t('Mazda / medium goods (3–8t)')}</option>
+                <option value="HEAVY_SIX_WHEELER">{t('Heavy six wheeler (8–16t)')}</option>
+                <option value="HEAVY_TEN_TWELVE_WHEELER">{t('Heavy ten/twelve wheeler (16–30t)')}</option>
+                <option value="TRAILER_FLATBED">{t('Trailer, flatbed (20–40t)')}</option>
+                <option value="CONTAINER_MOUNTED">{t('Container-mounted trailer (20–30t)')}</option>
+                <option value="REFRIGERATED">{t('Refrigerated vehicle (1–15t)')}</option>
+                <option value="TANKER">{t('Tanker (10–30t)')}</option>
+                <option value="DUMPER">{t('Dumper (10–25t)')}</option>
               </select>
             </div>
             <div>
-              <label className="form-label" htmlFor="rated-load-capacity">Capacity (tonnes)</label>
+              <label className="form-label" htmlFor="rated-load-capacity">{t('Capacity (tonnes)')}</label>
               <input
                 id="rated-load-capacity"
                 type="number"
@@ -296,31 +298,30 @@ export default function FleetVehiclesPage() {
           </div>
 
           {formError && (
-            <p className="field-error" role="alert">{formError}</p>
+            <p className="field-error" role="alert">{t(formError)}</p>
           )}
 
           <div className="modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setIsAddModalOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="submit" className="btn btn-primary" disabled={isProcessing} aria-busy={isProcessing}>
-              Register vehicle
+              {t('Register vehicle')}
             </button>
           </div>
         </form>
       </Modal>
 
       {/* Confirm removal */}
-      <Modal isOpen={!!vehicleToRemove} onClose={() => setVehicleToRemove(null)} title="Remove this vehicle?" maxWidth="460px">
+      <Modal isOpen={!!vehicleToRemove} onClose={() => setVehicleToRemove(null)} title={t('Remove this vehicle?')} maxWidth="460px">
         {vehicleToRemove && (
           <div className="form-stack">
             <p>
-              <strong>{vehicleToRemove.model}</strong> <code className="plate">{vehicleToRemove.registrationNumber}</code> will leave
-              your fleet. You can add it again later.
+              <strong>{vehicleToRemove.model}</strong> <code className="plate">{vehicleToRemove.registrationNumber}</code>{' '}{t('will leave your fleet. You can add it again later.')}
             </p>
             <div className="modal-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setVehicleToRemove(null)}>
-                Keep vehicle
+                {t('Keep vehicle')}
               </button>
               <button
                 type="button"
@@ -329,7 +330,7 @@ export default function FleetVehiclesPage() {
                 aria-busy={isRemoving}
                 onClick={() => handleDeleteVehicle(vehicleToRemove.id)}
               >
-                Remove vehicle
+                {t('Remove vehicle')}
               </button>
             </div>
           </div>

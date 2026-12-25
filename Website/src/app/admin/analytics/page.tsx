@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { StatsCard } from '../../../components/ui/StatsCard';
 import { DataTable, Column } from '../../../components/ui/DataTable';
@@ -43,6 +44,7 @@ const utilisationColumns = <T extends Utilisation>(): Column<T>[] => [
 ];
 
 export default function AnalyticsPage() {
+  const { t } = useLanguage();
   const notify = useToast();
   const [summary, setSummary] = useState<any>(null);
   const [throughput, setThroughput] = useState<any>(null);
@@ -101,9 +103,9 @@ export default function AnalyticsPage() {
       header: 'Vehicle',
       render: (v) => (
         <div>
-          <strong>{v.model || 'Vehicle'}</strong>
+          <strong>{v.model || t('Vehicle')}</strong>
           <span className="cell-sub">
-            {humanise(v.vehicleType)}
+            {t(humanise(v.vehicleType))}
             {v.ownerName ? ` · ${v.ownerName}` : ''}
           </span>
         </div>
@@ -117,9 +119,9 @@ export default function AnalyticsPage() {
       header: 'Fleet',
       render: (f) => (
         <div>
-          <strong>{f.ownerName || 'Fleet'}</strong>
+          <strong>{f.ownerName || t('Fleet')}</strong>
           <span className="cell-sub">
-            {f.ownerRole === 'DRIVER' ? 'Owner-driver' : 'Fleet owner'} · {f.vehicleCount} vehicle{f.vehicleCount === 1 ? '' : 's'}
+            {f.ownerRole === 'DRIVER' ? t('Owner-driver') : t('Fleet owner')} · {f.vehicleCount}{' '}{t('vehicle')}{f.vehicleCount === 1 ? '' : 's'}
           </span>
         </div>
       ),
@@ -134,16 +136,16 @@ export default function AnalyticsPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 className="page-title">
-            Platform analytics & reporting
+            {t('Platform analytics & reporting')}
           </h1>
           <p className="page-sub">
-            Users and verification, corridor demand and vehicle utilisation. Reports are read-only.
+            {t('Users and verification, corridor demand and vehicle utilisation. Reports are read-only.')}
           </p>
         </div>
 
         <button className="btn btn-primary" onClick={handleExportCSV}>
           <Download size={18} aria-hidden="true" />
-          <span>Export shipments (CSV)</span>
+          <span>{t('Export shipments (CSV)')}</span>
         </button>
       </div>
 
@@ -151,21 +153,21 @@ export default function AnalyticsPage() {
 
       {/* Users, vehicles and verification (FR-AR-1) */}
       <div className="stat-grid stat-grid-3">
-        <StatsCard loading={isLoading && !summary} title="Cargo owners" value={users.cargoOwners ?? 0} icon={Users} color="blue" href="/admin/users" />
-        <StatsCard loading={isLoading && !summary} title="Drivers" value={users.drivers ?? 0} icon={UserCheck} color="cyan" href="/admin/users" />
-        <StatsCard loading={isLoading && !summary} title="Fleet owners" value={users.fleetOwners ?? 0} icon={Building2} color="purple" href="/admin/users" />
-        <StatsCard loading={isLoading && !summary} title="Vehicles" value={summary?.vehicles?.total ?? 0} icon={Truck} color="emerald" />
+        <StatsCard loading={isLoading && !summary} title={t('Cargo owners')} value={users.cargoOwners ?? 0} icon={Users} color="blue" href="/admin/users" />
+        <StatsCard loading={isLoading && !summary} title={t('Drivers')} value={users.drivers ?? 0} icon={UserCheck} color="cyan" href="/admin/users" />
+        <StatsCard loading={isLoading && !summary} title={t('Fleet owners')} value={users.fleetOwners ?? 0} icon={Building2} color="purple" href="/admin/users" />
+        <StatsCard loading={isLoading && !summary} title={t('Vehicles')} value={summary?.vehicles?.total ?? 0} icon={Truck} color="emerald" />
         <StatsCard loading={isLoading && !summary}
-          title="Accounts awaiting verification"
+          title={t('Accounts awaiting verification')}
           value={users.pendingVerifications ?? 0}
           icon={FileCheck}
           color="amber"
           href="/admin/verifications"
         />
         <StatsCard loading={isLoading && !summary}
-          title="Verification documents"
+          title={t('Verification documents')}
           value={throughput?.total ?? 0}
-          subtitle={`${throughput?.pending ?? 0} pending · ${throughput?.approved ?? 0} approved · ${throughput?.rejected ?? 0} rejected`}
+          subtitle={t('{0} pending · {1} approved · {2} rejected', [throughput?.pending ?? 0, throughput?.approved ?? 0, throughput?.rejected ?? 0])}
           icon={FileCheck}
           color="rose"
         />
@@ -174,22 +176,22 @@ export default function AnalyticsPage() {
       {/* Reporting period (FR-AR-3, FR-AR-6) */}
       <div className="toolbar">
         <div className="toolbar-text">
-          <h2 className="section-title">Reporting period</h2>
+          <h2 className="section-title">{t('Reporting period')}</h2>
           <p className="panel-sub">
-            Applies to corridor demand, vehicle utilisation and payment records. Leave empty for all time.
+            {t('Applies to corridor demand, vehicle utilisation and payment records. Leave empty for all time.')}
           </p>
         </div>
         <label className="field">
-          <span className="form-label">From</span>
+          <span className="form-label">{t('From')}</span>
           <input className="form-input" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
         </label>
         <label className="field">
-          <span className="form-label">To</span>
+          <span className="form-label">{t('To')}</span>
           <input className="form-input" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
         </label>
         {(from || to) && (
           <button className="btn btn-secondary" onClick={() => { setFrom(''); setTo(''); }}>
-            Clear
+            {t('Clear')}
           </button>
         )}
       </div>
@@ -197,23 +199,23 @@ export default function AnalyticsPage() {
       {/* Payment records and settled amounts, as recorded by the parties (FR-PM-8) */}
       <div className="stat-grid">
         <StatsCard loading={isLoading && !summary}
-          title="Agreed fares"
+          title={t('Agreed fares')}
           value={`Rs. ${(payments?.agreedFarePKR ?? 0).toLocaleString()}`}
-          subtitle={`${payments?.recordCount ?? 0} payment records in period`}
+          subtitle={t('{0} payment records in period', [payments?.recordCount ?? 0])}
           icon={BarChart3}
           color="blue"
         />
         <StatsCard loading={isLoading && !summary}
-          title="Recorded as received"
+          title={t('Recorded as received')}
           value={`Rs. ${(payments?.recordedReceivedPKR ?? 0).toLocaleString()}`}
-          subtitle={`Outstanding Rs. ${(payments?.outstandingPKR ?? 0).toLocaleString()}`}
+          subtitle={t('Outstanding Rs. {0}', [(payments?.outstandingPKR ?? 0).toLocaleString()])}
           icon={TrendingDown}
           color="emerald"
         />
         <StatsCard loading={isLoading && !summary}
-          title="Payment status"
-          value={`${payments?.byStatus?.PAID ?? 0} paid`}
-          subtitle={`${payments?.byStatus?.PARTIAL ?? 0} partial · ${payments?.byStatus?.PENDING ?? 0} pending · ${payments?.frozenByDispute ?? 0} frozen by dispute`}
+          title={t('Payment status')}
+          value={t('{0} paid', [payments?.byStatus?.PAID ?? 0])}
+          subtitle={t('{0} partial · {1} pending · {2} frozen by dispute', [payments?.byStatus?.PARTIAL ?? 0, payments?.byStatus?.PENDING ?? 0, payments?.frozenByDispute ?? 0])}
           icon={FileCheck}
           color="amber"
         />
@@ -222,54 +224,54 @@ export default function AnalyticsPage() {
       {/* Utilisation totals (FR-AR-6) */}
       <div className="stat-grid">
         <StatsCard loading={isLoading && !summary}
-          title="Empty running share"
+          title={t('Empty running share')}
           value={`${emptyRunning?.emptyRunningPercentage ?? 0}%`}
-          subtitle={`${km(emptyRunning?.estimatedEmptyDistanceKm)} empty of ${km(emptyRunning?.estimatedTotalDistanceKm)}`}
+          subtitle={t('{0} empty of {1}', [km(emptyRunning?.estimatedEmptyDistanceKm), km(emptyRunning?.estimatedTotalDistanceKm)])}
           icon={TrendingDown}
           color="emerald"
         />
         <StatsCard loading={isLoading && !summary}
-          title="Completed trips in period"
+          title={t('Completed trips in period')}
           value={emptyRunning?.totalCompletedTrips ?? 0}
-          subtitle={`Loaded distance: ${km(emptyRunning?.totalLoadedDistanceKm)}`}
+          subtitle={t('Loaded distance: {0}', [km(emptyRunning?.totalLoadedDistanceKm)])}
           icon={BarChart3}
           color="blue"
         />
       </div>
       {emptyRunning?.basis && (
-        <p className="quiet" style={{ marginTop: '-14px' }}>{emptyRunning.basis}</p>
+        <p className="quiet" style={{ marginTop: '-14px' }}>{t(emptyRunning.basis)}</p>
       )}
 
       <DataTable
-        title="Utilisation by fleet"
+        title={t('Utilisation by fleet')}
         columns={fleetColumns}
         data={emptyRunning?.byFleet || []}
         keyExtractor={(f) => f.ownerId}
         searchable={false}
         isLoading={isLoading}
-        emptyMessage="No completed trips in this period."
+        emptyMessage={t('No completed trips in this period.')}
         emptyImage="/images/empty-history.png"
       />
 
       <DataTable
-        title="Utilisation by vehicle"
+        title={t('Utilisation by vehicle')}
         columns={vehicleColumns}
         data={emptyRunning?.byVehicle || []}
         keyExtractor={(v) => v.vehicleId}
         searchable={false}
         isLoading={isLoading}
-        emptyMessage="No completed trips in this period."
+        emptyMessage={t('No completed trips in this period.')}
         emptyImage="/images/empty-history.png"
       />
 
       {/* Corridor demand (FR-AR-3) */}
       <section className="card panel">
-        <h2 className="section-title">Busiest freight corridors</h2>
+        <h2 className="section-title">{t('Busiest freight corridors')}</h2>
 
         {isLoading ? (
           <div className="skeleton" aria-hidden="true" style={{ height: '120px' }} />
         ) : routeDemand.length === 0 ? (
-          <p className="quiet">No shipments in this period.</p>
+          <p className="quiet">{t('No shipments in this period.')}</p>
         ) : (
           <ol className="row-list">
             {routeDemand.slice(0, 15).map((route, idx) => (
@@ -280,7 +282,7 @@ export default function AnalyticsPage() {
                     {String(route.corridor).replace(' -> ', ' → ')}
                   </strong>
                   <span className="num">
-                    <strong>{route.shipmentCount}</strong> {route.shipmentCount === 1 ? 'shipment' : 'shipments'}
+                    <strong>{route.shipmentCount}</strong> {t(route.shipmentCount === 1 ? 'shipment' : 'shipments')}
                   </span>
                 </div>
                 <div className="meter" aria-hidden="true" style={{ marginTop: '10px', background: 'var(--line)' }}>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
@@ -17,6 +18,7 @@ const DOCUMENT_TYPES = [
 ];
 
 export default function FleetProfilePage() {
+  const { t } = useLanguage();
   const { user, refreshProfile } = useAuth();
 
   const [name, setName] = useState(user?.name || '');
@@ -95,9 +97,9 @@ export default function FleetProfilePage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '860px' }}>
       <div>
-        <h1 className="page-title">Fleet profile</h1>
+        <h1 className="page-title">{t('Fleet profile')}</h1>
         <p className="page-sub">
-          Your contact details and the documents we check before you can bid.
+          {t('Your contact details and the documents we check before you can bid.')}
         </p>
         {user && <StatusBadge status={user.accountStatus} />}
       </div>
@@ -105,59 +107,59 @@ export default function FleetProfilePage() {
       {user && user.accountStatus === 'PENDING' && (
         <div className="note note-amber">
           <ShieldAlert size={22} aria-hidden="true" />
-          <span>Upload your documents below. You can register vehicles and bid once an administrator verifies the account.</span>
+          <span>{t('Upload your documents below. You can register vehicles and bid once an administrator verifies the account.')}</span>
         </div>
       )}
 
       {message && (message.ok ? <SuccessBanner message={message.text} /> : <ErrorBanner message={message.text} />)}
 
       <form onSubmit={handleSave} className="card panel">
-        <h2 className="section-title">Contact and business details</h2>
+        <h2 className="section-title">{t('Contact and business details')}</h2>
         <div className="form-grid">
         <div>
-          <label className="form-label" htmlFor="name">Name</label>
+          <label className="form-label" htmlFor="name">{t('Name')}</label>
           <input
             id="name" className="form-input" value={name} onChange={(e) => setName(e.target.value)} required />
         </div>
         <div>
-          <label className="form-label" htmlFor="contact-number">Contact number</label>
+          <label className="form-label" htmlFor="contact-number">{t('Contact number')}</label>
           <input
             id="contact-number" className="form-input" value={phone} onChange={(e) => setPhone(e.target.value)} required />
         </div>
         <div>
-          <label className="form-label" htmlFor="fleet-business-name">Fleet or business name</label>
+          <label className="form-label" htmlFor="fleet-business-name">{t('Fleet or business name')}</label>
           <input
             id="fleet-business-name" className="form-input" value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
         </div>
         <div>
-          <label className="form-label" htmlFor="business-address">Business address</label>
+          <label className="form-label" htmlFor="business-address">{t('Business address')}</label>
           <input
             id="business-address" className="form-input" value={businessAddress} onChange={(e) => setBusinessAddress(e.target.value)} />
         </div>
         <div className="span-2">
-          <label className="form-label" htmlFor="service-area">Service area (cities, comma separated)</label>
+          <label className="form-label" htmlFor="service-area">{t('Service area (cities, comma separated)')}</label>
           <input
             id="service-area" className="form-input" value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} />
         </div>
         </div>
         <div className="modal-actions">
           <button type="submit" className="btn btn-primary" disabled={isSaving} aria-busy={isSaving}>
-            Save profile
+            {t('Save profile')}
           </button>
         </div>
       </form>
 
       <section className="card panel">
-        <h2 className="section-title">Verification documents</h2>
+        <h2 className="section-title">{t('Verification documents')}</h2>
 
         {documents.length === 0 ? (
-          <p className="quiet">No documents uploaded yet.</p>
+          <p className="quiet">{t('No documents uploaded yet.')}</p>
         ) : (
           <ul className="row-list">
             {documents.map((d) => (
               <li key={d.id} className="row-item">
                 <span>
-                  <strong>{humanise(d.documentType)}</strong>
+                  <strong>{t(humanise(d.documentType))}</strong>
                   {d.verificationStatus === 'REJECTED' && d.rejectionReason && (
                     <span className="cell-sub" style={{ color: 'var(--error)' }}>{d.rejectionReason}</span>
                   )}
@@ -170,29 +172,29 @@ export default function FleetProfilePage() {
 
         <form onSubmit={handleUpload} className="form-grid section-block">
           <div>
-            <label className="form-label" htmlFor="document-type">Document type</label>
+            <label className="form-label" htmlFor="document-type">{t('Document type')}</label>
             <select
               id="document-type" className="form-select" value={documentType} onChange={(e) => setDocumentType(e.target.value)}>
               {DOCUMENT_TYPES.map((d) => (
                 <option key={d.value} value={d.value}>
-                  {d.label}
+                  {t(d.label)}
                 </option>
               ))}
             </select>
           </div>
           <div>
-            <label className="form-label" htmlFor="expiry-date">Expiry date (if any)</label>
+            <label className="form-label" htmlFor="expiry-date">{t('Expiry date (if any)')}</label>
             <input
               id="expiry-date" className="form-input" type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
           </div>
           <div className="span-2">
-            <label className="form-label" htmlFor="file">File (JPG or PNG, up to the size limit)</label>
+            <label className="form-label" htmlFor="file">{t('File (JPG or PNG, up to the size limit)')}</label>
             <input
               id="file" type="file" className="form-input" accept="image/jpeg,image/png" onChange={(e) => setFile(e.target.files?.[0] || null)} />
           </div>
           <div className="span-2 modal-actions">
             <button type="submit" className="btn btn-primary" disabled={!file || isUploading} aria-busy={isUploading}>
-              Upload document
+              {t('Upload document')}
             </button>
           </div>
         </form>

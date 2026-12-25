@@ -29,7 +29,7 @@ interface DriverPerformance {
 }
 
 export default function FleetReportsPage() {
-  const { isRTL } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const [utilizationData, setUtilizationData] = useState<VehicleUtilization[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [driverData, setDriverData] = useState<DriverPerformance[]>([]);
@@ -76,7 +76,7 @@ export default function FleetReportsPage() {
       render: (v) => (
         <div>
           <div className="cell-main">{v.model}</div>
-          <div className="cell-sub">{humanise(v.vehicleType)}</div>
+          <div className="cell-sub">{t(humanise(v.vehicleType))}</div>
         </div>
       ),
     },
@@ -145,10 +145,10 @@ export default function FleetReportsPage() {
               <Star size={16} fill="var(--saffron)" aria-hidden="true" />
               {d.avgRating?.toFixed(1) || '–'}
             </span>
-            <span className="cell-sub">{d.totalRatings} {d.totalRatings === 1 ? 'rating' : 'ratings'}</span>
+            <span className="cell-sub">{d.totalRatings} {t(d.totalRatings === 1 ? 'rating' : 'ratings')}</span>
           </div>
         ) : (
-          <span className="quiet">No ratings yet</span>
+          <span className="quiet">{t('No ratings yet')}</span>
         ),
     },
     {
@@ -158,7 +158,7 @@ export default function FleetReportsPage() {
       render: (d) => (
         <span className={`tag ${d.complaintsCount > 0 ? 'tag-red' : 'tag-green'}`}>
           {d.complaintsCount > 0 ? <ShieldAlert size={14} aria-hidden="true" /> : <CheckCircle2 size={14} aria-hidden="true" />}
-          {d.complaintsCount > 0 ? d.complaintsCount : 'None'}
+          {d.complaintsCount > 0 ? d.complaintsCount : t('None')}
         </span>
       ),
     },
@@ -235,7 +235,7 @@ export default function FleetReportsPage() {
           title={isRTL ? 'نمایاں ڈرائیور' : 'Highest-rated driver'}
           value={topDriver ? topDriver.name : '—'}
           icon={Star}
-          description={topDriver ? `${topDriver.avgRating?.toFixed(1)} / 5 (${topDriver.completedTrips} trips)` : 'No drivers yet'}
+          description={topDriver ? t('{0} / 5 ({1} trips)', [topDriver.avgRating?.toFixed(1), topDriver.completedTrips]) : t('No drivers yet')}
         />
         <StatsCard
           loading={loading}
@@ -247,7 +247,7 @@ export default function FleetReportsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="segmented" role="group" aria-label="Choose a report" style={{ alignSelf: 'flex-start' }}>
+      <div className="segmented" role="group" aria-label={t('Choose a report')} style={{ alignSelf: 'flex-start' }}>
         <button type="button" aria-pressed={activeTab === 'VEHICLES'} onClick={() => setActiveTab('VEHICLES')}>
           <Truck size={18} aria-hidden="true" />
           {isRTL ? 'گاڑیوں کا استعمال اور خالی مائلیج' : 'Vehicles'}
@@ -267,8 +267,8 @@ export default function FleetReportsPage() {
           keyExtractor={(v) => v.vehicleId}
           loading={loading}
           searchable={true}
-          searchPlaceholder="Search by model or type"
-          emptyMessage="No completed trips yet."
+          searchPlaceholder={t('Search by model or type')}
+          emptyMessage={t('No completed trips yet.')}
           emptyImage="/images/empty-history.png"
         />
       ) : (
@@ -279,8 +279,8 @@ export default function FleetReportsPage() {
           keyExtractor={(d) => d.driverId}
           loading={loading}
           searchable={true}
-          searchPlaceholder="Search by name"
-          emptyMessage="No driver results yet."
+          searchPlaceholder={t('Search by name')}
+          emptyMessage={t('No driver results yet.')}
           emptyImage="/images/empty-history.png"
         />
       )}

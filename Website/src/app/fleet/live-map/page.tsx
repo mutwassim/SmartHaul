@@ -48,7 +48,7 @@ const esc = (text: string) =>
   String(text ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export default function FleetLiveMapPage() {
-  const { isRTL } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const [trips, setTrips] = useState<LiveTripData[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
@@ -140,8 +140,8 @@ export default function FleetLiveMapPage() {
               iconSize: [12, 12],
               iconAnchor: [6, 6],
             });
-          markersRef.current[`pickup-${trip.tripId}`] = L.marker([s.pickupLat, s.pickupLng], { icon: end('#146b2e'), title: 'Pickup' }).addTo(map);
-          markersRef.current[`dropoff-${trip.tripId}`] = L.marker([s.dropoffLat, s.dropoffLng], { icon: end('#a61b1b'), title: 'Drop-off' }).addTo(map);
+          markersRef.current[`pickup-${trip.tripId}`] = L.marker([s.pickupLat, s.pickupLng], { icon: end('#146b2e'), title: t('Pickup') }).addTo(map);
+          markersRef.current[`dropoff-${trip.tripId}`] = L.marker([s.dropoffLat, s.dropoffLng], { icon: end('#a61b1b'), title: t('Drop-off') }).addTo(map);
           bounds.push([s.pickupLat, s.pickupLng], [s.dropoffLat, s.dropoffLng]);
         }
 
@@ -186,7 +186,7 @@ export default function FleetLiveMapPage() {
           <div style="font-family: inherit; min-width: 190px; font-size: 14px; line-height: 1.5; color: #4b4a43;">
             <div style="font-weight: 800; font-size: 16px; color: #111311;">${esc(trip.shipment.shipmentNumber)}</div>
             <div>${esc(trip.driver.name)}, ${esc(trip.vehicle.model)}</div>
-            <div>${esc(humanise(trip.shipment.status))}</div>
+            <div>${esc(t(humanise(trip.shipment.status)))}</div>
             <div style="color: ${trip.isInterrupted ? '#a61b1b' : '#146b2e'}; font-weight: 700;">
               ${trip.isInterrupted ? 'No signal for over 2 minutes' : 'Live position'}
             </div>
@@ -210,7 +210,9 @@ export default function FleetLiveMapPage() {
     return () => {
       isMounted = false;
     };
-  }, [trips]);
+    // t() only changes with the language, which isRTL already tracks
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trips, isRTL]);
 
   // Pan to selected trip
   const handleSelectTrip = (trip: LiveTripData) => {
@@ -227,7 +229,7 @@ export default function FleetLiveMapPage() {
     }
   };
 
-  const selectedTrip = trips.find((t) => t.tripId === selectedTripId);
+  const selectedTrip = trips.find((trip) => trip.tripId === selectedTripId);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -249,10 +251,10 @@ export default function FleetLiveMapPage() {
             type="button"
             onClick={() => setAutoRefresh(!autoRefresh)}
             className="btn btn-secondary"
-            aria-label={autoRefresh ? 'Pause automatic updates' : 'Resume automatic updates'}
+            aria-label={autoRefresh ? t('Pause automatic updates') : t('Resume automatic updates')}
           >
             {autoRefresh ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-            {autoRefresh ? 'Updating every 15 s' : 'Paused'}
+            {autoRefresh ? t('Updating every 15 s') : t('Paused')}
           </button>
 
           <button type="button" onClick={fetchLiveMapData} disabled={loading} className="btn btn-secondary">
@@ -286,8 +288,8 @@ export default function FleetLiveMapPage() {
               !loadError && (
                 <EmptyState
                   icon={Truck}
-                  title="No trucks on a trip"
-                  message="A truck appears here as soon as its driver starts a trip."
+                  title={t('No trucks on a trip')}
+                  message={t('A truck appears here as soon as its driver starts a trip.')}
                 />
               )
             ) : (
@@ -314,12 +316,12 @@ export default function FleetLiveMapPage() {
                   {trip.isInterrupted ? (
                     <span className="tag tag-red" style={{ alignSelf: 'flex-start' }}>
                       <AlertTriangle size={14} aria-hidden="true" />
-                      No signal for over 2 minutes
+                      {t('No signal for over 2 minutes')}
                     </span>
                   ) : (
                     <span className="tag tag-green" style={{ alignSelf: 'flex-start' }}>
                       <Navigation size={14} aria-hidden="true" />
-                      {trip.lastKnownPosition ? 'Live position' : 'Waiting for the first position'}
+                      {trip.lastKnownPosition ? t('Live position') : t('Waiting for the first position')}
                     </span>
                   )}
                 </button>
@@ -341,17 +343,17 @@ export default function FleetLiveMapPage() {
                 <StatusBadge status={selectedTrip.shipment.status} size="sm" />
               </div>
               <dl>
-                <dt>From</dt>
+                <dt>{t('From')}</dt>
                 <dd>{selectedTrip.shipment.pickupAddress}</dd>
-                <dt>To</dt>
+                <dt>{t('To')}</dt>
                 <dd>{selectedTrip.shipment.dropoffAddress}</dd>
-                <dt>Vehicle</dt>
-                <dd>{selectedTrip.vehicle.model} ({humanise(selectedTrip.vehicle.type)})</dd>
+                <dt>{t('Vehicle')}</dt>
+                <dd>{selectedTrip.vehicle.model} ({t(humanise(selectedTrip.vehicle.type))})</dd>
                 {selectedTrip.lastKnownPosition && (
                   <>
-                    <dt>Last seen</dt>
+                    <dt>{t('Last seen')}</dt>
                     <dd className="num">
-                      {new Date(selectedTrip.lastKnownPosition.recordedAt).toLocaleTimeString()} at{' '}
+                      {new Date(selectedTrip.lastKnownPosition.recordedAt).toLocaleTimeString()}{' '}{t('at')}{' '}
                       {selectedTrip.lastKnownPosition.latitude.toFixed(4)}, {selectedTrip.lastKnownPosition.longitude.toFixed(4)}
                     </dd>
                   </>

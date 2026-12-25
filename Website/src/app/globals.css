@@ -596,10 +596,10 @@ button {
 
 /* In a stacked row the actions get the full width */
 @media (max-width: 1100px) {
-  .dt td[data-label='Actions'] { display: block; padding-top: 10px !important; }
-  .dt td[data-label='Actions']::before { content: none; }
-  .dt td[data-label='Actions'] > .btn { width: 100%; }
-  .dt td[data-label='Actions'] .row-actions > .btn:not(.btn-icon) { flex: 1 1 auto; }
+  .dt td.dt-actions { display: block; padding-top: 10px !important; }
+  .dt td.dt-actions::before { content: none; }
+  .dt td.dt-actions > .btn { width: 100%; }
+  .dt td.dt-actions .row-actions > .btn:not(.btn-icon) { flex: 1 1 auto; }
   .dt td .tags { justify-content: flex-end; }
   .dt td .route-line { text-align: start; }
 }
@@ -781,8 +781,10 @@ input[type='file']::file-selector-button { min-height: 36px; margin-inline-end: 
 /* Tablets: a stacked row sets its details in two columns */
 @media (min-width: 641px) and (max-width: 1100px) {
   .dt tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; padding: 14px 0; }
-  .dt td.dt-full, .dt td[data-label='Actions'] { grid-column: 1 / -1; }
-  .dt td[data-label='Actions'] > .btn { width: auto; }
-  .dt td[data-label='Actions'] .row-actions > .btn:not(.btn-icon) { flex: none; }
-  .dt td[data-label='Actions'] { text-align: start; }
+  .dt td.dt-full, .dt td.dt-actions { grid-column: 1 / -1; }
+  .dt td.dt-actions > .btn { width: auto; }
+  .dt td.dt-actions .row-actions > .btn:not(.btn-icon) { flex: none; }
+  .dt td.dt-actions { text-align: start; }
 }
+
+[dir='rtl'] .flip-rtl { transform: scaleX(-1); }

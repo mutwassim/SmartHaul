@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { Modal } from '../../../components/ui/Modal';
@@ -11,6 +12,7 @@ import { useToast } from '../../../components/ui/Toast';
 import { ErrorBanner } from '../../../components/ui/States';
 
 export default function FleetBidsPage() {
+  const { t } = useLanguage();
   const notify = useToast();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -104,7 +106,7 @@ export default function FleetBidsPage() {
           {item.recommendation?.isReturnLoad && (
             <span className="tag tag-green" style={{ marginTop: '6px' }}>
               <Undo2 size={14} aria-hidden="true" />
-              Return load
+              {t('Return load')}
             </span>
           )}
         </div>
@@ -116,14 +118,14 @@ export default function FleetBidsPage() {
         <div>
           <div className="route-line">
             <span className="route-dot" aria-hidden="true" />
-            <span><span className="sr-only">Pickup: </span>{item.pickupAddress}</span>
+            <span><span className="sr-only">{t('Pickup:')}{' '}</span>{item.pickupAddress}</span>
           </div>
           <div className="route-line">
             <span className="route-dot is-end" aria-hidden="true" />
-            <span><span className="sr-only">Drop-off: </span>{item.dropoffAddress}</span>
+            <span><span className="sr-only">{t('Drop-off:')}{' '}</span>{item.dropoffAddress}</span>
           </div>
           <span className="cell-sub">
-            {item.distanceKm} km, about {Math.round(item.durationMinutes / 60)} h
+            {t('{0} km, about {1} h', [item.distanceKm, Math.round(item.durationMinutes / 60)])}
           </span>
         </div>
       ),
@@ -132,9 +134,9 @@ export default function FleetBidsPage() {
       header: 'Cargo',
       render: (item) => (
         <div>
-          <strong>{item.cargoWeight} tonnes</strong>
+          <strong>{item.cargoWeight}{' '}{t('tonnes')}</strong>
           <span className="cell-sub">
-            {humanise(item.cargoType)}
+            {t(humanise(item.cargoType))}
           </span>
         </div>
       ),
@@ -145,7 +147,7 @@ export default function FleetBidsPage() {
       sortable: true,
       render: (item) => (
         <span className="tag">
-          {humanise(item.requiredVehicleType)}
+          {t(humanise(item.requiredVehicleType))}
         </span>
       ),
     },
@@ -167,7 +169,7 @@ export default function FleetBidsPage() {
           onClick={() => handleOpenBidModal(item)}
         >
           <Gavel size={16} aria-hidden="true" />
-          <span>Place bid</span>
+          <span>{t('Place bid')}</span>
         </button>
       ),
     },
@@ -178,10 +180,10 @@ export default function FleetBidsPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchData(); }} />}
       <div>
         <h1 className="page-title">
-          Matched loads
+          {t('Matched loads')}
         </h1>
         <p className="page-sub">
-          Open loads that fit your vehicles by body type and capacity. Send your fare and the cargo owner compares bids.
+          {t('Open loads that fit your vehicles by body type and capacity. Send your fare and the cargo owner compares bids.')}
         </p>
       </div>
 
@@ -189,9 +191,9 @@ export default function FleetBidsPage() {
         columns={columns}
         data={shipments}
         keyExtractor={(item) => item.id}
-        searchPlaceholder="Search by route, cargo or vehicle"
+        searchPlaceholder={t('Search by route, cargo or vehicle')}
         isLoading={isLoading}
-        emptyMessage="No open loads match your vehicles right now."
+        emptyMessage={t('No open loads match your vehicles right now.')}
         emptyImage="/images/empty-loads.png"
       />
 
@@ -199,27 +201,27 @@ export default function FleetBidsPage() {
       <Modal
         isOpen={isBidModalOpen}
         onClose={() => setIsBidModalOpen(false)}
-        title={`Place bid: ${selectedShipment?.shipmentNumber || ''}`}
+        title={t('Place bid: {0}', [selectedShipment?.shipmentNumber || ''])}
         maxWidth="500px"
       >
         <form onSubmit={handleSubmitBid} className="form-stack">
           <dl className="facts">
             <div className="span-all">
-              <dt>Route</dt>
+              <dt>{t('Route')}</dt>
               <dd>{selectedShipment?.pickupAddress} → {selectedShipment?.dropoffAddress}</dd>
             </div>
             <div>
-              <dt>Load</dt>
-              <dd>{selectedShipment?.cargoWeight} tonnes, {humanise(selectedShipment?.cargoType).toLowerCase()}</dd>
+              <dt>{t('Load')}</dt>
+              <dd>{selectedShipment?.cargoWeight}{' '}{t('tonnes,')}{' '}{t(humanise(selectedShipment?.cargoType)).toLowerCase()}</dd>
             </div>
             <div>
-              <dt>Distance</dt>
+              <dt>{t('Distance')}</dt>
               <dd>{selectedShipment?.distanceKm} km</dd>
             </div>
           </dl>
 
           <div>
-            <label className="form-label" htmlFor="proposed-fare">Your fare (PKR)</label>
+            <label className="form-label" htmlFor="proposed-fare">{t('Your fare (PKR)')}</label>
             <input
               id="proposed-fare"
               type="number"
@@ -233,7 +235,7 @@ export default function FleetBidsPage() {
           </div>
 
           <div>
-            <label className="form-label" htmlFor="offered-vehicle">Vehicle</label>
+            <label className="form-label" htmlFor="offered-vehicle">{t('Vehicle')}</label>
             <select
               id="offered-vehicle"
               className="form-select"
@@ -242,14 +244,14 @@ export default function FleetBidsPage() {
             >
               {vehicles.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.registrationNumber}, {v.model} ({humanise(v.vehicleType)}, {v.ratedCapacity} t)
+                  {v.registrationNumber}, {v.model} ({t(humanise(v.vehicleType))}, {v.ratedCapacity} t)
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="form-label" htmlFor="estimated-delivery-arrival">Estimated delivery time</label>
+            <label className="form-label" htmlFor="estimated-delivery-arrival">{t('Estimated delivery time')}</label>
             <input
               id="estimated-delivery-arrival"
               type="datetime-local"
@@ -261,15 +263,15 @@ export default function FleetBidsPage() {
           </div>
 
           {formError && (
-            <p className="field-error" role="alert">{formError}</p>
+            <p className="field-error" role="alert">{t(formError)}</p>
           )}
 
           <div className="modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setIsBidModalOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="submit" className="btn btn-primary" disabled={isProcessing} aria-busy={isProcessing}>
-              Submit bid
+              {t('Submit bid')}
             </button>
           </div>
         </form>

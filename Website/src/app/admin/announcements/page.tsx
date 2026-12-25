@@ -27,7 +27,7 @@ interface AnnouncementLog {
 }
 
 export default function AdminAnnouncementsPage() {
-  const { isRTL } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const [title, setTitle] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [message, setMessage] = useState('');
@@ -71,7 +71,7 @@ export default function AdminAnnouncementsPage() {
         targetRole,
       });
 
-      setSuccessMsg(`Announcement sent to ${res.recipientCount} ${res.recipientCount === 1 ? 'person' : 'people'}.`);
+      setSuccessMsg(t(res.recipientCount === 1 ? 'Announcement sent to {0} person.' : 'Announcement sent to {0} people.', [res.recipientCount]));
       setTitle('');
       setMessage('');
       await fetchHistory();
@@ -89,10 +89,10 @@ export default function AdminAnnouncementsPage() {
       render: (log) => (
         <div>
           <div className="cell-main">
-            {log.newState?.title || 'Announcement'}
+            {log.newState?.title || t('Announcement')}
           </div>
           <div className="cell-sub">
-            {log.reason || 'Platform announcement'}
+            {log.reason || t('Platform announcement')}
           </div>
         </div>
       ),
@@ -104,7 +104,7 @@ export default function AdminAnnouncementsPage() {
         const role = log.newState?.targetRole || 'ALL';
         return (
           <span className="tag tag-saffron">
-            {role === 'ALL' ? 'Everyone' : `${humanise(role)}s`}
+            {role === 'ALL' ? t('Everyone') : t(`${humanise(role)}s`)}
           </span>
         );
       },
@@ -113,7 +113,7 @@ export default function AdminAnnouncementsPage() {
       header: 'Sent to',
       accessor: (log) => (
         <span className="num cell-main">
-          {log.newState?.recipientCount || 0} users
+          {log.newState?.recipientCount || 0}{' '}{t('users')}
         </span>
       ),
     },
@@ -121,7 +121,7 @@ export default function AdminAnnouncementsPage() {
       header: 'Sent by',
       accessor: (log) => (
         <div>
-          <div className="cell-main">{log.admin?.name || 'Administrator'}</div>
+          <div className="cell-main">{log.admin?.name || t('Administrator')}</div>
           <div className="cell-sub">{log.admin?.email}</div>
         </div>
       ),
@@ -171,7 +171,7 @@ export default function AdminAnnouncementsPage() {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. M-2 closed tonight because of fog"
+                placeholder={t('e.g. M-2 closed tonight because of fog')}
                 className="form-input"
                 required
               />
@@ -185,10 +185,10 @@ export default function AdminAnnouncementsPage() {
                 onChange={(e) => setTargetRole(e.target.value as any)}
                 className="form-select"
               >
-                <option value="ALL">Everyone</option>
-                <option value="CARGO_OWNER">Cargo owners only</option>
-                <option value="DRIVER">Drivers only</option>
-                <option value="FLEET_OWNER">Fleet owners only</option>
+                <option value="ALL">{t('Everyone')}</option>
+                <option value="CARGO_OWNER">{t('Cargo owners only')}</option>
+                <option value="DRIVER">{t('Drivers only')}</option>
+                <option value="FLEET_OWNER">{t('Fleet owners only')}</option>
               </select>
             </div>
           </div>
@@ -200,13 +200,13 @@ export default function AdminAnnouncementsPage() {
               rows={4}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Say what is happening, when, and what people should do."
+              placeholder={t('Say what is happening, when, and what people should do.')}
               className="form-textarea"
               required
             />
           </div>
 
-          {error && <p className="field-error" role="alert">{error}</p>}
+          {error && <p className="field-error" role="alert">{t(error)}</p>}
 
           <div className="modal-actions">
             <button
@@ -215,7 +215,7 @@ export default function AdminAnnouncementsPage() {
               className="btn btn-primary"
             >
               {!loading && <Send size={18} aria-hidden="true" />}
-              {loading ? 'Sending…' : 'Send announcement'}
+              {loading ? t('Sending…') : t('Send announcement')}
             </button>
           </div>
         </form>
@@ -229,8 +229,8 @@ export default function AdminAnnouncementsPage() {
         keyExtractor={(l) => l.id}
         loading={historyLoading}
         searchable={true}
-        searchPlaceholder="Search past announcements"
-        emptyMessage="No announcements sent yet."
+        searchPlaceholder={t('Search past announcements')}
+        emptyMessage={t('No announcements sent yet.')}
         emptyImage="/images/empty-notifications.png"
       />
     </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
@@ -36,6 +37,7 @@ export const StatsCard: React.FC<StatsCardProps> = ({
   href,
   loading = false,
 }) => {
+  const { t } = useLanguage();
   const tone = TONE[color];
   const subText = subtitle || description;
 
@@ -63,7 +65,7 @@ export const StatsCard: React.FC<StatsCardProps> = ({
       </span>
       {href && (
         <span className="stat-more">
-          View details <ArrowRight size={16} aria-hidden="true" />
+          {t('View details')}{' '}<ArrowRight size={16} aria-hidden="true" />
         </span>
       )}
     </div>

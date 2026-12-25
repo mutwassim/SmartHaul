@@ -68,8 +68,8 @@ export const Sidebar: React.FC = () => {
   const navItems = isAdmin ? adminNavItems : fleetNavItems;
 
   return (
-    <aside className="portal-nav" aria-label={isAdmin ? 'Administration' : 'Fleet'}>
-      <p className="portal-nav-heading">{isAdmin ? 'Administration' : 'Fleet operations'}</p>
+    <aside className="portal-nav" aria-label={isAdmin ? t('Administration') : t('Fleet')}>
+      <p className="portal-nav-heading">{isAdmin ? t('Administration') : t('Fleet operations')}</p>
 
       <nav ref={listRef} className="portal-nav-list">
         {navItems.map((item) => {

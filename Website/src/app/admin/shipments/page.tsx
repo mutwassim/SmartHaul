@@ -14,7 +14,7 @@ import { friendlyError, humanise } from '../../../utils/messages';
 import { Package, Truck, Clock, AlertTriangle, Eye, CheckCircle2, ShieldAlert, RefreshCw } from 'lucide-react';
 
 export default function AdminShipmentsPage() {
-  const { isRTL } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
@@ -113,7 +113,7 @@ export default function AdminShipmentsPage() {
       render: (s) => (
         <div>
           <div className="cell-main num">{s.shipmentNumber}</div>
-          <div className="cell-sub">Created {new Date(s.createdAt).toLocaleDateString()}</div>
+          <div className="cell-sub">{t('Created')}{' '}{new Date(s.createdAt).toLocaleDateString()}</div>
         </div>
       ),
     },
@@ -123,14 +123,14 @@ export default function AdminShipmentsPage() {
         <div>
           <div className="route-line">
             <span className="route-dot" aria-hidden="true" />
-            <span><span className="sr-only">Pickup: </span>{s.pickupAddress}</span>
+            <span><span className="sr-only">{t('Pickup:')}{' '}</span>{s.pickupAddress}</span>
           </div>
           <div className="route-line">
             <span className="route-dot is-end" aria-hidden="true" />
-            <span><span className="sr-only">Drop-off: </span>{s.dropoffAddress}</span>
+            <span><span className="sr-only">{t('Drop-off:')}{' '}</span>{s.dropoffAddress}</span>
           </div>
           <div className="cell-sub">
-            {s.distanceKm} km, about {Math.round(s.durationMinutes / 60)} h
+            {t('{0} km, about {1} h', [s.distanceKm, Math.round(s.durationMinutes / 60)])}
           </div>
         </div>
       ),
@@ -139,9 +139,9 @@ export default function AdminShipmentsPage() {
       header: 'Cargo',
       render: (s) => (
         <div>
-          <div className="cell-main">{humanise(s.cargoType)}</div>
+          <div className="cell-main">{t(humanise(s.cargoType))}</div>
           <div className="cell-sub">
-            {s.cargoWeight} tonnes, {humanise(s.requiredVehicleType).toLowerCase()}
+            {s.cargoWeight}{' '}{t('tonnes,')}{' '}{t(humanise(s.requiredVehicleType)).toLowerCase()}
           </div>
         </div>
       ),
@@ -150,7 +150,7 @@ export default function AdminShipmentsPage() {
       header: 'Cargo owner',
       render: (s) => (
         <div>
-          <div className="cell-main">{s.cargoOwner?.name || 'Not recorded'}</div>
+          <div className="cell-main">{s.cargoOwner?.name || t('Not recorded')}</div>
           <div className="cell-sub num">{s.cargoOwner?.phone || ''}</div>
         </div>
       ),
@@ -165,13 +165,13 @@ export default function AdminShipmentsPage() {
           {(s as any).exceptionReasons?.map((r: string) => (
             <span key={r} className="tag tag-red">
               <AlertTriangle size={14} aria-hidden="true" />
-              {humanise(r)}
+              {t(humanise(r))}
             </span>
           ))}
           {!(s as any).exceptionReasons && s.complaints && s.complaints.length > 0 && (
             <span className="tag tag-red">
               <ShieldAlert size={14} aria-hidden="true" />
-              Disputed
+              {t('Disputed')}
             </span>
           )}
         </div>
@@ -182,7 +182,7 @@ export default function AdminShipmentsPage() {
       render: (s) => (
         <button type="button" onClick={() => setSelectedShipment(s)} className="btn btn-secondary btn-sm">
           <Eye size={16} aria-hidden="true" />
-          Inspect
+          {t('Inspect')}
         </button>
       ),
     },
@@ -246,15 +246,15 @@ export default function AdminShipmentsPage() {
 
       {/* Status filter and exceptions switch */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div className="segmented" role="group" aria-label="Filter by status">
+        <div className="segmented" role="group" aria-label={t('Filter by status')}>
           {[
-            { id: 'ALL', label: 'All' },
-            { id: 'PENDING', label: 'Pending' },
-            { id: 'BOOKED', label: 'Booked' },
-            { id: 'IN_TRANSIT', label: 'In transit' },
-            { id: 'DELIVERED', label: 'Delivered' },
-            { id: 'COMPLETED', label: 'Completed' },
-            { id: 'CANCELLED', label: 'Cancelled' },
+            { id: 'ALL', label: t('All') },
+            { id: 'PENDING', label: t('Pending') },
+            { id: 'BOOKED', label: t('Booked') },
+            { id: 'IN_TRANSIT', label: t('In transit') },
+            { id: 'DELIVERED', label: t('Delivered') },
+            { id: 'COMPLETED', label: t('Completed') },
+            { id: 'CANCELLED', label: t('Cancelled') },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -284,11 +284,11 @@ export default function AdminShipmentsPage() {
       {/* Directory filters (FR-AD-6) or cancelled window (FR-AD-8) */}
       {onlyExceptions ? (
         <div className="toolbar" style={{ alignItems: 'center' }}>
-          <span>Delayed and disputed shipments, and shipments cancelled in the last</span>
+          <span>{t('Delayed and disputed shipments, and shipments cancelled in the last')}</span>
           <input
             className="form-input"
             type="number"
-            aria-label="Length of the cancelled window"
+            aria-label={t('Length of the cancelled window')}
             min={1}
             max={3650}
             style={{ width: '96px' }}
@@ -297,14 +297,14 @@ export default function AdminShipmentsPage() {
           />
           <select
             className="form-select"
-            aria-label="Unit of the cancelled window"
+            aria-label={t('Unit of the cancelled window')}
             style={{ width: '130px' }}
             value={windowUnit}
             onChange={(e) => setWindowUnit(e.target.value as any)}
           >
-            <option value="days">days</option>
-            <option value="months">months</option>
-            <option value="years">years</option>
+            <option value="days">{t('days')}</option>
+            <option value="months">{t('months')}</option>
+            <option value="years">{t('years')}</option>
           </select>
         </div>
       ) : (
@@ -316,27 +316,27 @@ export default function AdminShipmentsPage() {
           }}
         >
           <label className="field">
-            <span className="form-label">Created from</span>
+            <span className="form-label">{t('Created from')}</span>
             <input className="form-input" type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
           </label>
           <label className="field">
-            <span className="form-label">Created to</span>
+            <span className="form-label">{t('Created to')}</span>
             <input className="form-input" type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
           </label>
           <label className="field">
-            <span className="form-label">Pickup region</span>
-            <input className="form-input" placeholder="e.g. Lahore" value={filters.pickup} onChange={(e) => setFilters({ ...filters, pickup: e.target.value })} />
+            <span className="form-label">{t('Pickup region')}</span>
+            <input className="form-input" placeholder={t('e.g. Lahore')} value={filters.pickup} onChange={(e) => setFilters({ ...filters, pickup: e.target.value })} />
           </label>
           <label className="field">
-            <span className="form-label">Drop-off region</span>
-            <input className="form-input" placeholder="e.g. Karachi" value={filters.dropoff} onChange={(e) => setFilters({ ...filters, dropoff: e.target.value })} />
+            <span className="form-label">{t('Drop-off region')}</span>
+            <input className="form-input" placeholder={t('e.g. Karachi')} value={filters.dropoff} onChange={(e) => setFilters({ ...filters, dropoff: e.target.value })} />
           </label>
           <label className="field">
-            <span className="form-label">Name or phone</span>
-            <input className="form-input" placeholder="Owner, driver or fleet" value={filters.party} onChange={(e) => setFilters({ ...filters, party: e.target.value })} />
+            <span className="form-label">{t('Name or phone')}</span>
+            <input className="form-input" placeholder={t('Owner, driver or fleet')} value={filters.party} onChange={(e) => setFilters({ ...filters, party: e.target.value })} />
           </label>
           <div className="row-actions">
-            <button type="submit" className="btn btn-primary">Apply</button>
+            <button type="submit" className="btn btn-primary">{t('Apply')}</button>
             <button
               type="button"
               className="btn btn-secondary"
@@ -346,7 +346,7 @@ export default function AdminShipmentsPage() {
                 setApplied(empty);
               }}
             >
-              Clear
+              {t('Clear')}
             </button>
           </div>
         </form>
@@ -354,14 +354,14 @@ export default function AdminShipmentsPage() {
 
       {/* Shipment Directory Table */}
       <DataTable
-        title={onlyExceptions ? 'Shipments that need attention' : 'All shipments'}
+        title={onlyExceptions ? t('Shipments that need attention') : t('All shipments')}
         data={shipments}
         columns={columns}
         keyExtractor={(s) => s.id}
         loading={loading}
         searchable={true}
-        searchPlaceholder="Search by number, cargo or address"
-        emptyMessage={onlyExceptions ? 'Nothing needs attention right now.' : 'No shipments match these filters.'}
+        searchPlaceholder={t('Search by number, cargo or address')}
+        emptyMessage={onlyExceptions ? t('Nothing needs attention right now.') : t('No shipments match these filters.')}
         emptyImage="/images/empty-loads.png"
       />
 
@@ -369,66 +369,66 @@ export default function AdminShipmentsPage() {
       <Modal
         isOpen={!!selectedShipment}
         onClose={() => setSelectedShipment(null)}
-        title={selectedShipment ? `Shipment ${selectedShipment.shipmentNumber}` : 'Shipment'}
+        title={selectedShipment ? t('Shipment {0}', [selectedShipment.shipmentNumber]) : t('Shipment')}
         maxWidth="760px"
       >
         {selectedShipment && (
           <div className="form-stack">
             <div className="panel-head">
               <StatusBadge status={selectedShipment.status} />
-              <span className="cell-sub" style={{ marginTop: 0 }}>Record ID: {selectedShipment.id}</span>
+              <span className="cell-sub" style={{ marginTop: 0 }}>{t('Record ID:')}{' '}{selectedShipment.id}</span>
             </div>
 
             <dl className="facts">
               <div className="span-all">
-                <dt>Pickup</dt>
+                <dt>{t('Pickup')}</dt>
                 <dd>{selectedShipment.pickupAddress}</dd>
               </div>
               <div className="span-all">
-                <dt>Drop-off</dt>
+                <dt>{t('Drop-off')}</dt>
                 <dd>{selectedShipment.dropoffAddress}</dd>
               </div>
               <div>
-                <dt>Cargo</dt>
-                <dd>{humanise(selectedShipment.cargoType)}, {selectedShipment.cargoWeight} tonnes</dd>
+                <dt>{t('Cargo')}</dt>
+                <dd>{t(humanise(selectedShipment.cargoType))}, {selectedShipment.cargoWeight}{' '}{t('tonnes')}</dd>
               </div>
               <div>
-                <dt>Vehicle needed</dt>
-                <dd>{humanise(selectedShipment.requiredVehicleType)}</dd>
+                <dt>{t('Vehicle needed')}</dt>
+                <dd>{t(humanise(selectedShipment.requiredVehicleType))}</dd>
               </div>
               <div>
-                <dt>Distance and time</dt>
-                <dd>{selectedShipment.distanceKm} km, about {Math.round(selectedShipment.durationMinutes / 60)} h</dd>
+                <dt>{t('Distance and time')}</dt>
+                <dd>{t('{0} km, about {1} h', [selectedShipment.distanceKm, Math.round(selectedShipment.durationMinutes / 60)])}</dd>
               </div>
               <div>
-                <dt>Expected delivery</dt>
+                <dt>{t('Expected delivery')}</dt>
                 <dd>{new Date(selectedShipment.expectedDeliveryDate).toLocaleDateString()}</dd>
               </div>
               <div>
-                <dt>Cargo owner</dt>
+                <dt>{t('Cargo owner')}</dt>
                 <dd>
-                  {selectedShipment.cargoOwner?.name || 'Not recorded'}
+                  {selectedShipment.cargoOwner?.name || t('Not recorded')}
                   <span className="cell-sub num" style={{ fontWeight: 500 }}>
                     {selectedShipment.cargoOwner?.phone || selectedShipment.cargoOwner?.email}
                   </span>
                 </dd>
               </div>
               <div>
-                <dt>Driver and vehicle</dt>
+                <dt>{t('Driver and vehicle')}</dt>
                 {selectedShipment.trip?.driver ? (
                   <dd>
                     {selectedShipment.trip.driver.name}
                     <span className="cell-sub" style={{ fontWeight: 500 }}>
-                      {selectedShipment.trip.driver.phone} · {selectedShipment.trip.vehicle?.model || 'Vehicle assigned'}
+                      {selectedShipment.trip.driver.phone} · {selectedShipment.trip.vehicle?.model || t('Vehicle assigned')}
                     </span>
                   </dd>
                 ) : (
-                  <dd>No driver assigned yet</dd>
+                  <dd>{t('No driver assigned yet')}</dd>
                 )}
               </div>
               {selectedShipment.paymentRecord && (
                 <div>
-                  <dt>Agreed fare</dt>
+                  <dt>{t('Agreed fare')}</dt>
                   <dd className="tags" style={{ alignItems: 'center' }}>
                     <span className="num">Rs. {selectedShipment.paymentRecord.agreedFare.toLocaleString()}</span>
                     <StatusBadge status={selectedShipment.paymentRecord.status} size="sm" />
@@ -441,7 +441,7 @@ export default function AdminShipmentsPage() {
             {detailError && <ErrorBanner message={detailError} />}
             {!detail && !detailError && (
               <div role="status">
-                <span className="sr-only">Loading the full record</span>
+                <span className="sr-only">{t('Loading the full record')}</span>
                 <div className="skeleton" aria-hidden="true" style={{ height: '160px', borderRadius: '18px' }} />
               </div>
             )}
@@ -451,9 +451,9 @@ export default function AdminShipmentsPage() {
                 {detail.pickupLat != null && detail.dropoffLat != null && (
                   <section className="section-block">
                     <h3>
-                      Route
+                      {t('Route')}
                       {detail.distanceKm != null ? `, ${Math.round(detail.distanceKm)} km` : ''}
-                      {detail.isDistanceApproximate ? ' (approximate)' : ''}
+                      {detail.isDistanceApproximate ? ` ${t('(approximate)')}` : ''}
                     </h3>
                     <RouteMap
                       pickup={[detail.pickupLat, detail.pickupLng]}
@@ -466,46 +466,46 @@ export default function AdminShipmentsPage() {
 
                 {tracking && (
                   <section className="section-block">
-                    <h3>Live tracking</h3>
+                    <h3>{t('Live tracking')}</h3>
                     <p>
                       {tracking.latestPosition
-                        ? `Last seen at ${tracking.latestPosition.latitude.toFixed(5)}, ${tracking.latestPosition.longitude.toFixed(5)}, ${new Date(tracking.latestPosition.recordedAt).toLocaleString()}. About ${Math.round(tracking.remainingDistanceKm)} km to go.`
-                        : 'No position received yet.'}
+                        ? t('Last seen at {0}, {1}, {2}. About {3} km to go.', [tracking.latestPosition.latitude.toFixed(5), tracking.latestPosition.longitude.toFixed(5), new Date(tracking.latestPosition.recordedAt).toLocaleString(), Math.round(tracking.remainingDistanceKm)])
+                        : t('No position received yet.')}
                     </p>
                     {tracking.isInterrupted && (
                       <p className="tag tag-red" style={{ marginTop: '8px' }}>
-                        <AlertTriangle size={14} aria-hidden="true" /> Tracking unavailable
+                        <AlertTriangle size={14} aria-hidden="true" />{' '}{t('Tracking unavailable')}
                       </p>
                     )}
                   </section>
                 )}
 
                 <section className="section-block">
-                  <h3>Status history and trip log</h3>
+                  <h3>{t('Status history and trip log')}</h3>
                   {detail.trip?.statusLogs?.length ? (
                     <ul className="log">
                       {detail.trip.statusLogs.map((l: any) => (
                         <li key={l.id}>
-                          <strong>{humanise(l.status)}</strong>
+                          <strong>{t(humanise(l.status))}</strong>
                           {l.note ? `: ${l.note}` : ''}
                           <time dateTime={l.timestamp}>{new Date(l.timestamp).toLocaleString()}</time>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="quiet">No trip yet.</p>
+                    <p className="quiet">{t('No trip yet.')}</p>
                   )}
                 </section>
 
                 {detail.proofOfDelivery && (
                   <section className="section-block">
-                    <h3>Proof of delivery</h3>
+                    <h3>{t('Proof of delivery')}</h3>
                     {detail.proofOfDelivery.note && <p style={{ marginBottom: '10px' }}>{detail.proofOfDelivery.note}</p>}
                     <div className="thumbs">
                       {(detail.proofOfDelivery.signedUrls || []).map((u: string, i: number) => (
                         <a key={u} href={assetUrl(u)} target="_blank" rel="noopener noreferrer">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={assetUrl(u)} alt={`Proof of delivery ${i + 1}, opens in a new tab`} />
+                          <img src={assetUrl(u)} alt={t('Proof of delivery {0}, opens in a new tab', [i + 1])} />
                         </a>
                       ))}
                     </div>
@@ -514,17 +514,19 @@ export default function AdminShipmentsPage() {
 
                 {detail.paymentRecord && (
                   <section className="section-block">
-                    <h3>Payment record</h3>
+                    <h3>{t('Payment record')}</h3>
                     <p>
-                      Rs. {detail.paymentRecord.amountReceived.toLocaleString()} of Rs. {detail.paymentRecord.agreedFare.toLocaleString()}{' '}
-                      recorded as received ({humanise(detail.paymentRecord.status).toLowerCase()})
-                      {detail.paymentRecord.isFrozen ? '. Frozen by a dispute.' : '.'}
+                      {t('Rs. {0} of Rs. {1} recorded as received.', [
+                        detail.paymentRecord.amountReceived.toLocaleString(),
+                        detail.paymentRecord.agreedFare.toLocaleString(),
+                      ])}{' '}
+                      {detail.paymentRecord.isFrozen ? t('Frozen by a dispute.') : t(humanise(detail.paymentRecord.status))}
                     </p>
                     {detail.paymentRecord.statusLogs?.length > 0 && (
                       <ul className="log" style={{ marginTop: '12px' }}>
                         {detail.paymentRecord.statusLogs.map((l: any) => (
                           <li key={l.id}>
-                            <strong className="num">Rs. {l.amountReceived.toLocaleString()}</strong> · {humanise(l.previousStatus)} → {humanise(l.newStatus)}
+                            <strong className="num">Rs. {l.amountReceived.toLocaleString()}</strong> · {t(humanise(l.previousStatus))} → {t(humanise(l.newStatus))}
                             <time dateTime={l.timestamp}>{new Date(l.timestamp).toLocaleString()}</time>
                           </li>
                         ))}
@@ -535,12 +537,12 @@ export default function AdminShipmentsPage() {
 
                 {detail.complaints?.length > 0 && (
                   <section className="section-block">
-                    <h3>Complaints</h3>
+                    <h3>{t('Complaints')}</h3>
                     <ul className="row-list">
                       {detail.complaints.map((c: any) => (
                         <li key={c.id} className="row-item">
                           <span>
-                            <strong>{c.referenceCode}</strong> · {humanise(c.category)}
+                            <strong>{c.referenceCode}</strong> · {t(humanise(c.category))}
                           </span>
                           <StatusBadge status={c.status} size="sm" />
                         </li>
@@ -551,9 +553,9 @@ export default function AdminShipmentsPage() {
 
                 {messages && (
                   <section className="section-block">
-                    <h3>Messages (open complaint)</h3>
+                    <h3>{t('Messages (open complaint)')}</h3>
                     {messages.length === 0 ? (
-                      <p className="quiet">No messages.</p>
+                      <p className="quiet">{t('No messages.')}</p>
                     ) : (
                       <ul className="log">
                         {messages.map((m: any) => (
@@ -571,7 +573,7 @@ export default function AdminShipmentsPage() {
 
             <div className="modal-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setSelectedShipment(null)}>
-                Close
+                {t('Close')}
               </button>
             </div>
           </div>

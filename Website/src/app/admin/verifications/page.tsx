@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
@@ -25,6 +26,7 @@ interface VerificationQueueItem {
 }
 
 export default function VerificationsPage() {
+  const { t } = useLanguage();
   const notify = useToast();
   const [queue, setQueue] = useState<VerificationQueueItem[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -122,7 +124,7 @@ export default function VerificationsPage() {
       render: (item) => (
         <div className="num" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
           <Clock size={16} aria-hidden="true" />
-          <span>{item.elapsedWaitingHours} h ago</span>
+          <span>{item.elapsedWaitingHours}{' '}{t('h ago')}</span>
         </div>
       ),
     },
@@ -131,7 +133,7 @@ export default function VerificationsPage() {
       accessor: 'documentsCount',
       render: (item) => (
         <span className="tag">
-          {item.documentsCount} uploaded
+          {item.documentsCount}{' '}{t('uploaded')}
         </span>
       ),
     },
@@ -143,7 +145,7 @@ export default function VerificationsPage() {
           onClick={() => handleOpenReview(item)}
         >
           <Eye size={16} aria-hidden="true" />
-          <span>Review documents</span>
+          <span>{t('Review documents')}</span>
         </button>
       ),
     },
@@ -154,10 +156,10 @@ export default function VerificationsPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchQueue(); }} />}
       <div>
         <h1 className="page-title">
-          Verification queue
+          {t('Verification queue')}
         </h1>
         <p className="page-sub">
-          Check each person’s CNIC, licence and vehicle documents before they can bid.
+          {t('Check each person’s CNIC, licence and vehicle documents before they can bid.')}
         </p>
       </div>
 
@@ -165,9 +167,9 @@ export default function VerificationsPage() {
         columns={columns}
         data={queue}
         keyExtractor={(item) => item.id}
-        searchPlaceholder="Search applicant by name or email"
+        searchPlaceholder={t('Search applicant by name or email')}
         isLoading={isLoading}
-        emptyMessage="No one is waiting for verification."
+        emptyMessage={t('No one is waiting for verification.')}
         emptyImage="/images/verification-pending.png"
       />
 
@@ -175,7 +177,7 @@ export default function VerificationsPage() {
       <Modal
         isOpen={isReviewModalOpen}
         onClose={() => setIsReviewModalOpen(false)}
-        title={`Verify account: ${selectedUser?.name || ''}`}
+        title={t('Verify account: {0}', [selectedUser?.name || ''])}
         maxWidth="720px"
       >
         {selectedUser && (
@@ -183,41 +185,41 @@ export default function VerificationsPage() {
             {/* Applicant */}
             <dl className="facts">
               <div>
-                <dt>Role</dt>
-                <dd>{humanise(selectedUser.role)}</dd>
+                <dt>{t('Role')}</dt>
+                <dd>{t(humanise(selectedUser.role))}</dd>
               </div>
               <div>
-                <dt>Phone</dt>
+                <dt>{t('Phone')}</dt>
                 <dd className="num">{selectedUser.phone}</dd>
               </div>
               <div>
-                <dt>Email</dt>
+                <dt>{t('Email')}</dt>
                 <dd>{selectedUser.email}</dd>
               </div>
               <div>
-                <dt>Business name</dt>
-                <dd>{selectedUser.businessName || 'Individual owner'}</dd>
+                <dt>{t('Business name')}</dt>
+                <dd>{selectedUser.businessName || t('Individual owner')}</dd>
               </div>
             </dl>
 
             {/* Document Gallery (UI-23) */}
             <section>
-              <h3 style={{ fontSize: '1.0625rem', fontWeight: 800 }}>Uploaded documents</h3>
-              <p className="form-hint" style={{ marginTop: '2px', marginBottom: '12px' }}>Document links expire after 15 minutes.</p>
+              <h3 style={{ fontSize: '1.0625rem', fontWeight: 800 }}>{t('Uploaded documents')}</h3>
+              <p className="form-hint" style={{ marginTop: '2px', marginBottom: '12px' }}>{t('Document links expire after 15 minutes.')}</p>
 
               {userDocs.length === 0 ? (
-                <p className="quiet">No documents uploaded yet.</p>
+                <p className="quiet">{t('No documents uploaded yet.')}</p>
               ) : (
                 <ul className="row-list">
                   {userDocs.map((doc) => (
                     <li key={doc.id} className="row-item">
                       <div className="tags" style={{ alignItems: 'center' }}>
-                        <strong>{humanise(doc.documentType)}</strong>
+                        <strong>{t(humanise(doc.documentType))}</strong>
                         <StatusBadge status={doc.verificationStatus} size="sm" />
                       </div>
                       <button type="button" className="btn btn-dark btn-sm" onClick={() => setInspectingDoc(doc)}>
                         <Eye size={16} aria-hidden="true" />
-                        <span>Inspect image</span>
+                        <span>{t('Inspect image')}</span>
                       </button>
                     </li>
                   ))}
@@ -227,17 +229,17 @@ export default function VerificationsPage() {
 
             {/* Rejection Remarks Form */}
             <div>
-              <label className="form-label" htmlFor="rejection-reason">Rejection reason (required to reject)</label>
+              <label className="form-label" htmlFor="rejection-reason">{t('Rejection reason (required to reject)')}</label>
               <textarea
                 id="rejection-reason"
                 className="form-textarea"
                 rows={3}
-                placeholder="Say exactly what to fix, e.g. CNIC photo is blurry or the licence has expired"
+                placeholder={t('Say exactly what to fix, e.g. CNIC photo is blurry or the licence has expired')}
                 aria-invalid={!!actionError}
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
               />
-              {actionError && <p className="field-error" role="alert">{actionError}</p>}
+              {actionError && <p className="field-error" role="alert">{t(actionError)}</p>}
             </div>
 
             {/* Actions */}
@@ -249,7 +251,7 @@ export default function VerificationsPage() {
                 onClick={() => handleDecision('REJECTED')}
               >
                 <XCircle size={16} />
-                <span>Reject application</span>
+                <span>{t('Reject application')}</span>
               </button>
 
               <button
@@ -259,7 +261,7 @@ export default function VerificationsPage() {
                 onClick={() => handleDecision('APPROVED')}
               >
                 <CheckCircle size={16} />
-                <span>Approve account</span>
+                <span>{t('Approve account')}</span>
               </button>
             </div>
           </div>

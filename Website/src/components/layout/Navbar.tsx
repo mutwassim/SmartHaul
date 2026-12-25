@@ -66,7 +66,7 @@ export const Navbar: React.FC = () => {
   return (
     <header className="site-header">
       <div className="site-header-inner">
-        <Link href="/" aria-label="SmartHaul home" style={{ color: 'var(--ink)' }}>
+        <Link href="/" aria-label={t('SmartHaul home')} style={{ color: 'var(--ink)' }}>
           <Logo size={36} />
         </Link>
 
@@ -88,7 +88,7 @@ export const Navbar: React.FC = () => {
               <div style={{ position: 'relative' }}>
                 <button
                   type="button"
-                  aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                  aria-label={unreadCount > 0 ? t('Notifications, {0} unread', [unreadCount]) : t('Notifications')}
                   aria-expanded={showNotifications}
                   onClick={() => setShowNotifications(!showNotifications)}
                   style={{
@@ -130,7 +130,7 @@ export const Navbar: React.FC = () => {
                 </button>
 
                 {showNotifications && (
-                  <div className="popover" role="dialog" aria-label="Notifications">
+                  <div className="popover" role="dialog" aria-label={t('Notifications')}>
                     <div
                       style={{
                         display: 'flex',
@@ -139,7 +139,7 @@ export const Navbar: React.FC = () => {
                         marginBottom: '10px',
                       }}
                     >
-                      <span style={{ fontWeight: 800, fontSize: '1.0625rem' }}>Notifications</span>
+                      <span style={{ fontWeight: 800, fontSize: '1.0625rem' }}>{t('Notifications')}</span>
                       {unreadCount > 0 && (
                         <button
                           type="button"
@@ -147,7 +147,7 @@ export const Navbar: React.FC = () => {
                           style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.875rem', fontWeight: 700, minHeight: '36px' }}
                         >
                           <Check size={16} aria-hidden="true" />
-                          Mark all read
+                          {t('Mark all read')}
                         </button>
                       )}
                     </div>
@@ -155,7 +155,7 @@ export const Navbar: React.FC = () => {
                     {notifications.length === 0 ? (
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', padding: '24px 0', color: 'var(--text-body)' }}>
                         <BellOff size={24} aria-hidden="true" />
-                        <p style={{ fontSize: '0.9375rem' }}>You have no notifications yet.</p>
+                        <p style={{ fontSize: '0.9375rem' }}>{t('You have no notifications yet.')}</p>
                       </div>
                     ) : (
                       <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -202,14 +202,14 @@ export const Navbar: React.FC = () => {
                 </span>
                 <span className="hide-on-phone" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
                   <span style={{ fontWeight: 700, fontSize: '0.9375rem' }}>{user.name}</span>
-                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-meta)' }}>{roleLabel}</span>
+                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-meta)' }}>{t(roleLabel)}</span>
                 </span>
                 <button
                   type="button"
                   className="btn btn-secondary"
                   style={{ minHeight: '44px', width: '44px', padding: 0, background: 'var(--card)' }}
                   onClick={handleLogout}
-                  aria-label="Sign out"
+                  aria-label={t('Sign out')}
                 >
                   <LogOut size={18} aria-hidden="true" />
                 </button>

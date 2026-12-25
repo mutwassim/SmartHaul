@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useLanguage } from '../../context/LanguageContext';
 import { api } from '../../services/api';
 import { StatsCard } from '../../components/ui/StatsCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 
 export default function FleetDashboardPage() {
+  const { t, isRTL } = useLanguage();
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [liveMap, setLiveMap] = useState<any[]>([]);
   const [utilization, setUtilization] = useState<any[]>([]);
@@ -60,7 +62,7 @@ export default function FleetDashboardPage() {
       ? Math.round(utilization.reduce((acc, u) => acc + (u.emptyRunningPercentage || 0), 0) / utilization.length)
       : 0;
 
-  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const today = new Date().toLocaleDateString(isRTL ? 'ur-PK' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const firstName = user?.name?.split(' ')[0];
 
   return (
@@ -69,21 +71,21 @@ export default function FleetDashboardPage() {
         <div>
           <p style={{ color: 'var(--text-meta)', fontSize: '0.9375rem' }}>
             {today}
-            {firstName ? ` · Hello, ${firstName}` : ''}
+            {firstName ? ` ${t('· Hello, {0}', [firstName])}` : ''}
           </p>
           <h1 className="page-title">
-            Fleet dashboard
+            {t('Fleet dashboard')}
           </h1>
         </div>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <Link href="/fleet/vehicles" className="btn btn-secondary" style={{ background: 'var(--card)' }}>
             <Plus size={18} aria-hidden="true" />
-            <span>Add vehicle</span>
+            <span>{t('Add vehicle')}</span>
           </Link>
           <Link href="/fleet/bids" className="btn btn-primary">
             <Search size={18} aria-hidden="true" />
-            <span>Find loads</span>
+            <span>{t('Find loads')}</span>
           </Link>
         </div>
       </div>
@@ -102,11 +104,11 @@ export default function FleetDashboardPage() {
           ))
         ) : (
           <>
-            <StatsCard title="Total vehicles" value={totalVehicles} subtitle="Registered to your fleet" icon={Truck} color="amber" href="/fleet/vehicles" />
-            <StatsCard title="Assigned" value={assignedVehicles} subtitle="Committed to bookings" icon={ClipboardCheck} color="blue" href="/fleet/assignments" />
-            <StatsCard title="In transit now" value={activeDeliveries} subtitle="Tracked live on the map" icon={Navigation} color="rose" href="/fleet/live-map" />
-            <StatsCard title="Loaded distance" value={`${100 - avgUtilization}%`} subtitle="Share of kilometres driven with cargo" icon={Gauge} color="emerald" href="/fleet/reports" />
-            <StatsCard title="Payments" value="—" subtitle="Open payments to see recorded amounts" icon={Wallet} color="cyan" href="/fleet/payments" />
+            <StatsCard title={t('Total vehicles')} value={totalVehicles} subtitle={t('Registered to your fleet')} icon={Truck} color="amber" href="/fleet/vehicles" />
+            <StatsCard title={t('Assigned')} value={assignedVehicles} subtitle={t('Committed to bookings')} icon={ClipboardCheck} color="blue" href="/fleet/assignments" />
+            <StatsCard title={t('In transit now')} value={activeDeliveries} subtitle={t('Tracked live on the map')} icon={Navigation} color="rose" href="/fleet/live-map" />
+            <StatsCard title={t('Loaded distance')} value={`${100 - avgUtilization}%`} subtitle={t('Share of kilometres driven with cargo')} icon={Gauge} color="emerald" href="/fleet/reports" />
+            <StatsCard title={t('Payments')} value="—" subtitle={t('Open payments to see recorded amounts')} icon={Wallet} color="cyan" href="/fleet/payments" />
           </>
         )}
       </div>
@@ -115,12 +117,12 @@ export default function FleetDashboardPage() {
       <section className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }} aria-labelledby="on-the-road">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           <div>
-            <h2 id="on-the-road" style={{ fontSize: '1.375rem', fontWeight: 800 }}>On the road</h2>
-            <p style={{ color: 'var(--text-body)', fontSize: '0.9375rem', marginTop: '2px' }}>Trips your vehicles are running right now</p>
+            <h2 id="on-the-road" style={{ fontSize: '1.375rem', fontWeight: 800 }}>{t('On the road')}</h2>
+            <p style={{ color: 'var(--text-body)', fontSize: '0.9375rem', marginTop: '2px' }}>{t('Trips your vehicles are running right now')}</p>
           </div>
           <Link href="/fleet/live-map" className="btn btn-secondary">
             <MapPin size={18} aria-hidden="true" />
-            <span>Open live map</span>
+            <span>{t('Open live map')}</span>
           </Link>
         </div>
 
@@ -133,24 +135,24 @@ export default function FleetDashboardPage() {
         ) : liveMap.length === 0 ? (
           <EmptyState
             icon={Truck}
-            title="No trucks on the road right now"
+            title={t('No trucks on the road right now')}
             message={
               totalVehicles > assignedVehicles
-                ? `${totalVehicles - assignedVehicles} of your vehicles are free. Find a load to keep them earning.`
-                : 'Trips appear here as soon as a driver starts one.'
+                ? t('{0} of your vehicles are free. Find a load to keep them earning.', [totalVehicles - assignedVehicles])
+                : t('Trips appear here as soon as a driver starts one.')
             }
             action={
               <Link href="/fleet/bids" className="btn btn-dark">
-                <span>Find loads</span>
+                <span>{t('Find loads')}</span>
                 <ArrowRight size={18} aria-hidden="true" />
               </Link>
             }
           />
         ) : (
           <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {liveMap.map((t) => (
+            {liveMap.map((trip) => (
               <li
-                key={t.tripId}
+                key={trip.tripId}
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -164,16 +166,16 @@ export default function FleetDashboardPage() {
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: '1.0625rem', fontVariantNumeric: 'tabular-nums' }}>{t.shipment.shipmentNumber}</strong>
-                    <StatusBadge status={t.shipment.status} size="sm" />
+                    <strong style={{ fontSize: '1.0625rem', fontVariantNumeric: 'tabular-nums' }}>{trip.shipment.shipmentNumber}</strong>
+                    <StatusBadge status={trip.shipment.status} size="sm" />
                   </div>
                   <p style={{ fontSize: '0.9375rem', color: 'var(--text-body)' }}>
-                    {t.driver.name} · {t.vehicle.model} ({humanise(t.vehicle.type)})
+                    {trip.driver.name} · {trip.vehicle.model} ({t(humanise(trip.vehicle.type))})
                   </p>
                 </div>
 
                 <Link href="/fleet/live-map" className="btn btn-dark" style={{ minHeight: '44px' }}>
-                  Track live
+                  {t('Track live')}
                 </Link>
               </li>
             ))}

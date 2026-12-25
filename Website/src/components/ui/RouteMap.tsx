@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 
 /** Decodes an OSRM route (Google encoded polyline, precision 5) into [lat, lng] points. */
 export function decodePolyline(encoded: string): [number, number][] {
@@ -40,6 +41,7 @@ export interface RouteMapProps {
  * and the tile attribution (FR-RT-3, CON-5).
  */
 export function RouteMap({ pickup, dropoff, polyline, height = 260 }: RouteMapProps) {
+  const { t } = useLanguage();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -84,7 +86,7 @@ export function RouteMap({ pickup, dropoff, polyline, height = 260 }: RouteMapPr
       <div ref={ref} style={{ height, width: '100%', borderRadius: 8, overflow: 'hidden', zIndex: 0 }} />
       {!polyline && (
         <p style={{ fontSize: '0.875rem', color: 'var(--text-meta)', marginTop: 6 }}>
-          Road route unavailable: the dashed line is a straight-line approximation.
+          {t('Road route unavailable: the dashed line is a straight-line approximation.')}
         </p>
       )}
     </div>

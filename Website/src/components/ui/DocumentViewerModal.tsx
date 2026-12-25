@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import { Modal } from './Modal';
 import { ZoomIn, ZoomOut, RotateCw, ExternalLink } from 'lucide-react';
 import { VerificationDocument } from '../../types';
@@ -19,6 +20,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   onClose,
   document,
 }) => {
+  const { t } = useLanguage();
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
 
@@ -36,7 +38,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={humanise(document.documentType)}
+      title={t(humanise(document.documentType))}
       maxWidth="800px"
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -51,16 +53,16 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           }}
         >
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="button" className="btn btn-secondary btn-sm btn-icon" aria-label="Zoom out" onClick={handleZoomOut}>
+            <button type="button" className="btn btn-secondary btn-sm btn-icon" aria-label={t('Zoom out')} onClick={handleZoomOut}>
               <ZoomOut size={18} aria-hidden="true" />
             </button>
             <span style={{ display: 'flex', alignItems: 'center', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
               {Math.round(zoom * 100)}%
             </span>
-            <button type="button" className="btn btn-secondary btn-sm btn-icon" aria-label="Zoom in" onClick={handleZoomIn}>
+            <button type="button" className="btn btn-secondary btn-sm btn-icon" aria-label={t('Zoom in')} onClick={handleZoomIn}>
               <ZoomIn size={18} aria-hidden="true" />
             </button>
-            <button type="button" className="btn btn-secondary btn-sm btn-icon" aria-label="Rotate" onClick={handleRotate}>
+            <button type="button" className="btn btn-secondary btn-sm btn-icon" aria-label={t('Rotate')} onClick={handleRotate}>
               <RotateCw size={18} aria-hidden="true" />
             </button>
           </div>
@@ -73,7 +75,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               className="btn btn-secondary btn-sm"
             >
               <ExternalLink size={14} />
-              <span>Open in new tab</span>
+              <span>{t('Open in new tab')}</span>
             </a>
           )}
         </div>
@@ -96,7 +98,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={fileUrl}
-              alt={humanise(document.documentType)}
+              alt={t(humanise(document.documentType))}
               style={{
                 transform: `scale(${zoom}) rotate(${rotation}deg)`,
                 transition: 'transform 0.2s ease',
@@ -110,22 +112,22 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               }}
             />
           ) : (
-            <div style={{ color: '#ffffff' }}>No preview available</div>
+            <div style={{ color: '#ffffff' }}>{t('No preview available')}</div>
           )}
         </div>
 
         {/* Document details */}
         <dl className="facts">
           <div>
-            <dt>Status</dt>
+            <dt>{t('Status')}</dt>
             <dd><StatusBadge status={document.verificationStatus} size="sm" /></dd>
           </div>
           <div>
-            <dt>Expiry date</dt>
-            <dd>{document.expiryDate ? new Date(document.expiryDate).toLocaleDateString() : 'Not given'}</dd>
+            <dt>{t('Expiry date')}</dt>
+            <dd>{document.expiryDate ? new Date(document.expiryDate).toLocaleDateString() : t('Not given')}</dd>
           </div>
           <div>
-            <dt>Uploaded</dt>
+            <dt>{t('Uploaded')}</dt>
             <dd>{new Date(document.createdAt).toLocaleDateString()}</dd>
           </div>
         </dl>

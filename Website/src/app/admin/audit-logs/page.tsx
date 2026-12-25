@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { AdminAuditLog } from '../../../types';
@@ -31,6 +32,7 @@ const AUTH_ACTIONS = [
 ];
 
 export default function AuditLogsPage() {
+  const { t } = useLanguage();
   const [logs, setLogs] = useState<AdminAuditLog[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -85,7 +87,7 @@ export default function AuditLogsPage() {
                 : ''
           }`}
         >
-          {humanise(item.action)}
+          {t(humanise(item.action))}
         </span>
       ),
     },
@@ -93,10 +95,10 @@ export default function AuditLogsPage() {
       header: 'Account',
       render: (item) => (
         <div>
-          <strong>{item.user?.name || 'Unknown account'}</strong>
+          <strong>{item.user?.name || t('Unknown account')}</strong>
           <span className="cell-sub">
             {item.identifier}
-            {item.user?.role ? ` · ${humanise(item.user.role)}` : ''}
+            {item.user?.role ? ` · ${t(humanise(item.user.role))}` : ''}
           </span>
         </div>
       ),
@@ -135,7 +137,7 @@ export default function AuditLogsPage() {
       sortable: true,
       render: (item) => (
         <span className="tag tag-saffron">
-          {humanise(item.action)}
+          {t(humanise(item.action))}
         </span>
       ),
     },
@@ -143,7 +145,7 @@ export default function AuditLogsPage() {
       header: 'Administrator',
       render: (item) => (
         <div>
-          <strong>{item.admin?.name || 'Admin'}</strong>
+          <strong>{item.admin?.name || t('Admin')}</strong>
           <span className="cell-sub">
             {item.admin?.email}
           </span>
@@ -154,7 +156,7 @@ export default function AuditLogsPage() {
       header: 'Target record',
       render: (item) => (
         <div>
-          <span>{humanise(item.targetType)}</span>
+          <span>{t(humanise(item.targetType))}</span>
           <code className="cell-sub">{item.targetId.substring(0, 12)}...</code>
         </div>
       ),
@@ -185,19 +187,19 @@ export default function AuditLogsPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchLogs(); }} />}
       <div>
         <h1 className="page-title">
-          Administrative audit log
+          {t('Administrative audit log')}
         </h1>
         <p className="page-sub">
-          A permanent record of every administrator decision and every sign-in. Entries cannot be edited or removed.
+          {t('A permanent record of every administrator decision and every sign-in. Entries cannot be edited or removed.')}
         </p>
       </div>
 
-      <div className="segmented" role="group" aria-label="Choose a log" style={{ alignSelf: 'flex-start' }}>
+      <div className="segmented" role="group" aria-label={t('Choose a log')} style={{ alignSelf: 'flex-start' }}>
         <button type="button" aria-pressed={view === 'admin'} onClick={() => setView('admin')}>
-          Administrator actions
+          {t('Administrator actions')}
         </button>
         <button type="button" aria-pressed={view === 'auth'} onClick={() => setView('auth')}>
-          Login records
+          {t('Login records')}
         </button>
       </div>
 
@@ -206,41 +208,41 @@ export default function AuditLogsPage() {
           columns={columns}
           data={logs}
           keyExtractor={(item) => item.id}
-          searchPlaceholder="Search by action or administrator"
+          searchPlaceholder={t('Search by action or administrator')}
           isLoading={isLoading}
-          emptyMessage="No administrator actions recorded yet."
+          emptyMessage={t('No administrator actions recorded yet.')}
           emptyImage="/images/empty-history.png"
         />
       ) : (
         <>
           <div className="toolbar">
             <label className="field">
-              <span className="form-label">Event</span>
+              <span className="form-label">{t('Event')}</span>
               <select className="form-select" value={authAction} onChange={(e) => setAuthAction(e.target.value)}>
-                <option value="">All events</option>
+                <option value="">{t('All events')}</option>
                 {AUTH_ACTIONS.map((a) => (
                   <option key={a} value={a}>
-                    {humanise(a)}
+                    {t(humanise(a))}
                   </option>
                 ))}
               </select>
             </label>
             <label className="field">
-              <span className="form-label">Role</span>
+              <span className="form-label">{t('Role')}</span>
               <select className="form-select" value={authRole} onChange={(e) => setAuthRole(e.target.value)}>
-                <option value="">All roles</option>
-                <option value="ADMIN">Administrator</option>
-                <option value="CARGO_OWNER">Cargo owner</option>
-                <option value="DRIVER">Driver</option>
-                <option value="FLEET_OWNER">Fleet owner</option>
+                <option value="">{t('All roles')}</option>
+                <option value="ADMIN">{t('Administrator')}</option>
+                <option value="CARGO_OWNER">{t('Cargo owner')}</option>
+                <option value="DRIVER">{t('Driver')}</option>
+                <option value="FLEET_OWNER">{t('Fleet owner')}</option>
               </select>
             </label>
             <label className="field">
-              <span className="form-label">From</span>
+              <span className="form-label">{t('From')}</span>
               <input className="form-input" type="date" value={authFrom} onChange={(e) => setAuthFrom(e.target.value)} />
             </label>
             <label className="field">
-              <span className="form-label">To</span>
+              <span className="form-label">{t('To')}</span>
               <input className="form-input" type="date" value={authTo} onChange={(e) => setAuthTo(e.target.value)} />
             </label>
           </div>
@@ -249,9 +251,9 @@ export default function AuditLogsPage() {
             columns={authColumns}
             data={authLogs}
             keyExtractor={(item) => item.id}
-            searchPlaceholder="Search by email, phone or address"
+            searchPlaceholder={t('Search by email, phone or address')}
             isLoading={authLoading}
-            emptyMessage="No login records match these filters."
+            emptyMessage={t('No login records match these filters.')}
             emptyImage="/images/empty-history.png"
           />
         </>
