@@ -20,9 +20,18 @@ class Fyp3Placeholder extends StatelessWidget {
       child: Padding(
         padding: AppShapes.screenPadding,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.schedule, size: 48, color: AppColors.textSecondary),
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: AppColors.saffronTint,
+              borderRadius: AppShapes.roundedLarge,
+              border: Border.all(color: AppColors.saffron),
+            ),
+            child: const Icon(Icons.schedule_rounded, size: 36, color: AppColors.ink),
+          ),
           const SizedBox(height: 16),
-          Text(l10n.translate(featureKey), style: AppTypography.titleMedium(), textAlign: TextAlign.center),
+          Text(l10n.translate(featureKey), style: AppTypography.titleLarge(), textAlign: TextAlign.center),
           const SizedBox(height: 8),
           Text(
             l10n.translate('coveredInFyp3'),

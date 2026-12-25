@@ -3,6 +3,21 @@
  * {0}, {1}… are filled in by t(). Text missing here is shown in English.
  */
 export const PORTAL_UR: Record<string, string> = {
+  "Will be covered in FYP 3": "یہ FYP 3 میں شامل کیا جائے گا",
+  "Admin Dashboard": "ایڈمن ڈیش بورڈ",
+  "Analytics and Reports": "تجزیات اور رپورٹس",
+  "Announcements": "اعلانات",
+  "Complaints and Arbitration": "شکایات اور ثالثی",
+  "Shipment Supervision": "شپمنٹس کی نگرانی",
+  "Fleet Dashboard": "فلیٹ ڈیش بورڈ",
+  "Fleet Bidding": "فلیٹ بولیاں",
+  "Trip Assignments": "سفر کی تقرریاں",
+  "Fleet Drivers": "فلیٹ ڈرائیورز",
+  "Fleet Vehicles": "فلیٹ گاڑیاں",
+  "Live Fleet Map": "فلیٹ لائیو نقشہ",
+  "Fleet Payments": "فلیٹ ادائیگیاں",
+  "Fleet Reports": "فلیٹ رپورٹس",
+  "Every payment record, its status and its dated history. SmartHaul records payments made outside the platform; it never holds or moves money.": "ہر ادائیگی کا ریکارڈ، اس کی حیثیت اور تاریخ وار تفصیل۔ اسمارٹ ہال پلیٹ فارم سے باہر کی گئی ادائیگیاں درج کرتا ہے؛ یہ رقم نہ رکھتا ہے نہ منتقل کرتا ہے۔",
   "(approximate)": "(تقریباً)",
   ". Suspension signs this user out, so the trip cannot be updated until the account is reinstated.": "۔ معطلی سے یہ صارف سائن آؤٹ ہو جائے گا، اس لیے اکاؤنٹ کی بحالی تک سفر اپ ڈیٹ نہیں ہو سکے گا۔",
   "Frozen by a dispute.": "تنازعے کی وجہ سے منجمد۔",
