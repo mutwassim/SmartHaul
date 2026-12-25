@@ -3,31 +3,18 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { api, assetUrl } from '@/services/api';
-import { Shipment, ShipmentStatus } from '@/types';
+import { Shipment } from '@/types';
 import StatusBadge from '@/components/ui/StatusBadge';
 import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
 import RouteMap from '@/components/ui/RouteMap';
-import { friendlyError } from '../../../utils/messages';
-import {
-  Package,
-  Truck,
-  MapPin,
-  Clock,
-  AlertTriangle,
-  Eye,
-  CheckCircle2,
-  Calendar,
-  DollarSign,
-  User,
-  ShieldAlert,
-  Search,
-  RefreshCw,
-} from 'lucide-react';
+import { ErrorBanner } from '@/components/ui/States';
+import { friendlyError, humanise } from '../../../utils/messages';
+import { Package, Truck, Clock, AlertTriangle, Eye, CheckCircle2, ShieldAlert, RefreshCw } from 'lucide-react';
 
 export default function AdminShipmentsPage() {
-  const { t, isRTL } = useLanguage();
+  const { isRTL } = useLanguage();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
@@ -120,66 +107,70 @@ export default function AdminShipmentsPage() {
 
   const columns: Column<Shipment>[] = [
     {
-      header: 'Shipment #',
-      accessor: (s) => (
-        <div>
-          <div style={{ fontWeight: 700, color: 'var(--primary)' }}>{s.shipmentNumber}</div>
-          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-            Created: {new Date(s.createdAt).toLocaleDateString()}
-          </div>
-        </div>
-      ),
+      header: 'Shipment',
+      accessor: 'shipmentNumber',
       sortable: true,
+      render: (s) => (
+        <div>
+          <div className="cell-main num">{s.shipmentNumber}</div>
+          <div className="cell-sub">Created {new Date(s.createdAt).toLocaleDateString()}</div>
+        </div>
+      ),
     },
     {
-      header: 'Cargo Details',
-      accessor: (s) => (
+      header: 'Route',
+      render: (s) => (
         <div>
-          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.cargoType}</div>
-          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-            {s.cargoWeight} tonnes • {s.requiredVehicleType}
+          <div className="route-line">
+            <span className="route-dot" aria-hidden="true" />
+            <span><span className="sr-only">Pickup: </span>{s.pickupAddress}</span>
+          </div>
+          <div className="route-line">
+            <span className="route-dot is-end" aria-hidden="true" />
+            <span><span className="sr-only">Drop-off: </span>{s.dropoffAddress}</span>
+          </div>
+          <div className="cell-sub">
+            {s.distanceKm} km, about {Math.round(s.durationMinutes / 60)} h
           </div>
         </div>
       ),
     },
     {
-      header: 'Route Corridor',
-      accessor: (s) => (
-        <div style={{ fontSize: '0.875rem' }}>
-          <div style={{ color: 'var(--text-primary)', fontWeight: 500 }}>
-            {s.pickupAddress} &rarr; {s.dropoffAddress}
+      header: 'Cargo',
+      render: (s) => (
+        <div>
+          <div className="cell-main">{humanise(s.cargoType)}</div>
+          <div className="cell-sub">
+            {s.cargoWeight} tonnes, {humanise(s.requiredVehicleType).toLowerCase()}
           </div>
-          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-            {s.distanceKm} km (~{Math.round(s.durationMinutes / 60)} hrs)
-          </div>
+        </div>
+      ),
+    },
+    {
+      header: 'Cargo owner',
+      render: (s) => (
+        <div>
+          <div className="cell-main">{s.cargoOwner?.name || 'Not recorded'}</div>
+          <div className="cell-sub num">{s.cargoOwner?.phone || ''}</div>
         </div>
       ),
     },
     {
       header: 'Status',
-      accessor: (s) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-          <StatusBadge status={s.status} />
+      accessor: 'status',
+      sortable: true,
+      render: (s) => (
+        <div className="tags">
+          <StatusBadge status={s.status} size="sm" />
           {(s as any).exceptionReasons?.map((r: string) => (
-            <span key={r} className="badge" style={{ backgroundColor: 'var(--accent-amber-bg)', color: 'var(--accent-amber)', fontSize: '0.8125rem' }}>
-              {r.replace(/_/g, ' ')}
+            <span key={r} className="tag tag-red">
+              <AlertTriangle size={14} aria-hidden="true" />
+              {humanise(r)}
             </span>
           ))}
           {!(s as any).exceptionReasons && s.complaints && s.complaints.length > 0 && (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '2px',
-                fontSize: '0.8125rem',
-                color: 'var(--error)',
-                background: 'var(--tone-red-bg)',
-                padding: '2px 6px',
-                borderRadius: '4px',
-                fontWeight: 600,
-              }}
-            >
-              <ShieldAlert size={12} />
+            <span className="tag tag-red">
+              <ShieldAlert size={14} aria-hidden="true" />
               Disputed
             </span>
           )}
@@ -187,34 +178,10 @@ export default function AdminShipmentsPage() {
       ),
     },
     {
-      header: 'Cargo Owner',
-      accessor: (s) => (
-        <div style={{ fontSize: '0.875rem' }}>
-          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.cargoOwner?.name || 'N/A'}</div>
-          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>{s.cargoOwner?.phone || ''}</div>
-        </div>
-      ),
-    },
-    {
       header: 'Actions',
-      accessor: (s) => (
-        <button
-          onClick={() => setSelectedShipment(s)}
-          style={{
-            padding: '0.4rem 0.8rem',
-            borderRadius: '6px',
-            border: '1px solid var(--border-color)',
-            background: 'var(--bg-card)',
-            color: 'var(--text-primary)',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            fontSize: '0.875rem',
-            fontWeight: 500,
-          }}
-        >
-          <Eye size={13} />
+      render: (s) => (
+        <button type="button" onClick={() => setSelectedShipment(s)} className="btn btn-secondary btn-sm">
+          <Eye size={16} aria-hidden="true" />
           Inspect
         </button>
       ),
@@ -222,120 +189,80 @@ export default function AdminShipmentsPage() {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+      <div>
         <div>
-          <h1 className="page-title">
-            {isRTL ? 'پلیٹ فارم ترسیلات ڈائریکٹری' : 'Platform Shipments & Exception Monitoring'}
-          </h1>
+          <h1 className="page-title">{isRTL ? 'پلیٹ فارم ترسیلات ڈائریکٹری' : 'Shipments'}</h1>
           <p className="page-sub">
             {isRTL
               ? 'پلیٹ فارم پر موجود تمام ترسیلات کی مکمل نگرانی، تلاش اور استثنائی حالات کا معائنہ'
-              : 'Search, filter, inspect and monitor all platform freight operations and exceptions.'}
+              : 'Find any shipment, open its full record, and see the ones that need attention.'}
           </p>
         </div>
 
-        <button
-          onClick={fetchShipments}
-          disabled={loading}
-          style={{
-            padding: '0.65rem 1.25rem',
-            borderRadius: '8px',
-            background: 'var(--primary)',
-            color: 'white',
-            border: 'none',
-            fontWeight: 600,
-            cursor: loading ? 'not-allowed' : 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-          }}
-        >
-          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+        <button type="button" onClick={fetchShipments} disabled={loading} className="btn btn-secondary">
+          <RefreshCw size={18} className={loading ? 'spin' : ''} aria-hidden="true" />
           {isRTL ? 'تازہ کریں' : 'Refresh'}
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '1rem',
-        }}
-      >
+      {listError && <ErrorBanner message={listError} onRetry={() => { void fetchShipments(); }} />}
+
+      {/* Counts for the list below, so they follow the filters */}
+      <div className="stat-grid">
         <StatsCard
-          title={isRTL ? 'کل ترسیلات' : 'Total Shipments'}
+          title={isRTL ? 'کل ترسیلات' : 'Shipments'}
           value={totalCount}
-          icon={<Package size={22} />}
-          description={isRTL ? 'پلیٹ فارم لسٹنگز' : 'All recorded shipments'}
+          icon={Package}
+          loading={loading}
+          description={isRTL ? 'نیچے کی فہرست میں' : 'In the list below'}
         />
         <StatsCard
-          title={isRTL ? 'راستے میں' : 'In Transit'}
-          value={inTransitCount}
-          icon={<Truck size={22} />}
-          description={isRTL ? 'فعال سفر' : 'Live tracking active'}
-        />
-        <StatsCard
-          title={isRTL ? 'بک شدہ' : 'Booked / Dispatch'}
+          title={isRTL ? 'بک شدہ' : 'Booked'}
           value={bookedCount}
-          icon={<Clock size={22} />}
-          description={isRTL ? 'ڈرائیور تعیناتی کا انتظار' : 'Awaiting transit start'}
+          icon={Clock}
+          color="cyan"
+          loading={loading}
+          description={isRTL ? 'سفر شروع ہونے کا انتظار' : 'Waiting for the trip to start'}
         />
         <StatsCard
-          title={isRTL ? 'مکمل ترسیلات' : 'Completed Deliveries'}
+          title={isRTL ? 'راستے میں' : 'In transit'}
+          value={inTransitCount}
+          icon={Truck}
+          color="amber"
+          loading={loading}
+          description={isRTL ? 'فعال سفر' : 'On the road now'}
+        />
+        <StatsCard
+          title={isRTL ? 'مکمل ترسیلات' : 'Delivered or completed'}
           value={completedCount}
-          icon={<CheckCircle2 size={22} />}
-          description={isRTL ? 'کامیاب ترسیلات' : 'Confirmed POD'}
+          icon={CheckCircle2}
+          color="emerald"
+          loading={loading}
+          description={isRTL ? 'کامیاب ترسیلات' : 'Cargo handed over'}
         />
       </div>
 
-      {/* Filters & Exception Toggle */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            gap: '0.4rem',
-            background: 'var(--bg-card)',
-            padding: '6px',
-            borderRadius: '10px',
-            border: '1px solid var(--border-color)',
-            flexWrap: 'wrap',
-          }}
-        >
+      {/* Status filter and exceptions switch */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <div className="segmented" role="group" aria-label="Filter by status">
           {[
-            { id: 'ALL', label: 'All Statuses' },
-            { id: 'PENDING', label: 'Pending Bids' },
+            { id: 'ALL', label: 'All' },
+            { id: 'PENDING', label: 'Pending' },
             { id: 'BOOKED', label: 'Booked' },
-            { id: 'IN_TRANSIT', label: 'In Transit' },
+            { id: 'IN_TRANSIT', label: 'In transit' },
             { id: 'DELIVERED', label: 'Delivered' },
             { id: 'COMPLETED', label: 'Completed' },
             { id: 'CANCELLED', label: 'Cancelled' },
           ].map((tab) => (
             <button
               key={tab.id}
+              type="button"
+              aria-pressed={!onlyExceptions && selectedStatus === tab.id}
               onClick={() => {
                 setOnlyExceptions(false);
                 setSelectedStatus(tab.id);
-              }}
-              style={{
-                padding: '0.45rem 0.9rem',
-                borderRadius: '6px',
-                border: 'none',
-                background: !onlyExceptions && selectedStatus === tab.id ? 'var(--primary)' : 'transparent',
-                color: !onlyExceptions && selectedStatus === tab.id ? 'white' : 'var(--text-secondary)',
-                fontWeight: 600,
-                fontSize: '0.875rem',
-                cursor: 'pointer',
               }}
             >
               {tab.label}
@@ -344,43 +271,37 @@ export default function AdminShipmentsPage() {
         </div>
 
         <button
+          type="button"
+          aria-pressed={onlyExceptions}
           onClick={() => setOnlyExceptions(!onlyExceptions)}
-          style={{
-            padding: '0.55rem 1.1rem',
-            borderRadius: '8px',
-            border: onlyExceptions ? '2px solid var(--error)' : '1px solid var(--border-color)',
-            background: onlyExceptions ? 'var(--tone-red-bg)' : 'var(--bg-card)',
-            color: onlyExceptions ? 'var(--error)' : 'var(--text-secondary)',
-            fontWeight: 600,
-            fontSize: '0.875rem',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            transition: 'all 0.2s ease',
-          }}
+          className={`btn ${onlyExceptions ? 'btn-toggle-on' : 'btn-secondary'}`}
         >
-          <AlertTriangle size={16} />
-          {isRTL ? 'صرف استثنائی و تاخیر شدہ دکھائیں' : 'Exceptions Queue Only'}
+          <AlertTriangle size={18} aria-hidden="true" />
+          {isRTL ? 'صرف استثنائی و تاخیر شدہ دکھائیں' : 'Exceptions only'}
         </button>
       </div>
 
       {/* Directory filters (FR-AD-6) or cancelled window (FR-AD-8) */}
       {onlyExceptions ? (
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap', fontSize: '0.875rem' }}>
-          <span style={{ color: 'var(--text-muted)' }}>
-            Delayed and disputed shipments, and shipments cancelled in the last
-          </span>
+        <div className="toolbar" style={{ alignItems: 'center' }}>
+          <span>Delayed and disputed shipments, and shipments cancelled in the last</span>
           <input
             className="form-input"
             type="number"
+            aria-label="Length of the cancelled window"
             min={1}
             max={3650}
-            style={{ width: '90px' }}
+            style={{ width: '96px' }}
             value={windowAmount}
             onChange={(e) => setWindowAmount(Math.max(1, Math.min(3650, Math.round(Number(e.target.value) || 1))))}
           />
-          <select className="form-select" style={{ width: '120px' }} value={windowUnit} onChange={(e) => setWindowUnit(e.target.value as any)}>
+          <select
+            className="form-select"
+            aria-label="Unit of the cancelled window"
+            style={{ width: '130px' }}
+            value={windowUnit}
+            onChange={(e) => setWindowUnit(e.target.value as any)}
+          >
             <option value="days">days</option>
             <option value="months">months</option>
             <option value="years">years</option>
@@ -388,58 +309,59 @@ export default function AdminShipmentsPage() {
         </div>
       ) : (
         <form
+          className="toolbar"
           onSubmit={(e) => {
             e.preventDefault();
             setApplied(filters);
           }}
-          style={{ display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap', fontSize: '0.875rem' }}
         >
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            Created from
+          <label className="field">
+            <span className="form-label">Created from</span>
             <input className="form-input" type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
           </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            to
+          <label className="field">
+            <span className="form-label">Created to</span>
             <input className="form-input" type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
           </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            Pickup region
+          <label className="field">
+            <span className="form-label">Pickup region</span>
             <input className="form-input" placeholder="e.g. Lahore" value={filters.pickup} onChange={(e) => setFilters({ ...filters, pickup: e.target.value })} />
           </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            Drop-off region
+          <label className="field">
+            <span className="form-label">Drop-off region</span>
             <input className="form-input" placeholder="e.g. Karachi" value={filters.dropoff} onChange={(e) => setFilters({ ...filters, dropoff: e.target.value })} />
           </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            Party (name or phone)
+          <label className="field">
+            <span className="form-label">Name or phone</span>
             <input className="form-input" placeholder="Owner, driver or fleet" value={filters.party} onChange={(e) => setFilters({ ...filters, party: e.target.value })} />
           </label>
-          <button type="submit" className="btn btn-primary">Apply</button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              const empty = { from: '', to: '', pickup: '', dropoff: '', party: '' };
-              setFilters(empty);
-              setApplied(empty);
-            }}
-          >
-            Clear
-          </button>
+          <div className="row-actions">
+            <button type="submit" className="btn btn-primary">Apply</button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                const empty = { from: '', to: '', pickup: '', dropoff: '', party: '' };
+                setFilters(empty);
+                setApplied(empty);
+              }}
+            >
+              Clear
+            </button>
+          </div>
         </form>
       )}
-      {listError && <p style={{ color: 'var(--error)', fontSize: '0.875rem' }}>{listError}</p>}
 
       {/* Shipment Directory Table */}
       <DataTable
-        title={onlyExceptions ? 'Exceptional Shipments (Delayed / Disputed / Unassigned)' : 'Platform Shipment Directory'}
+        title={onlyExceptions ? 'Shipments that need attention' : 'All shipments'}
         data={shipments}
         columns={columns}
         keyExtractor={(s) => s.id}
         loading={loading}
         searchable={true}
-        searchPlaceholder="Search by shipment #, cargo, or address..."
-        emptyMessage={onlyExceptions ? 'No exceptional shipments detected. All operations normal.' : 'No shipments found.'}
+        searchPlaceholder="Search by number, cargo or address"
+        emptyMessage={onlyExceptions ? 'Nothing needs attention right now.' : 'No shipments match these filters.'}
         emptyImage="/images/empty-loads.png"
       />
 
@@ -447,178 +369,143 @@ export default function AdminShipmentsPage() {
       <Modal
         isOpen={!!selectedShipment}
         onClose={() => setSelectedShipment(null)}
-        title={selectedShipment ? `Shipment Inspection: ${selectedShipment.shipmentNumber}` : 'Shipment Inspection'}
+        title={selectedShipment ? `Shipment ${selectedShipment.shipmentNumber}` : 'Shipment'}
+        maxWidth="760px"
       >
         {selectedShipment && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', fontSize: '0.9rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="form-stack">
+            <div className="panel-head">
               <StatusBadge status={selectedShipment.status} />
-              <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                UUID: {selectedShipment.id}
-              </span>
+              <span className="cell-sub" style={{ marginTop: 0 }}>Record ID: {selectedShipment.id}</span>
             </div>
 
-            {/* Cargo & Route Info */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                gap: '1rem',
-                background: 'var(--bg-card-hover)',
-                padding: '1rem',
-                borderRadius: '8px',
-              }}
-            >
-              <div>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Cargo Type</span>
-                <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{selectedShipment.cargoType}</div>
+            <dl className="facts">
+              <div className="span-all">
+                <dt>Pickup</dt>
+                <dd>{selectedShipment.pickupAddress}</dd>
+              </div>
+              <div className="span-all">
+                <dt>Drop-off</dt>
+                <dd>{selectedShipment.dropoffAddress}</dd>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Weight & Body</span>
-                <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                  {selectedShipment.cargoWeight} tonnes ({selectedShipment.requiredVehicleType})
-                </div>
+                <dt>Cargo</dt>
+                <dd>{humanise(selectedShipment.cargoType)}, {selectedShipment.cargoWeight} tonnes</dd>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Distance & Duration</span>
-                <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                  {selectedShipment.distanceKm} km (~{Math.round(selectedShipment.durationMinutes / 60)} hrs)
-                </div>
+                <dt>Vehicle needed</dt>
+                <dd>{humanise(selectedShipment.requiredVehicleType)}</dd>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Expected Delivery</span>
-                <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                  {new Date(selectedShipment.expectedDeliveryDate).toLocaleDateString()}
-                </div>
+                <dt>Distance and time</dt>
+                <dd>{selectedShipment.distanceKm} km, about {Math.round(selectedShipment.durationMinutes / 60)} h</dd>
               </div>
-            </div>
-
-            {/* Origin & Destination */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
-                <MapPin size={16} style={{ color: 'var(--tone-green-fg)', marginTop: '2px', flexShrink: 0 }} />
-                <div>
-                  <strong>Pickup Origin:</strong> {selectedShipment.pickupAddress}
-                </div>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
-                <MapPin size={16} style={{ color: 'var(--error)', marginTop: '2px', flexShrink: 0 }} />
-                <div>
-                  <strong>Dropoff Destination:</strong> {selectedShipment.dropoffAddress}
-                </div>
-              </div>
-            </div>
-
-            {/* Stakeholders & Resources */}
-            <div
-              style={{
-                borderTop: '1px solid var(--border-color)',
-                paddingTop: '1rem',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                gap: '1rem',
-              }}
-            >
               <div>
-                <strong style={{ display: 'block', marginBottom: '0.25rem', color: 'var(--primary)' }}>
-                  Cargo Owner
-                </strong>
-                <div>{selectedShipment.cargoOwner?.name || 'N/A'}</div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-                  {selectedShipment.cargoOwner?.phone || selectedShipment.cargoOwner?.email}
-                </div>
+                <dt>Expected delivery</dt>
+                <dd>{new Date(selectedShipment.expectedDeliveryDate).toLocaleDateString()}</dd>
               </div>
-
               <div>
-                <strong style={{ display: 'block', marginBottom: '0.25rem', color: 'var(--secondary)' }}>
-                  Assigned Driver & Vehicle
-                </strong>
+                <dt>Cargo owner</dt>
+                <dd>
+                  {selectedShipment.cargoOwner?.name || 'Not recorded'}
+                  <span className="cell-sub num" style={{ fontWeight: 500 }}>
+                    {selectedShipment.cargoOwner?.phone || selectedShipment.cargoOwner?.email}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Driver and vehicle</dt>
                 {selectedShipment.trip?.driver ? (
-                  <div>
-                    <div>{selectedShipment.trip.driver.name} ({selectedShipment.trip.driver.phone})</div>
-                    <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-                      Vehicle: {selectedShipment.trip.vehicle?.model || 'Assigned'}
-                    </div>
-                  </div>
+                  <dd>
+                    {selectedShipment.trip.driver.name}
+                    <span className="cell-sub" style={{ fontWeight: 500 }}>
+                      {selectedShipment.trip.driver.phone} · {selectedShipment.trip.vehicle?.model || 'Vehicle assigned'}
+                    </span>
+                  </dd>
                 ) : (
-                  <div style={{ color: 'var(--text-muted)' }}>No driver assigned yet</div>
+                  <dd>No driver assigned yet</dd>
                 )}
               </div>
-            </div>
-
-            {/* Agreed Fare & Payment */}
-            {selectedShipment.paymentRecord && (
-              <div
-                style={{
-                  borderTop: '1px solid var(--border-color)',
-                  paddingTop: '1rem',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
+              {selectedShipment.paymentRecord && (
                 <div>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Agreed Fare</span>
-                  <div style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--text-primary)' }}>
-                    Rs. {selectedShipment.paymentRecord.agreedFare.toLocaleString()}
-                  </div>
+                  <dt>Agreed fare</dt>
+                  <dd className="tags" style={{ alignItems: 'center' }}>
+                    <span className="num">Rs. {selectedShipment.paymentRecord.agreedFare.toLocaleString()}</span>
+                    <StatusBadge status={selectedShipment.paymentRecord.status} size="sm" />
+                  </dd>
                 </div>
-                <div>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Payment Status</span>
-                  <div>
-                    <StatusBadge status={selectedShipment.paymentRecord.status} />
-                  </div>
-                </div>
-              </div>
-            )}
+              )}
+            </dl>
 
             {/* Full record: status history, trip log, proof of delivery, payment, tracking, messages (FR-AD-7) */}
-            {detailError && <p style={{ color: 'var(--error)' }}>{detailError}</p>}
-            {!detail && !detailError && <p style={{ color: 'var(--text-muted)' }}>Loading full record...</p>}
+            {detailError && <ErrorBanner message={detailError} />}
+            {!detail && !detailError && (
+              <div role="status">
+                <span className="sr-only">Loading the full record</span>
+                <div className="skeleton" aria-hidden="true" style={{ height: '160px', borderRadius: '18px' }} />
+              </div>
+            )}
             {detail && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
+              <>
                 {/* Planned road route with pickup and drop-off (FR-RT-3) */}
                 {detail.pickupLat != null && detail.dropoffLat != null && (
-                  <section>
-                    <strong style={{ color: 'var(--primary)' }}>Route</strong>
-                    <p style={{ fontSize: '0.875rem', margin: '0.2rem 0 0.4rem' }}>
-                      {detail.distanceKm != null ? `${Math.round(detail.distanceKm)} km` : ''}
+                  <section className="section-block">
+                    <h3>
+                      Route
+                      {detail.distanceKm != null ? `, ${Math.round(detail.distanceKm)} km` : ''}
                       {detail.isDistanceApproximate ? ' (approximate)' : ''}
-                    </p>
+                    </h3>
                     <RouteMap
                       pickup={[detail.pickupLat, detail.pickupLng]}
                       dropoff={[detail.dropoffLat, detail.dropoffLng]}
                       polyline={detail.routePolyline}
-                      height={220}
+                      height={240}
                     />
                   </section>
                 )}
 
-                <section>
-                  <strong style={{ color: 'var(--primary)' }}>Status History &amp; Trip Log</strong>
+                {tracking && (
+                  <section className="section-block">
+                    <h3>Live tracking</h3>
+                    <p>
+                      {tracking.latestPosition
+                        ? `Last seen at ${tracking.latestPosition.latitude.toFixed(5)}, ${tracking.latestPosition.longitude.toFixed(5)}, ${new Date(tracking.latestPosition.recordedAt).toLocaleString()}. About ${Math.round(tracking.remainingDistanceKm)} km to go.`
+                        : 'No position received yet.'}
+                    </p>
+                    {tracking.isInterrupted && (
+                      <p className="tag tag-red" style={{ marginTop: '8px' }}>
+                        <AlertTriangle size={14} aria-hidden="true" /> Tracking unavailable
+                      </p>
+                    )}
+                  </section>
+                )}
+
+                <section className="section-block">
+                  <h3>Status history and trip log</h3>
                   {detail.trip?.statusLogs?.length ? (
-                    <ul style={{ margin: '0.4rem 0 0 1rem', fontSize: '0.875rem' }}>
+                    <ul className="log">
                       {detail.trip.statusLogs.map((l: any) => (
                         <li key={l.id}>
-                          {new Date(l.timestamp).toLocaleString()} &middot; <strong>{l.status.replace(/_/g, ' ')}</strong>
-                          {l.note ? ` · ${l.note}` : ''}
+                          <strong>{humanise(l.status)}</strong>
+                          {l.note ? `: ${l.note}` : ''}
+                          <time dateTime={l.timestamp}>{new Date(l.timestamp).toLocaleString()}</time>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>No trip yet.</p>
+                    <p className="quiet">No trip yet.</p>
                   )}
                 </section>
 
                 {detail.proofOfDelivery && (
-                  <section>
-                    <strong style={{ color: 'var(--primary)' }}>Proof of Delivery</strong>
-                    {detail.proofOfDelivery.note && <p style={{ fontSize: '0.875rem' }}>{detail.proofOfDelivery.note}</p>}
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '0.4rem' }}>
+                  <section className="section-block">
+                    <h3>Proof of delivery</h3>
+                    {detail.proofOfDelivery.note && <p style={{ marginBottom: '10px' }}>{detail.proofOfDelivery.note}</p>}
+                    <div className="thumbs">
                       {(detail.proofOfDelivery.signedUrls || []).map((u: string, i: number) => (
                         <a key={u} href={assetUrl(u)} target="_blank" rel="noopener noreferrer">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={assetUrl(u)} alt={`Proof of delivery ${i + 1}`} style={{ width: '96px', height: '96px', objectFit: 'cover', borderRadius: '6px' }} />
+                          <img src={assetUrl(u)} alt={`Proof of delivery ${i + 1}, opens in a new tab`} />
                         </a>
                       ))}
                     </div>
@@ -626,18 +513,19 @@ export default function AdminShipmentsPage() {
                 )}
 
                 {detail.paymentRecord && (
-                  <section>
-                    <strong style={{ color: 'var(--primary)' }}>Payment Record</strong>
-                    <p style={{ fontSize: '0.875rem' }}>
-                      Rs. {detail.paymentRecord.amountReceived.toLocaleString()} of Rs. {detail.paymentRecord.agreedFare.toLocaleString()} recorded
-                      &middot; {detail.paymentRecord.status}
-                      {detail.paymentRecord.isFrozen ? ' · frozen by a dispute' : ''}
+                  <section className="section-block">
+                    <h3>Payment record</h3>
+                    <p>
+                      Rs. {detail.paymentRecord.amountReceived.toLocaleString()} of Rs. {detail.paymentRecord.agreedFare.toLocaleString()}{' '}
+                      recorded as received ({humanise(detail.paymentRecord.status).toLowerCase()})
+                      {detail.paymentRecord.isFrozen ? '. Frozen by a dispute.' : '.'}
                     </p>
                     {detail.paymentRecord.statusLogs?.length > 0 && (
-                      <ul style={{ margin: '0.2rem 0 0 1rem', fontSize: '0.875rem' }}>
+                      <ul className="log" style={{ marginTop: '12px' }}>
                         {detail.paymentRecord.statusLogs.map((l: any) => (
                           <li key={l.id}>
-                            {new Date(l.timestamp).toLocaleString()} &middot; {l.previousStatus} &rarr; {l.newStatus} (Rs. {l.amountReceived.toLocaleString()})
+                            <strong className="num">Rs. {l.amountReceived.toLocaleString()}</strong> · {humanise(l.previousStatus)} → {humanise(l.newStatus)}
+                            <time dateTime={l.timestamp}>{new Date(l.timestamp).toLocaleString()}</time>
                           </li>
                         ))}
                       </ul>
@@ -645,26 +533,16 @@ export default function AdminShipmentsPage() {
                   </section>
                 )}
 
-                {tracking && (
-                  <section>
-                    <strong style={{ color: 'var(--primary)' }}>Live Tracking</strong>
-                    <p style={{ fontSize: '0.875rem' }}>
-                      {tracking.latestPosition
-                        ? `Last position ${tracking.latestPosition.latitude.toFixed(5)}, ${tracking.latestPosition.longitude.toFixed(5)} at ${new Date(tracking.latestPosition.recordedAt).toLocaleString()}`
-                        : 'No position received yet.'}
-                      {tracking.isInterrupted ? ' · tracking unavailable' : ''}
-                      {tracking.latestPosition ? ` · about ${Math.round(tracking.remainingDistanceKm)} km to go` : ''}
-                    </p>
-                  </section>
-                )}
-
                 {detail.complaints?.length > 0 && (
-                  <section>
-                    <strong style={{ color: 'var(--primary)' }}>Complaints</strong>
-                    <ul style={{ margin: '0.2rem 0 0 1rem', fontSize: '0.875rem' }}>
+                  <section className="section-block">
+                    <h3>Complaints</h3>
+                    <ul className="row-list">
                       {detail.complaints.map((c: any) => (
-                        <li key={c.id}>
-                          {c.referenceCode} &middot; {c.category.replace(/_/g, ' ')} &middot; {c.status.replace(/_/g, ' ')}
+                        <li key={c.id} className="row-item">
+                          <span>
+                            <strong>{c.referenceCode}</strong> · {humanise(c.category)}
+                          </span>
+                          <StatusBadge status={c.status} size="sm" />
                         </li>
                       ))}
                     </ul>
@@ -672,38 +550,27 @@ export default function AdminShipmentsPage() {
                 )}
 
                 {messages && (
-                  <section>
-                    <strong style={{ color: 'var(--primary)' }}>Message Thread (open complaint)</strong>
+                  <section className="section-block">
+                    <h3>Messages (open complaint)</h3>
                     {messages.length === 0 ? (
-                      <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>No messages.</p>
+                      <p className="quiet">No messages.</p>
                     ) : (
-                      <ul style={{ margin: '0.2rem 0 0 1rem', fontSize: '0.875rem' }}>
+                      <ul className="log">
                         {messages.map((m: any) => (
                           <li key={m.id}>
-                            {new Date(m.sentAt).toLocaleString()} &middot; <strong>{m.sender?.name}</strong>: {m.content}
+                            <strong>{m.sender?.name}</strong>: {m.content}
+                            <time dateTime={m.sentAt}>{new Date(m.sentAt).toLocaleString()}</time>
                           </li>
                         ))}
                       </ul>
                     )}
                   </section>
                 )}
-              </div>
+              </>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
-              <button
-                type="button"
-                onClick={() => setSelectedShipment(null)}
-                style={{
-                  padding: '0.6rem 1.25rem',
-                  borderRadius: '6px',
-                  background: 'var(--primary)',
-                  color: 'white',
-                  border: 'none',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
+            <div className="modal-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setSelectedShipment(null)}>
                 Close
               </button>
             </div>

@@ -7,8 +7,8 @@ import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
 import { DocumentViewerModal } from '../../../components/ui/DocumentViewerModal';
 import { VerificationDocument } from '../../../types';
-import { CheckCircle, XCircle, Eye, Clock, ShieldCheck, AlertCircle } from 'lucide-react';
-import { friendlyError } from '../../../utils/messages';
+import { CheckCircle, XCircle, Eye, Clock } from 'lucide-react';
+import { friendlyError, humanise } from '../../../utils/messages';
 import { useToast } from '../../../components/ui/Toast';
 import { ErrorBanner } from '../../../components/ui/States';
 
@@ -71,7 +71,7 @@ export default function VerificationsPage() {
 
   const handleDecision = async (decision: 'APPROVED' | 'REJECTED') => {
     if (decision === 'REJECTED' && !rejectionReason.trim()) {
-      setActionError('A recorded rejection reason is mandatory.');
+      setActionError('Write a rejection reason so the applicant knows what to fix.');
       return;
     }
 
@@ -95,13 +95,13 @@ export default function VerificationsPage() {
 
   const columns: Column<VerificationQueueItem>[] = [
     {
-      header: 'Applicant Name',
+      header: 'Applicant name',
       accessor: 'name',
       sortable: true,
       render: (item) => (
         <div>
           <strong style={{ display: 'block' }}>{item.name}</strong>
-          <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>{item.email}</span>
+          <span className="cell-sub">{item.email}</span>
         </div>
       ),
     },
@@ -116,13 +116,13 @@ export default function VerificationsPage() {
       accessor: 'phone',
     },
     {
-      header: 'Submitted Time',
+      header: 'Waiting since',
       accessor: 'submittedAt',
       sortable: true,
       render: (item) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Clock size={14} style={{ color: 'var(--accent-amber)' }} />
-          <span>{item.elapsedWaitingHours}h ago</span>
+        <div className="num" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <Clock size={16} aria-hidden="true" />
+          <span>{item.elapsedWaitingHours} h ago</span>
         </div>
       ),
     },
@@ -130,7 +130,7 @@ export default function VerificationsPage() {
       header: 'Documents',
       accessor: 'documentsCount',
       render: (item) => (
-        <span className="badge" style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-primary)' }}>
+        <span className="tag">
           {item.documentsCount} uploaded
         </span>
       ),
@@ -139,12 +139,11 @@ export default function VerificationsPage() {
       header: 'Actions',
       render: (item) => (
         <button
-          className="btn btn-primary"
-          style={{ padding: '6px 12px', fontSize: '0.875rem' }}
+          className="btn btn-primary btn-sm"
           onClick={() => handleOpenReview(item)}
         >
-          <Eye size={14} />
-          <span>Review Documents</span>
+          <Eye size={16} aria-hidden="true" />
+          <span>Review documents</span>
         </button>
       ),
     },
@@ -158,7 +157,7 @@ export default function VerificationsPage() {
           Verification queue
         </h1>
         <p className="page-sub">
-          Review submitted CNIC, driving license, and vehicle documents before granting bidding permissions
+          Check each person’s CNIC, licence and vehicle documents before they can bid.
         </p>
       </div>
 
@@ -166,9 +165,9 @@ export default function VerificationsPage() {
         columns={columns}
         data={queue}
         keyExtractor={(item) => item.id}
-        searchPlaceholder="Search applicant by name or email..."
+        searchPlaceholder="Search applicant by name or email"
         isLoading={isLoading}
-        emptyMessage="No pending verification requests in the queue."
+        emptyMessage="No one is waiting for verification."
         emptyImage="/images/verification-pending.png"
       />
 
@@ -176,121 +175,73 @@ export default function VerificationsPage() {
       <Modal
         isOpen={isReviewModalOpen}
         onClose={() => setIsReviewModalOpen(false)}
-        title={`Verify Account: ${selectedUser?.name || ''}`}
+        title={`Verify account: ${selectedUser?.name || ''}`}
         maxWidth="720px"
       >
         {selectedUser && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {/* Applicant Summary */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '12px',
-                background: 'var(--bg-primary)',
-                padding: '16px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '0.875rem',
-              }}
-            >
+            {/* Applicant */}
+            <dl className="facts">
               <div>
-                <span style={{ color: 'var(--text-muted)' }}>Role: </span>
-                <strong>{selectedUser.role}</strong>
+                <dt>Role</dt>
+                <dd>{humanise(selectedUser.role)}</dd>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)' }}>Phone: </span>
-                <strong>{selectedUser.phone}</strong>
+                <dt>Phone</dt>
+                <dd className="num">{selectedUser.phone}</dd>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)' }}>Email: </span>
-                <strong>{selectedUser.email}</strong>
+                <dt>Email</dt>
+                <dd>{selectedUser.email}</dd>
               </div>
               <div>
-                <span style={{ color: 'var(--text-muted)' }}>Business Name: </span>
-                <strong>{selectedUser.businessName || 'Individual Owner'}</strong>
+                <dt>Business name</dt>
+                <dd>{selectedUser.businessName || 'Individual owner'}</dd>
               </div>
-            </div>
+            </dl>
 
             {/* Document Gallery (UI-23) */}
-            <div>
-              <h4 style={{ fontSize: '0.9rem', marginBottom: '10px', color: 'var(--text-secondary)' }}>
-                Uploaded Verification Documents (15-min Signed Links)
-              </h4>
+            <section>
+              <h3 style={{ fontSize: '1.0625rem', fontWeight: 800 }}>Uploaded documents</h3>
+              <p className="form-hint" style={{ marginTop: '2px', marginBottom: '12px' }}>Document links expire after 15 minutes.</p>
 
               {userDocs.length === 0 ? (
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>No documents uploaded yet.</p>
+                <p className="quiet">No documents uploaded yet.</p>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                <ul className="row-list">
                   {userDocs.map((doc) => (
-                    <div
-                      key={doc.id}
-                      className="glass-card"
-                      style={{
-                        padding: '12px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        gap: '8px',
-                      }}
-                    >
-                      <div>
-                        <strong style={{ fontSize: '0.875rem', display: 'block' }}>
-                          {doc.documentType.replace(/_/g, ' ')}
-                        </strong>
-                        <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                          Status: {doc.verificationStatus}
-                        </span>
+                    <li key={doc.id} className="row-item">
+                      <div className="tags" style={{ alignItems: 'center' }}>
+                        <strong>{humanise(doc.documentType)}</strong>
+                        <StatusBadge status={doc.verificationStatus} size="sm" />
                       </div>
-
-                      <button
-                        className="btn btn-secondary"
-                        style={{ width: '100%', padding: '6px', fontSize: '0.8125rem' }}
-                        onClick={() => setInspectingDoc(doc)}
-                      >
-                        <Eye size={12} />
-                        <span>Inspect Image</span>
+                      <button type="button" className="btn btn-dark btn-sm" onClick={() => setInspectingDoc(doc)}>
+                        <Eye size={16} aria-hidden="true" />
+                        <span>Inspect image</span>
                       </button>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
-            </div>
-
-            {actionError && (
-              <div
-                style={{
-                  padding: '10px 14px',
-                  backgroundColor: 'var(--accent-rose-bg)',
-                  border: '1px solid var(--tone-red-line)',
-                  color: 'var(--accent-rose)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: '0.875rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <AlertCircle size={16} />
-                <span>{actionError}</span>
-              </div>
-            )}
+            </section>
 
             {/* Rejection Remarks Form */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                Rejection Reason (Mandatory if rejecting)
-              </label>
+              <label className="form-label" htmlFor="rejection-reason">Rejection reason (required to reject)</label>
               <textarea
+                id="rejection-reason"
                 className="form-textarea"
                 rows={3}
-                placeholder="State specific reason (e.g. CNIC photo blurry, driving license expired)..."
+                placeholder="Say exactly what to fix, e.g. CNIC photo is blurry or the licence has expired"
+                aria-invalid={!!actionError}
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
               />
+              {actionError && <p className="field-error" role="alert">{actionError}</p>}
             </div>
 
             {/* Actions */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-color)' }}>
+            <div className="modal-actions">
               <button
                 type="button"
                 className="btn btn-danger"
@@ -298,7 +249,7 @@ export default function VerificationsPage() {
                 onClick={() => handleDecision('REJECTED')}
               >
                 <XCircle size={16} />
-                <span>Reject Application</span>
+                <span>Reject application</span>
               </button>
 
               <button
@@ -308,7 +259,7 @@ export default function VerificationsPage() {
                 onClick={() => handleDecision('APPROVED')}
               >
                 <CheckCircle size={16} />
-                <span>Approve & Grant Permissions</span>
+                <span>Approve account</span>
               </button>
             </div>
           </div>

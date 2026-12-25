@@ -6,7 +6,7 @@ import { api } from '../../services/api';
 import { StatsCard } from '../../components/ui/StatsCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ErrorBanner } from '../../components/ui/States';
-import { friendlyError } from '../../utils/messages';
+import { friendlyError, humanise } from '../../utils/messages';
 import {
   Users,
   FileCheck,
@@ -44,6 +44,9 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // A dash, never a zero, when the figures could not be loaded
+  const figure = (n: number | undefined) => (stats ? (n ?? 0) : '—');
+
   const totalUsers =
     stats && stats.users
       ? (stats.users.cargoOwners || 0) + (stats.users.drivers || 0) + (stats.users.fleetOwners || 0)
@@ -51,179 +54,173 @@ export default function AdminDashboardPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchDashboardData(); }} />}
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { setIsLoading(true); void fetchDashboardData(); }} />}
       {/* Header */}
       <div>
         <h1 className="page-title">
           Administrator control room
         </h1>
         <p className="page-sub">
-          Platform monitoring, document verification, dispute arbitration, and audit oversight
+          What needs a decision today, and how the platform is running.
         </p>
       </div>
 
       {/* KPI Cards Grid (UI-21, FR-AD-12) */}
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '16px',
-        }}
+        className="stat-grid stat-grid-3"
       >
         <StatsCard
-          title="Pending Verifications"
-          value={stats?.users?.pendingVerifications ?? 0}
+          title="Pending verifications"
+          value={figure(stats?.users?.pendingVerifications)}
           subtitle="Awaiting document review"
           icon={FileCheck}
           color="amber"
           href="/admin/verifications"
+          loading={isLoading}
         />
         <StatsCard
-          title="Open Complaints"
-          value={stats?.complaints?.open ?? 0}
-          subtitle="Requires admin arbitration"
+          title="Open complaints"
+          value={figure(stats?.complaints?.open)}
+          subtitle="Waiting for a decision"
           icon={AlertTriangle}
           color="rose"
           href="/admin/complaints"
+          loading={isLoading}
         />
         <StatsCard
-          title="Active Trips"
-          value={stats?.shipments?.activeTrips ?? 0}
-          subtitle="Vehicles currently in transit"
+          title="Active trips"
+          value={figure(stats?.shipments?.activeTrips)}
+          subtitle="Moving right now"
           icon={Truck}
           color="cyan"
           href="/admin/shipments"
+          loading={isLoading}
         />
         <StatsCard
-          title="Completed Deliveries"
-          value={stats?.shipments?.completedDeliveries ?? 0}
-          subtitle="Successful freight journeys"
+          title="Completed deliveries"
+          value={figure(stats?.shipments?.completedDeliveries)}
+          subtitle="Finished and confirmed"
           icon={CheckCircle}
           color="emerald"
           href="/admin/shipments?status=COMPLETED"
+          loading={isLoading}
         />
         <StatsCard
-          title="Registered Users"
-          value={totalUsers}
-          subtitle={`${stats?.users?.cargoOwners ?? 0} cargo owners, ${stats?.users?.drivers ?? 0} drivers, ${stats?.users?.fleetOwners ?? 0} fleet owners`}
+          title="Registered users"
+          value={figure(totalUsers)}
+          subtitle={stats ? `${stats.users?.cargoOwners ?? 0} cargo owners, ${stats.users?.drivers ?? 0} drivers, ${stats.users?.fleetOwners ?? 0} fleet owners` : undefined}
           icon={Users}
           color="purple"
           href="/admin/users"
+          loading={isLoading}
         />
         <StatsCard
-          title="Registered Vehicles"
-          value={stats?.vehicles?.total ?? 0}
+          title="Registered vehicles"
+          value={figure(stats?.vehicles?.total)}
           subtitle="Owner-driver and fleet vehicles"
           icon={Package}
           color="blue"
           href="/admin/analytics"
+          loading={isLoading}
         />
       </div>
 
       {/* Counts by role and status, and by shipment status, each opening its list (FR-AD-12) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-        <div className="glass-card" style={{ padding: '20px' }}>
-          <h2 className="section-title" style={{ marginBottom: '12px' }}>Users by Role and Status</h2>
-          <table style={{ width: '100%', fontSize: '0.875rem', borderCollapse: 'collapse' }}>
-            <tbody>
-              {Object.entries((stats?.users?.byRoleAndStatus || {}) as Record<string, Record<string, number>>).map(([role, statuses]) => (
-                <tr key={role} style={{ borderTop: '1px solid var(--border-color)' }}>
-                  <td style={{ padding: '6px 0', fontWeight: 600 }}>{role.replace(/_/g, ' ')}</td>
-                  <td style={{ padding: '6px 0', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {Object.entries(statuses).map(([status, count]) => (
-                      <Link key={status} href={`/admin/users?role=${role}&status=${status}`} className="badge" style={{ backgroundColor: 'var(--primary-glow)', color: 'var(--primary)' }}>
-                        {status.toLowerCase()}: {count}
-                      </Link>
-                    ))}
-                  </td>
-                </tr>
+      <div className="panel-grid">
+        <section className="card panel">
+          <h2 className="section-title">Users by role and status</h2>
+          {isLoading ? (
+            <div className="skeleton" aria-hidden="true" style={{ height: '140px' }} />
+          ) : !stats ? (
+            <p className="quiet">This could not be loaded.</p>
+          ) : (
+            Object.entries((stats?.users?.byRoleAndStatus || {}) as Record<string, Record<string, number>>).map(([role, statuses]) => (
+              <div key={role}>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '8px' }}>{humanise(role)}</h3>
+                <div className="tags">
+                  {Object.entries(statuses).map(([status, count]) => (
+                    <Link key={status} href={`/admin/users?role=${role}&status=${status}`} className="tag">
+                      {humanise(status)} <strong className="num">{count}</strong>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+        <section className="card panel">
+          <h2 className="section-title">Shipments by status</h2>
+          {isLoading ? (
+            <div className="skeleton" aria-hidden="true" style={{ height: '140px' }} />
+          ) : !stats ? (
+            <p className="quiet">This could not be loaded.</p>
+          ) : (
+            <div className="tags">
+              {Object.entries((stats?.shipments?.byStatus || {}) as Record<string, number>).map(([status, count]) => (
+                <Link key={status} href={`/admin/shipments?status=${status}`} className="tag">
+                  {humanise(status)} <strong className="num">{count}</strong>
+                </Link>
               ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="glass-card" style={{ padding: '20px' }}>
-          <h2 className="section-title" style={{ marginBottom: '12px' }}>Shipments by Status</h2>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {Object.entries((stats?.shipments?.byStatus || {}) as Record<string, number>).map(([status, count]) => (
-              <Link key={status} href={`/admin/shipments?status=${status}`} className="badge" style={{ backgroundColor: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}>
-                {status.replace(/_/g, ' ').toLowerCase()}: {count}
-              </Link>
-            ))}
-          </div>
-        </div>
+            </div>
+          )}
+        </section>
       </div>
 
-      {/* Exceptional Shipments Attention Section (FR-AD-8) */}
-      <div className="glass-card" style={{ padding: '24px' }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '16px',
-          }}
-        >
+      {/* Shipments that need attention (FR-AD-8) */}
+      <section className="card panel">
+        <div className="panel-head">
           <div>
-            <h2 className="section-title">
-              Exceptional Shipments Attention Queue
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '2px' }}>
+            <h2 className="section-title">Shipments that need attention</h2>
+            <p className="panel-sub">
               Delayed deliveries, cancellations in the last 30 days, open complaints and payment disputes
             </p>
           </div>
-          <Link href="/admin/shipments?exceptions=1" className="btn btn-secondary" style={{ fontSize: '0.875rem', padding: '6px 12px' }}>
-            <span>Open Exceptions Queue</span>
-            <ArrowRight size={14} />
+          <Link href="/admin/shipments?exceptions=1" className="btn btn-secondary btn-sm">
+            <span>Open exceptions queue</span>
+            <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </div>
 
-        {exceptionalShipments.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text-muted)' }}>
-            <ShieldCheck size={36} style={{ color: 'var(--accent-emerald)', margin: '0 auto 8px auto' }} />
-            <p style={{ fontSize: '0.875rem' }}>All active shipments are operating normally within SLA.</p>
+        {isLoading ? (
+          <div className="skeleton" aria-hidden="true" style={{ height: '76px', borderRadius: '18px' }} />
+        ) : !stats ? (
+          <p className="quiet">This list could not be loaded.</p>
+        ) : exceptionalShipments.length === 0 ? (
+          <div className="all-clear">
+            <ShieldCheck size={26} aria-hidden="true" />
+            <span>Nothing needs attention right now.</span>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <ul className="row-list">
             {exceptionalShipments.map((s) => (
-              <div
-                key={s.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '12px 16px',
-                  backgroundColor: 'var(--bg-secondary)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 'var(--radius-sm)',
-                }}
-              >
+              <li key={s.id} className="row-item">
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <strong style={{ fontSize: '0.9rem' }}>{s.shipmentNumber}</strong>
+                  <div className="tags" style={{ alignItems: 'center' }}>
+                    <strong className="num">{s.shipmentNumber}</strong>
                     <StatusBadge status={s.status} size="sm" />
                     {(s.exceptionReasons || []).map((r: string) => (
-                      <span key={r} className="badge" style={{ backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)' }}>
-                        {r.replace(/_/g, ' ')}
+                      <span key={r} className="tag tag-red">
+                        <AlertTriangle size={14} aria-hidden="true" />
+                        {humanise(r)}
                       </span>
                     ))}
                   </div>
-                  <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                    {s.pickupAddress} → {s.dropoffAddress} • {s.cargoWeight}t ({s.requiredVehicleType})
+                  <p style={{ fontSize: '0.9375rem', color: 'var(--text-body)', marginTop: '6px' }}>
+                    {s.pickupAddress} → {s.dropoffAddress} · {s.cargoWeight} t, {humanise(s.requiredVehicleType)}
                   </p>
                 </div>
 
                 <Link
                   href={(s.exceptionReasons || []).some((r: string) => r === 'OPEN_COMPLAINT' || r === 'PAYMENT_DISPUTE') ? '/admin/complaints' : '/admin/shipments?exceptions=1'}
-                  className="btn btn-secondary"
-                  style={{ padding: '6px 12px', fontSize: '0.8125rem' }}
+                  className="btn btn-dark btn-sm"
                 >
                   Investigate
                 </Link>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </div>
+      </section>
     </div>
   );
 }

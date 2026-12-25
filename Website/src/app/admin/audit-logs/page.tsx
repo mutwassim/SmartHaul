@@ -4,8 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { AdminAuditLog } from '../../../types';
-import { ScrollText, ShieldAlert, Clock, Terminal } from 'lucide-react';
-import { friendlyError } from '../../../utils/messages';
+import { friendlyError, humanise } from '../../../utils/messages';
 import { ErrorBanner } from '../../../components/ui/States';
 
 // One authentication record (FR-SV-13)
@@ -78,13 +77,15 @@ export default function AuditLogsPage() {
       sortable: true,
       render: (item) => (
         <span
-          className="badge"
-          style={{
-            backgroundColor: item.action === 'LOGIN_SUCCESS' ? 'var(--accent-emerald-bg)' : item.action === 'LOGIN_FAILED' || item.action === 'ACCOUNT_LOCKED' ? 'var(--accent-rose-bg)' : 'var(--primary-glow)',
-            color: item.action === 'LOGIN_SUCCESS' ? 'var(--accent-emerald)' : item.action === 'LOGIN_FAILED' || item.action === 'ACCOUNT_LOCKED' ? 'var(--accent-rose)' : 'var(--primary)',
-          }}
+          className={`tag${
+            item.action === 'LOGIN_SUCCESS'
+              ? ' tag-green'
+              : item.action === 'LOGIN_FAILED' || item.action === 'ACCOUNT_LOCKED'
+                ? ' tag-red'
+                : ''
+          }`}
         >
-          {item.action.replace(/_/g, ' ')}
+          {humanise(item.action)}
         </span>
       ),
     },
@@ -93,24 +94,24 @@ export default function AuditLogsPage() {
       render: (item) => (
         <div>
           <strong>{item.user?.name || 'Unknown account'}</strong>
-          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+          <span className="cell-sub">
             {item.identifier}
-            {item.user?.role ? ` · ${item.user.role.replace(/_/g, ' ')}` : ''}
+            {item.user?.role ? ` · ${humanise(item.user.role)}` : ''}
           </span>
         </div>
       ),
     },
     {
-      header: 'Network Address',
+      header: 'Network address',
       accessor: 'ipAddress',
-      render: (item) => <code style={{ fontSize: '0.875rem' }}>{item.ipAddress}</code>,
+      render: (item) => <code className="num">{item.ipAddress}</code>,
     },
     {
       header: 'Timestamp',
       accessor: 'timestamp',
       sortable: true,
       render: (item) => (
-        <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>{new Date(item.timestamp).toLocaleString()}</div>
+        <div className="num">{new Date(item.timestamp).toLocaleString()}</div>
       ),
     },
   ];
@@ -129,19 +130,12 @@ export default function AuditLogsPage() {
 
   const columns: Column<AdminAuditLog>[] = [
     {
-      header: 'Action Performed',
+      header: 'Action performed',
       accessor: 'action',
       sortable: true,
       render: (item) => (
-        <span
-          className="badge"
-          style={{
-            backgroundColor: 'var(--primary-glow)',
-            color: 'var(--primary)',
-            border: '1px solid var(--line)',
-          }}
-        >
-          {item.action}
+        <span className="tag tag-saffron">
+          {humanise(item.action)}
         </span>
       ),
     },
@@ -150,26 +144,26 @@ export default function AuditLogsPage() {
       render: (item) => (
         <div>
           <strong>{item.admin?.name || 'Admin'}</strong>
-          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+          <span className="cell-sub">
             {item.admin?.email}
           </span>
         </div>
       ),
     },
     {
-      header: 'Target Record',
+      header: 'Target record',
       render: (item) => (
-        <div style={{ fontSize: '0.875rem' }}>
-          <span style={{ color: 'var(--text-muted)' }}>{item.targetType}: </span>
-          <code>{item.targetId.substring(0, 12)}...</code>
+        <div>
+          <span>{humanise(item.targetType)}</span>
+          <code className="cell-sub">{item.targetId.substring(0, 12)}...</code>
         </div>
       ),
     },
     {
-      header: 'Recorded Reason',
+      header: 'Recorded reason',
       accessor: 'reason',
       render: (item) => (
-        <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+        <span>
           {item.reason || '—'}
         </span>
       ),
@@ -179,7 +173,7 @@ export default function AuditLogsPage() {
       accessor: 'timestamp',
       sortable: true,
       render: (item) => (
-        <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+        <div className="num">
           {new Date(item.timestamp).toLocaleString()}
         </div>
       ),
@@ -194,16 +188,16 @@ export default function AuditLogsPage() {
           Administrative audit log
         </h1>
         <p className="page-sub">
-          Append-only, immutable record of every administrator action affecting verifications, accounts, complaints, and payment dispute settlements
+          A permanent record of every administrator decision and every sign-in. Entries cannot be edited or removed.
         </p>
       </div>
 
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <button className={`btn ${view === 'admin' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setView('admin')}>
-          Administrator Actions
+      <div className="segmented" role="group" aria-label="Choose a log" style={{ alignSelf: 'flex-start' }}>
+        <button type="button" aria-pressed={view === 'admin'} onClick={() => setView('admin')}>
+          Administrator actions
         </button>
-        <button className={`btn ${view === 'auth' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setView('auth')}>
-          Login Records
+        <button type="button" aria-pressed={view === 'auth'} onClick={() => setView('auth')}>
+          Login records
         </button>
       </div>
 
@@ -212,27 +206,27 @@ export default function AuditLogsPage() {
           columns={columns}
           data={logs}
           keyExtractor={(item) => item.id}
-          searchPlaceholder="Search audit log by action or admin..."
+          searchPlaceholder="Search by action or administrator"
           isLoading={isLoading}
-          emptyMessage="No administrative audit records logged."
-        emptyImage="/images/empty-history.png"
+          emptyMessage="No administrator actions recorded yet."
+          emptyImage="/images/empty-history.png"
         />
       ) : (
         <>
-          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
-              Event
+          <div className="toolbar">
+            <label className="field">
+              <span className="form-label">Event</span>
               <select className="form-select" value={authAction} onChange={(e) => setAuthAction(e.target.value)}>
                 <option value="">All events</option>
                 {AUTH_ACTIONS.map((a) => (
                   <option key={a} value={a}>
-                    {a.replace(/_/g, ' ')}
+                    {humanise(a)}
                   </option>
                 ))}
               </select>
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
-              Role
+            <label className="field">
+              <span className="form-label">Role</span>
               <select className="form-select" value={authRole} onChange={(e) => setAuthRole(e.target.value)}>
                 <option value="">All roles</option>
                 <option value="ADMIN">Administrator</option>
@@ -241,24 +235,24 @@ export default function AuditLogsPage() {
                 <option value="FLEET_OWNER">Fleet owner</option>
               </select>
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
-              From
+            <label className="field">
+              <span className="form-label">From</span>
               <input className="form-input" type="date" value={authFrom} onChange={(e) => setAuthFrom(e.target.value)} />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.875rem' }}>
-              To
+            <label className="field">
+              <span className="form-label">To</span>
               <input className="form-input" type="date" value={authTo} onChange={(e) => setAuthTo(e.target.value)} />
             </label>
           </div>
-          {authError && <p style={{ color: 'var(--accent-rose)', fontSize: '0.875rem' }}>{authError}</p>}
+          {authError && <ErrorBanner message={authError} onRetry={() => { void fetchAuthLogs(); }} />}
           <DataTable
             columns={authColumns}
             data={authLogs}
             keyExtractor={(item) => item.id}
-            searchPlaceholder="Search by email, phone or address..."
+            searchPlaceholder="Search by email, phone or address"
             isLoading={authLoading}
             emptyMessage="No login records match these filters."
-        emptyImage="/images/empty-history.png"
+            emptyImage="/images/empty-history.png"
           />
         </>
       )}
