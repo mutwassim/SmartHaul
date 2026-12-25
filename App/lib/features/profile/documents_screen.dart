@@ -4,14 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/widgets/empty_state.dart';
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/section_card.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
+import '../../common/widgets/status_pill.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/state/auth_provider.dart';
 import '../../core/state/document_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
+import '../../core/theme/app_typography.dart';
 
 /// Upload and track the documents an administrator verifies (FR-SV-9, FR-SV-10).
 class DocumentsScreen extends StatefulWidget {
@@ -81,11 +85,17 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     });
   }
 
-  Color _statusColour(String status) => switch (status) {
-        'VERIFIED' => AppColors.secondary,
-        'REJECTED' => AppColors.error,
-        _ => AppColors.outline,
-      };
+  /// Colour, icon and label for a document's review state (DESIGN.md "Status").
+  Widget _statusPill(String status, AppLocalizations l10n) {
+    final (Color bg, Color fg, IconData icon) = switch (status) {
+      'VERIFIED' => (AppColors.greenBg, AppColors.greenFg, Icons.verified_user_rounded),
+      'REJECTED' => (AppColors.redBg, AppColors.redFg, Icons.cancel_rounded),
+      _ => (AppColors.skyBg, AppColors.skyFg, Icons.schedule_rounded),
+    };
+    return TonePill(background: bg, foreground: fg, icon: icon, label: l10n.translate('doc$status'));
+  }
+
+  static String _date(DateTime date) => date.toIso8601String().substring(0, 10);
 
   @override
   Widget build(BuildContext context) {
@@ -104,64 +114,74 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           child: ListView(
             padding: AppShapes.screenPadding,
             children: [
-              Text(l10n.translate('documentsIntro')),
-              const SizedBox(height: 12),
+              InfoNote(icon: Icons.badge_outlined, message: l10n.translate('documentsIntro')),
               if (error != null) ErrorBanner(message: error, onRetry: _problem == null ? docs.load : null),
               if (_done != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(_done!, style: const TextStyle(color: AppColors.secondary, fontWeight: FontWeight.w600)),
+                Semantics(
+                  liveRegion: true,
+                  child: InfoNote(
+                    icon: Icons.check_circle_rounded,
+                    message: _done!,
+                    background: AppColors.greenBg,
+                    foreground: AppColors.greenFg,
+                  ),
                 ),
-              DropdownButtonFormField<String>(
-                value: type,
-                decoration: InputDecoration(labelText: l10n.translate('documentType')),
-                items: [for (final t in types) DropdownMenuItem(value: t, child: Text(l10n.translate('doc$t')))],
-                onChanged: (value) => setState(() => _type = value),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.event),
-                label: Text(_expiry == null
-                    ? l10n.translate('setExpiry')
-                    : '${l10n.translate('expiresOn')}: ${_expiry!.toIso8601String().substring(0, 10)}'),
-                onPressed: _pickExpiry,
-              ),
-              const SizedBox(height: 8),
-              Row(children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    icon: const Icon(Icons.photo_camera),
+              SectionCard(title: l10n.translate('uploadDocument'), children: [
+                DropdownButtonFormField<String>(
+                  value: type,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l10n.translate('documentType')),
+                  items: [for (final t in types) DropdownMenuItem(value: t, child: Text(l10n.translate('doc$t')))],
+                  onChanged: docs.isLoading ? null : (value) => setState(() => _type = value),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.event_rounded),
+                  label: Text(_expiry == null
+                      ? l10n.translate('setExpiry')
+                      : '${l10n.translate('expiresOn')}: ${_date(_expiry!)}'),
+                  onPressed: docs.isLoading ? null : _pickExpiry,
+                ),
+                const SizedBox(height: 16),
+                if (docs.isLoading)
+                  FilledButton(onPressed: null, child: BusyLabel(busy: true, text: l10n.translate('uploadDocument')))
+                else
+                  FilledButton.icon(
+                    icon: const Icon(Icons.photo_camera_rounded),
                     label: Text(l10n.translate('takePhoto')),
-                    onPressed: docs.isLoading ? null : () => _upload(type, ImageSource.camera),
+                    onPressed: () => _upload(type, ImageSource.camera),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.photo_library),
-                    label: Text(l10n.translate('fromGallery')),
-                    onPressed: docs.isLoading ? null : () => _upload(type, ImageSource.gallery),
-                  ),
+                const SizedBox(height: 4),
+                TextButton.icon(
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(l10n.translate('chooseGallery')),
+                  onPressed: docs.isLoading ? null : () => _upload(type, ImageSource.gallery),
                 ),
               ]),
-              if (docs.isLoading) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
-              const SizedBox(height: 16),
-              if (docs.items.isEmpty && !docs.isLoading) Text(l10n.translate('noDocuments')),
-              for (final d in docs.items)
-                Card(
-                  child: ListTile(
-                    leading: Icon(
-                      d.status == 'VERIFIED' ? Icons.check_circle : (d.status == 'REJECTED' ? Icons.cancel : Icons.hourglass_top),
-                      color: _statusColour(d.status),
-                    ),
-                    title: Text(l10n.translate('doc${d.type}')),
-                    subtitle: Text([
-                      l10n.translate('doc${d.status}'),
-                      if (d.status == 'REJECTED' && d.rejectionReason != null) d.rejectionReason!,
-                      if (d.expiryDate != null) '${l10n.translate('expiresOn')} ${d.expiryDate!.toIso8601String().substring(0, 10)}',
-                    ].join(' · ')),
-                  ),
-                ),
+              if (docs.items.isEmpty && !docs.isLoading && error == null)
+                EmptyState(image: 'verification-pending.png', message: l10n.translate('noDocuments')),
+              if (docs.items.isNotEmpty)
+                SectionCard(title: l10n.translate('uploadedDocuments'), children: [
+                  for (final (index, d) in docs.items.indexed) ...[
+                    if (index > 0) const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider()),
+                    Text(l10n.translate('doc${d.type}'), style: AppTypography.titleMedium()),
+                    const SizedBox(height: 8),
+                    Align(alignment: AlignmentDirectional.centerStart, child: _statusPill(d.status, l10n)),
+                    if (d.status == 'REJECTED' && d.rejectionReason != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(d.rejectionReason!, style: AppTypography.bodySmall(color: AppColors.error, fontSize: 15)),
+                      ),
+                    if (d.expiryDate != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          '${l10n.translate('expiresOn')} ${_date(d.expiryDate!)}',
+                          style: AppTypography.bodySmall(color: AppColors.textMeta),
+                        ),
+                      ),
+                  ],
+                ]),
             ],
           ),
         ),
