@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
@@ -26,6 +26,16 @@ export const Sidebar: React.FC = () => {
   const { user } = useAuth();
   const { t } = useLanguage();
   const pathname = usePathname();
+  const listRef = useRef<HTMLElement>(null);
+
+  // On phones the menu is a sideways strip: bring the current page's tab into view
+  useEffect(() => {
+    const list = listRef.current;
+    const active = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !active || list.scrollWidth <= list.clientWidth) return;
+    const offset = active.getBoundingClientRect().left - list.getBoundingClientRect().left;
+    list.scrollLeft += offset - (list.clientWidth - active.offsetWidth) / 2;
+  }, [pathname, user]);
 
   if (!user) return null;
 
@@ -61,7 +71,7 @@ export const Sidebar: React.FC = () => {
     <aside className="portal-nav" aria-label={isAdmin ? 'Administration' : 'Fleet'}>
       <p className="portal-nav-heading">{isAdmin ? 'Administration' : 'Fleet operations'}</p>
 
-      <nav className="portal-nav-list">
+      <nav ref={listRef} className="portal-nav-list">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive =

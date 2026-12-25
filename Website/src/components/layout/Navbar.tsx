@@ -74,7 +74,7 @@ export const Navbar: React.FC = () => {
           {/* Language switch (OE-10, UI-7) */}
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-secondary lang-switch"
             style={{ minHeight: '44px', padding: '0 14px', background: 'var(--card)' }}
             onClick={() => setLanguage(language === 'EN' ? 'UR' : 'EN')}
             aria-label={language === 'EN' ? 'Switch to Urdu' : 'Switch to English'}
@@ -185,6 +185,7 @@ export const Navbar: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span
                   aria-hidden="true"
+                  className="hide-on-phone"
                   style={{
                     width: '40px',
                     height: '40px',

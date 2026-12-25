@@ -13,6 +13,8 @@ interface StatsCardProps {
   icon: React.ElementType | React.ReactElement;
   color?: 'blue' | 'emerald' | 'amber' | 'rose' | 'purple' | 'cyan';
   href?: string;
+  /** Shows a placeholder instead of a misleading zero while figures load. */
+  loading?: boolean;
 }
 
 const TONE: Record<NonNullable<StatsCardProps['color']>, string> = {
@@ -32,6 +34,7 @@ export const StatsCard: React.FC<StatsCardProps> = ({
   icon: IconOrElement,
   color = 'blue',
   href,
+  loading = false,
 }) => {
   const tone = TONE[color];
   const subText = subtitle || description;
@@ -42,52 +45,24 @@ export const StatsCard: React.FC<StatsCardProps> = ({
     : React.createElement(IconOrElement as React.ElementType, { size: 22, strokeWidth: 2, 'aria-hidden': true });
 
   const content = (
-    <div
-      className={`card${href ? ' card-link' : ''}`}
-      style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px', height: '100%' }}
-    >
+    <div className={`card stat-card${href ? ' card-link' : ''}`} aria-busy={loading || undefined}>
       <span
-        style={{
-          width: '44px',
-          height: '44px',
-          borderRadius: '14px',
-          backgroundColor: `var(--tone-${tone}-bg)`,
-          color: `var(--tone-${tone}-fg)`,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        className="stat-icon"
+        style={{ backgroundColor: `var(--tone-${tone}-bg)`, color: `var(--tone-${tone}-fg)` }}
       >
         {icon}
       </span>
-      <span
-        style={{
-          fontSize: '2rem',
-          fontWeight: 800,
-          letterSpacing: '-0.03em',
-          lineHeight: 1.05,
-          fontVariantNumeric: 'tabular-nums',
-          color: 'var(--text)',
-        }}
-      >
-        {value}
-      </span>
+      {loading ? (
+        <span className="skeleton" aria-hidden="true" style={{ height: '34px', width: '55%' }} />
+      ) : (
+        <span className="stat-value">{value}</span>
+      )}
       <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-        <span style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text-body)' }}>{title}</span>
-        {subText && <span style={{ fontSize: '0.875rem', color: 'var(--text-meta)' }}>{subText}</span>}
+        <span className="stat-title">{title}</span>
+        {subText && !loading && <span className="stat-sub">{subText}</span>}
       </span>
       {href && (
-        <span
-          style={{
-            marginTop: 'auto',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '0.9375rem',
-            fontWeight: 700,
-            color: 'var(--text)',
-          }}
-        >
+        <span className="stat-more">
           View details <ArrowRight size={16} aria-hidden="true" />
         </span>
       )}

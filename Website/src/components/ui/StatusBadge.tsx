@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useLanguage } from '../../context/LanguageContext';
+import { humanise } from '../../utils/messages';
 import {
   Clock,
   Check,
@@ -64,10 +65,6 @@ const STATUS: Record<string, { tone: Tone; icon: LucideIcon }> = {
   DRIVER: { tone: 'neutral', icon: Truck },
   FLEET_OWNER: { tone: 'neutral', icon: Gavel },
 };
-
-// "UNDER_MAINTENANCE" -> "Under maintenance" when no translation exists.
-const humanise = (code: string) =>
-  code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, ' ');
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' }) => {
   const { t } = useLanguage();

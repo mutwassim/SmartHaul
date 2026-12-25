@@ -5,6 +5,8 @@ import { Modal } from './Modal';
 import { ZoomIn, ZoomOut, RotateCw, ExternalLink } from 'lucide-react';
 import { VerificationDocument } from '../../types';
 import { assetUrl } from '../../services/api';
+import { humanise } from '../../utils/messages';
+import { StatusBadge } from './StatusBadge';
 
 interface DocumentViewerModalProps {
   isOpen: boolean;
@@ -34,7 +36,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Document Review: ${document.documentType.replace(/_/g, ' ')}`}
+      title={humanise(document.documentType)}
       maxWidth="800px"
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -44,24 +46,22 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            background: 'var(--bg-primary)',
-            padding: '8px 16px',
-            borderRadius: 'var(--radius-sm)',
-            border: '1px solid var(--border-color)',
+            flexWrap: 'wrap',
+            gap: '10px',
           }}
         >
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button className="btn btn-secondary" style={{ padding: '6px 10px' }} onClick={handleZoomOut}>
-              <ZoomOut size={16} />
+            <button type="button" className="btn btn-secondary btn-sm btn-icon" aria-label="Zoom out" onClick={handleZoomOut}>
+              <ZoomOut size={18} aria-hidden="true" />
             </button>
             <span style={{ display: 'flex', alignItems: 'center', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
               {Math.round(zoom * 100)}%
             </span>
-            <button className="btn btn-secondary" style={{ padding: '6px 10px' }} onClick={handleZoomIn}>
-              <ZoomIn size={16} />
+            <button type="button" className="btn btn-secondary btn-sm btn-icon" aria-label="Zoom in" onClick={handleZoomIn}>
+              <ZoomIn size={18} aria-hidden="true" />
             </button>
-            <button className="btn btn-secondary" style={{ padding: '6px 10px' }} onClick={handleRotate}>
-              <RotateCw size={16} />
+            <button type="button" className="btn btn-secondary btn-sm btn-icon" aria-label="Rotate" onClick={handleRotate}>
+              <RotateCw size={18} aria-hidden="true" />
             </button>
           </div>
 
@@ -70,8 +70,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               href={fileUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: '0.875rem' }}
+              className="btn btn-secondary btn-sm"
             >
               <ExternalLink size={14} />
               <span>Open in new tab</span>
@@ -85,7 +84,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             minHeight: '400px',
             maxHeight: '500px',
             background: 'var(--ink)',
-            borderRadius: 'var(--radius-sm)',
+            borderRadius: '18px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -97,7 +96,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={fileUrl}
-              alt={document.documentType}
+              alt={humanise(document.documentType)}
               style={{
                 transform: `scale(${zoom}) rotate(${rotation}deg)`,
                 transition: 'transform 0.2s ease',
@@ -111,35 +110,25 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               }}
             />
           ) : (
-            <div style={{ color: 'var(--text-muted)' }}>No preview available</div>
+            <div style={{ color: '#ffffff' }}>No preview available</div>
           )}
         </div>
 
-        {/* Document Metadata Details */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: '12px',
-            fontSize: '0.875rem',
-            background: 'var(--bg-primary)',
-            padding: '12px 16px',
-            borderRadius: 'var(--radius-sm)',
-          }}
-        >
+        {/* Document details */}
+        <dl className="facts">
           <div>
-            <span style={{ color: 'var(--text-muted)' }}>Status: </span>
-            <strong>{document.verificationStatus}</strong>
+            <dt>Status</dt>
+            <dd><StatusBadge status={document.verificationStatus} size="sm" /></dd>
           </div>
           <div>
-            <span style={{ color: 'var(--text-muted)' }}>Expiry Date: </span>
-            <strong>{document.expiryDate ? new Date(document.expiryDate).toLocaleDateString() : 'N/A'}</strong>
+            <dt>Expiry date</dt>
+            <dd>{document.expiryDate ? new Date(document.expiryDate).toLocaleDateString() : 'Not given'}</dd>
           </div>
           <div>
-            <span style={{ color: 'var(--text-muted)' }}>Uploaded: </span>
-            <strong>{new Date(document.createdAt).toLocaleDateString()}</strong>
+            <dt>Uploaded</dt>
+            <dd>{new Date(document.createdAt).toLocaleDateString()}</dd>
           </div>
-        </div>
+        </dl>
       </div>
     </Modal>
   );

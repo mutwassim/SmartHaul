@@ -12,6 +12,24 @@ export function cleanMessage(text: string | null | undefined): string {
     .trim();
 }
 
+const ACRONYMS = new Set(['cnic', 'mgv', 'pod']);
+
+// Codes that do not read well word for word
+const SPOKEN: Record<string, string> = {
+  LOADING_UNLOADING_DELAY: 'Loading or unloading delay',
+  TRACKING_OR_APPLICATION_FAULT: 'Tracking or app fault',
+  HEAVY_TEN_TWELVE_WHEELER: 'Heavy ten or twelve wheeler',
+};
+
+/** "HEAVY_SIX_WHEELER" -> "Heavy six wheeler". Display only; the code itself is never changed. */
+export function humanise(code: string | null | undefined): string {
+  if (!code) return '';
+  if (SPOKEN[code]) return SPOKEN[code];
+  const words = code.toLowerCase().split('_').map((w) => (ACRONYMS.has(w) ? w.toUpperCase() : w));
+  const text = words.join(' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 const GENERIC = new Set(['', 'HTTP_ERROR', 'Unauthorized', 'Forbidden', 'Not Found', 'Internal Server Error', 'Bad Request', 'An unexpected error occurred']);
 
 /**

@@ -140,7 +140,7 @@ export function DataTable<T extends Record<string, any>>({
               aria-hidden="true"
               style={{
                 position: 'absolute',
-                left: '14px',
+                insetInlineStart: '14px',
                 top: '50%',
                 transform: 'translateY(-50%)',
                 color: 'var(--text-meta)',
@@ -149,7 +149,7 @@ export function DataTable<T extends Record<string, any>>({
             <input
               type="search"
               className="form-input"
-              style={{ paddingLeft: '42px', background: 'var(--page)', borderColor: 'transparent' }}
+              style={{ paddingInlineStart: '42px', background: 'var(--page)', borderColor: 'transparent' }}
               placeholder={t(searchPlaceholder)}
               value={searchTerm}
               onChange={(e) => {

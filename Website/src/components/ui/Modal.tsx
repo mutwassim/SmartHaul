@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -29,12 +29,28 @@ export const Modal: React.FC<ModalProps> = ({
   }, [isOpen, onClose]);
 
   const titleId = React.useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Move keyboard focus into the dialog, stop the page behind it scrolling, and hand focus back on close
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    panelRef.current?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = overflow;
+      previous?.focus?.({ preventScroll: true });
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   return (
     <div className="modal-scrim" onClick={onClose}>
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className="modal-panel"
         role="dialog"
         aria-modal="true"
