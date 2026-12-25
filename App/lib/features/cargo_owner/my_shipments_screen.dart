@@ -166,9 +166,9 @@ class MyShipmentsScreen extends StatelessWidget {
     Widget line(IconData icon, String text) => Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, size: 16, color: AppColors.textSecondary),
-            const SizedBox(width: 6),
-            Expanded(child: Text(text, style: AppTypography.bodySmall())),
+            Icon(icon, size: 18, color: AppColors.textMeta),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: AppTypography.bodyMedium(color: AppColors.textBody))),
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
