@@ -38,20 +38,41 @@ class StatusPill extends StatelessWidget {
         (AppColors.redBg, AppColors.redFg, Icons.cancel_rounded, 'history_cancelled'),
     };
 
+    return TonePill(background: bg, foreground: fg, icon: icon, label: customText ?? l10n.translate(key));
+  }
+}
+
+/// The pill itself, for statuses other than a shipment's (documents, payments, vehicles, accounts).
+class TonePill extends StatelessWidget {
+  const TonePill({
+    super.key,
+    required this.background,
+    required this.foreground,
+    required this.icon,
+    required this.label,
+  });
+
+  final Color background;
+  final Color foreground;
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       constraints: const BoxConstraints(minHeight: 30),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: AppShapes.roundedPill),
+      decoration: BoxDecoration(color: background, borderRadius: AppShapes.roundedPill),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: fg),
+          Icon(icon, size: 16, color: foreground),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              customText ?? l10n.translate(key),
+              label,
               overflow: TextOverflow.ellipsis,
-              style: AppTypography.labelMedium(color: fg).copyWith(fontWeight: FontWeight.w700),
+              style: AppTypography.labelMedium(color: foreground).copyWith(fontWeight: FontWeight.w700),
             ),
           ),
         ],
