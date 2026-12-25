@@ -73,7 +73,7 @@ logs/
 coverage/
 .nyc_output/
 *.lcov
-
+fyp2-screenshots
 # ------------------------------------------
 # Flutter / Dart / Mobile (App)
 # ------------------------------------------
