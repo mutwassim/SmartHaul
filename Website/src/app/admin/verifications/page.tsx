@@ -47,7 +47,7 @@ export default function VerificationsPage() {
   const fetchQueue = async () => {
     setLoadError(null);
     try {
-      const data = await api.get<VerificationQueueItem[]>('/admin/verification-queue');
+      const data = await api.get<VerificationQueueItem[]>('/admin/verification-queue?limit=100');
       setQueue(data || []);
     } catch (err) {
       setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));

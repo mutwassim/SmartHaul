@@ -17,7 +17,9 @@ List<(double, double)> decodePolyline(String encoded) {
         result |= (byte & 0x1f) << shift;
         shift += 5;
       } while (byte >= 0x20);
-      deltas.add((result & 1) != 0 ? ~(result >> 1) : result >> 1);
+      // Avoid bitwise `~`, which produces an unsigned 32-bit int on Flutter Web (JS).
+      final half = result >> 1;
+      deltas.add((result & 1) != 0 ? -half - 1 : half);
     }
     lat += deltas[0];
     lng += deltas[1];

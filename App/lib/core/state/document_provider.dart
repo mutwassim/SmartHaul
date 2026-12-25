@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import '../models/verification_document_model.dart';
 import '../repositories/document_repository.dart';
 import 'async_notifier.dart';
@@ -14,8 +12,15 @@ class DocumentProvider extends AsyncNotifier {
 
   Future<bool> load() => run(() async => items = await _documents.list());
 
-  Future<bool> upload(File image, String type, {DateTime? expiry}) => run(() async {
-        await _documents.upload(image, type, expiry: expiry);
+  Future<bool> upload(
+    List<int> bytes,
+    String filename,
+    String type, {
+    String? mimeType,
+    DateTime? expiry,
+  }) =>
+      run(() async {
+        await _documents.upload(bytes, filename, type, mimeType: mimeType, expiry: expiry);
         items = await _documents.list();
       });
 

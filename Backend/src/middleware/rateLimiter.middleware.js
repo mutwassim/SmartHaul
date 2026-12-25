@@ -41,7 +41,28 @@ const authLimiter = rateLimit({
   },
 });
 
+/**
+ * Registration Rate Limiter (separate from login brute-force counter so
+ * form validation retries on signup do not trigger "Too many login attempts").
+ */
+const registerLimiter = rateLimit({
+  windowMs: SECURITY.FAILED_ATTEMPTS_WINDOW_MS,
+  max: 30,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    return errorResponse(
+      res,
+      'REGISTER_RATE_LIMIT_EXCEEDED',
+      'Too many signup attempts. Please try again after 15 minutes.',
+      429
+    );
+  },
+});
+
 module.exports = {
   apiLimiter,
   authLimiter,
+  registerLimiter,
 };

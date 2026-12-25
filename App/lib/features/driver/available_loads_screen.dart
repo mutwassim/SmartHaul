@@ -29,13 +29,31 @@ class AvailableLoadsScreen extends StatefulWidget {
 }
 
 class _AvailableLoadsScreenState extends State<AvailableLoadsScreen> {
+  bool _wasVerified = false;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    _wasVerified = context.read<AuthProvider>().user?.isVerified ?? false;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final auth = context.read<AuthProvider>();
+      if (!_wasVerified) {
+        await auth.refreshProfile();
+        if (!mounted) return;
+        _wasVerified = auth.user?.isVerified ?? false;
+      }
       // An unverified driver is refused by the server; explain instead of showing an error (FR-DR-1)
-      if (context.read<AuthProvider>().user?.isVerified ?? false) context.read<DriverProvider>().loadMatched();
+      if (_wasVerified) context.read<DriverProvider>().loadMatched();
     });
+  }
+
+  Future<void> _refreshVerificationAndLoads() async {
+    final auth = context.read<AuthProvider>();
+    await auth.refreshProfile();
+    if (!mounted) return;
+    if (auth.user?.isVerified ?? false) {
+      await context.read<DriverProvider>().loadMatched();
+    }
   }
 
   /// Opens the full load; choosing to bid there opens the same bid dialog (FR-DR-5).
@@ -151,15 +169,32 @@ class _AvailableLoadsScreenState extends State<AvailableLoadsScreen> {
     final driver = context.watch<DriverProvider>();
     final verified = context.watch<AuthProvider>().user?.isVerified ?? false;
 
+    if (verified && !_wasVerified) {
+      _wasVerified = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<DriverProvider>().loadMatched();
+      });
+    } else if (!verified && _wasVerified) {
+      _wasVerified = false;
+    }
+
     if (!verified) {
-      return ListView(padding: AppShapes.screenPadding, children: [
-        const VerificationBanner(),
-        _InfoCard(
-          icon: Icons.lock_outline_rounded,
-          message: l10n.translate('verifyToBid'),
-          action: FilledButton(onPressed: null, child: Text(l10n.translate('placeBid'))),
+      return RefreshIndicator(
+        color: AppColors.ink,
+        onRefresh: _refreshVerificationAndLoads,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AppShapes.screenPadding,
+          children: [
+            const VerificationBanner(),
+            _InfoCard(
+              icon: Icons.lock_outline_rounded,
+              message: l10n.translate('verifyToBid'),
+              action: FilledButton(onPressed: null, child: Text(l10n.translate('placeBid'))),
+            ),
+          ],
         ),
-      ]);
+      );
     }
 
     if (driver.vehicle == null && !driver.isLoading) {
@@ -428,38 +463,94 @@ class _BidFooter extends StatelessWidget {
     if (mine == null) {
       return SizedBox(
         width: double.infinity,
-        child: FilledButton(
+        child: FilledButton.icon(
           onPressed: busy ? null : onBid,
-          child: Text(l10n.translate('placeBid')),
+          icon: const Icon(Icons.gavel_rounded, size: 20),
+          label: Text(l10n.translate('placeBid'), maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
       );
     }
 
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
-      decoration: BoxDecoration(color: AppColors.page, borderRadius: AppShapes.roundedMedium),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(l10n.translate('yourBid'), style: AppTypography.bodySmall(color: AppColors.textMeta, fontSize: 13)),
-            Text(
-              money(mine.amount),
-              style: AppTypography.headlineSmall(fontSize: 21).copyWith(fontWeight: FontWeight.w800),
-            ),
-          ]),
-        ),
-        if (onWithdraw != null)
-          TextButton(onPressed: busy ? null : onWithdraw, child: Text(l10n.translate('withdraw'))),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.ink,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(0, 48),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.page,
+        borderRadius: AppShapes.roundedMedium,
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.local_offer_outlined, size: 16, color: AppColors.textMeta),
+              const SizedBox(width: 6),
+              Text(
+                l10n.translate('yourBid'),
+                style: AppTypography.labelMedium(color: AppColors.textMeta),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    money(mine.amount),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTypography.headlineSmall(fontSize: 22).copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
           ),
-          onPressed: busy ? null : onBid,
-          child: Text(l10n.translate('reviseBid')),
-        ),
-      ]),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (onWithdraw != null) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: AppColors.card,
+                      foregroundColor: AppColors.error,
+                      side: const BorderSide(color: AppColors.line),
+                      minimumSize: const Size(0, 46),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: RoundedRectangleBorder(borderRadius: AppShapes.roundedMedium),
+                    ),
+                    onPressed: busy ? null : onWithdraw,
+                    child: Text(
+                      l10n.translate('withdraw'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.ink,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(borderRadius: AppShapes.roundedMedium),
+                  ),
+                  onPressed: busy ? null : onBid,
+                  icon: const Icon(Icons.edit_rounded, size: 18),
+                  label: Text(
+                    l10n.translate('reviseBid'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

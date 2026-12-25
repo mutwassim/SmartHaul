@@ -23,7 +23,8 @@ class PushNotificationService {
   Stream<RemoteMessage> get foregroundMessages => _foregroundController.stream;
 
   /// Emits whenever Firebase rotates the device token.
-  Stream<String> get tokenRefreshes => FirebaseMessaging.instance.onTokenRefresh;
+  Stream<String> get tokenRefreshes =>
+      _initialized ? FirebaseMessaging.instance.onTokenRefresh : const Stream<String>.empty();
 
   Future<void> initialize() async {
     if (_initialized) return;

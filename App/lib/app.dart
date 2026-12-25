@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -105,11 +107,38 @@ class _SignedInShell extends StatefulWidget {
   State<_SignedInShell> createState() => _SignedInShellState();
 }
 
-class _SignedInShellState extends State<_SignedInShell> {
+class _SignedInShellState extends State<_SignedInShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadForRole());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _refreshAccountStatus();
+    }
+  }
+
+  Future<void> _refreshAccountStatus() async {
+    final auth = context.read<AuthProvider>();
+    final wasVerified = auth.user?.isVerified ?? false;
+    await auth.refreshProfile();
+    if (!mounted) return;
+    final isNowVerified = auth.user?.isVerified ?? false;
+    if (!wasVerified && isNowVerified && auth.role != UserRole.cargoOwner) {
+      final driver = context.read<DriverProvider>();
+      unawaited(driver.loadHome());
+      unawaited(driver.loadMatched());
+    }
   }
 
   void _loadForRole() {
@@ -125,14 +154,17 @@ class _SignedInShellState extends State<_SignedInShell> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final state = context.watch<AppStateProvider>();
     final role = context.watch<AuthProvider>().role;
-    final isUrdu = state.isUrdu;
     final isCargoOwner = role == UserRole.cargoOwner;
 
-    final String appBarTitle = isCargoOwner
-        ? (isUrdu ? 'کارگو ہوم (Cargo Home)' : 'Cargo Home Dashboard')
-        : (isUrdu ? 'ڈرائیور ہوم (Driver Home)' : 'Driver Home Dashboard');
+    final String appBarTitle = switch (state.selectedNavIndex) {
+      1 => l10n.translate('navLoads'),
+      2 => l10n.translate('navTracking'),
+      3 => l10n.translate('navLedger'),
+      _ => l10n.translate('navHome'),
+    };
 
     return Scaffold(
       appBar: SmartHaulAppBar(title: appBarTitle),

@@ -115,12 +115,17 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Text(l10n.translate('verifyToBid'), style: AppTypography.bodyMedium(color: AppColors.error)),
               ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
                 minimumSize: const Size(double.infinity, AppShapes.dominantActionHeight),
               ),
               onPressed: widget.canBid && load.isOpenForBids ? () => Navigator.of(context).pop(true) : null,
-              child: Text(l10n.translate(load.myBid == null ? 'placeBid' : 'reviseBid')),
+              icon: Icon(load.myBid == null ? Icons.gavel_rounded : Icons.edit_rounded, size: 20),
+              label: Text(
+                l10n.translate(load.myBid == null ? 'placeBid' : 'reviseBid'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),

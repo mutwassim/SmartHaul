@@ -6,16 +6,18 @@ import 'package:provider/provider.dart';
 import '../../common/widgets/route_map.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
 import '../../core/localization/app_localizations.dart';
+import '../../core/services/reverse_geocoder.dart';
 import '../../core/state/cargo_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 
-/// What the picker returns: a point, and the address when a previous place was chosen.
+/// What the picker returns: a point, and the resolved or saved address.
 class PickedLocation {
-  const PickedLocation(this.lat, this.lng, {this.address});
+  const PickedLocation(this.lat, this.lng, {this.address, this.city});
   final double lat;
   final double lng;
   final String? address;
+  final String? city;
 }
 
 /// Choose a pickup or drop-off point on the map, or a place used before (FR-CO-2).
@@ -32,12 +34,41 @@ class LocationPickerScreen extends StatefulWidget {
 
 class _LocationPickerScreenState extends State<LocationPickerScreen> {
   LatLng? _point;
+  GeocodedAddress? _resolved;
+  bool _resolving = false;
+  int _lookupSeq = 0;
+
+  Future<void> _selectPoint(LatLng tapped) async {
+    final seq = ++_lookupSeq;
+    setState(() {
+      _point = tapped;
+      _resolved = null;
+      _resolving = true;
+    });
+    final found = await ReverseGeocoder.lookup(tapped.latitude, tapped.longitude);
+    if (!mounted || seq != _lookupSeq) return;
+    setState(() {
+      _resolved = found;
+      _resolving = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final places = context.watch<CargoProvider>().previousPlaces;
     final point = _point;
+
+    final String statusText;
+    if (point == null) {
+      statusText = l10n.translate('tapMapToChoose');
+    } else if (_resolving) {
+      statusText = l10n.translate('findingAddress');
+    } else if (_resolved != null) {
+      statusText = _resolved!.display;
+    } else {
+      statusText = l10n.translate('addressUnavailable');
+    }
 
     return Scaffold(
       appBar: SmartHaulAppBar(title: widget.title, showBackButton: true),
@@ -49,7 +80,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 options: MapOptions(
                   initialCenter: LatLng(widget.initialLat, widget.initialLng),
                   initialZoom: 12,
-                  onTap: (_, tapped) => setState(() => _point = tapped),
+                  onTap: (_, tapped) => _selectPoint(tapped),
                 ),
                 children: [
                   TileLayer(urlTemplate: osmTileUrl, userAgentPackageName: osmUserAgent),
@@ -77,22 +108,34 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(children: [
-                      Icon(point == null ? Icons.touch_app_rounded : Icons.place_rounded, color: AppColors.ink),
+                      if (_resolving)
+                        const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        )
+                      else
+                        Icon(point == null ? Icons.touch_app_rounded : Icons.place_rounded, color: AppColors.ink),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          point == null
-                              ? l10n.translate('tapMapToChoose')
-                              : '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
+                          statusText,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTypography.titleMedium(),
                         ),
                       ),
                     ]),
                     const SizedBox(height: 12),
                     FilledButton(
-                      onPressed: point == null
+                      onPressed: (point == null || _resolving)
                           ? null
-                          : () => Navigator.of(context).pop(PickedLocation(point.latitude, point.longitude)),
+                          : () => Navigator.of(context).pop(PickedLocation(
+                                point.latitude,
+                                point.longitude,
+                                address: _resolved?.street,
+                                city: _resolved?.city,
+                              )),
                       child: Text(l10n.translate('usePoint')),
                     ),
                     if (places.isNotEmpty) ...[

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -37,8 +35,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<DocumentProvider>().load());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
+
+  Future<void> _refresh() => Future.wait([
+        context.read<DocumentProvider>().load(),
+        context.read<AuthProvider>().refreshProfile(),
+      ]);
 
   /// Types a user of this role is asked for.
   List<String> _typesFor(UserRole role) {
@@ -68,8 +71,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     final docs = context.read<DocumentProvider>();
     final picked = await _picker.pickImage(source: source, maxWidth: 2000, imageQuality: 85);
     if (picked == null) return;
-    final file = File(picked.path);
-    if (await file.length() > _maxBytes) {
+    final bytes = await picked.readAsBytes();
+    if (bytes.length > _maxBytes) {
       setState(() => _problem = l10n.translate('documentTooLarge'));
       return;
     }
@@ -77,7 +80,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       _problem = null;
       _done = null;
     });
-    final ok = await docs.upload(file, type, expiry: _expiry);
+    final ok = await docs.upload(
+      bytes,
+      picked.name,
+      type,
+      mimeType: picked.mimeType,
+      expiry: _expiry,
+    );
     if (!mounted) return;
     setState(() {
       _done = ok ? l10n.translate('documentUploaded') : null;
@@ -88,7 +97,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   /// Colour, icon and label for a document's review state (DESIGN.md "Status").
   Widget _statusPill(String status, AppLocalizations l10n) {
     final (Color bg, Color fg, IconData icon) = switch (status) {
-      'VERIFIED' => (AppColors.greenBg, AppColors.greenFg, Icons.verified_user_rounded),
+      'VERIFIED' || 'APPROVED' => (AppColors.greenBg, AppColors.greenFg, Icons.verified_user_rounded),
       'REJECTED' => (AppColors.redBg, AppColors.redFg, Icons.cancel_rounded),
       _ => (AppColors.skyBg, AppColors.skyFg, Icons.schedule_rounded),
     };
@@ -110,7 +119,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       appBar: SmartHaulAppBar(title: l10n.translate('documentsTitle'), showBackButton: true),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: docs.load,
+          onRefresh: _refresh,
           child: ListView(
             padding: AppShapes.screenPadding,
             children: [

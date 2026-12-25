@@ -42,7 +42,12 @@ class DriverHomeScreen extends StatelessWidget {
     final penalties = driver.penalties;
 
     return RefreshIndicator(
-      onRefresh: driver.loadHome,
+      onRefresh: () async {
+        await Future.wait([
+          context.read<AuthProvider>().refreshProfile(),
+          driver.loadHome(),
+        ]);
+      },
       child: ListView(
         padding: AppShapes.screenPadding,
         children: [

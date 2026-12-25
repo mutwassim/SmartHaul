@@ -40,6 +40,26 @@ class ApiClient {
     );
   }
 
+  /// Web- and mobile-safe photo multipart part built from in-memory bytes.
+  static http.MultipartFile imageBytesPart(
+    String field,
+    List<int> bytes, {
+    required String filename,
+    String? mimeType,
+  }) {
+    final isPng = (mimeType?.toLowerCase().contains('png') ?? false) ||
+        filename.toLowerCase().endsWith('.png');
+    final cleanName = filename.trim().isEmpty
+        ? (isPng ? 'document.png' : 'document.jpg')
+        : (filename.contains('.') ? filename : '$filename.${isPng ? 'png' : 'jpg'}');
+    return http.MultipartFile.fromBytes(
+      field,
+      bytes,
+      filename: cleanName,
+      contentType: MediaType('image', isPng ? 'png' : 'jpeg'),
+    );
+  }
+
   /// Multipart upload for photos and documents.
   Future<dynamic> upload(
     String path, {

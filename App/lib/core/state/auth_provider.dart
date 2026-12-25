@@ -77,6 +77,18 @@ class AuthProvider extends AsyncNotifier {
         user = await _auth.updateProfile(changes);
       });
 
+  /// Re-fetches the signed-in user so server-side changes (such as admin
+  /// verification approval) take effect without restarting the app.
+  Future<void> refreshProfile() async {
+    if (status != AuthStatus.signedIn || _api.token == null) return;
+    try {
+      user = await _auth.fetchProfile();
+      notifyListeners();
+    } on ApiException {
+      // Keep the current cached profile on transient errors; 401 is handled by _api.onUnauthorized.
+    }
+  }
+
   Future<bool> login(String identifier, String password) => run(() async {
         final session = await _auth.login(
           identifier: identifier.trim(),

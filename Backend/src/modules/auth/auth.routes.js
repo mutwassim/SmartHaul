@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const authController = require('./auth.controller');
 const { validateRequest } = require('../../middleware/validate.middleware');
-const { authLimiter } = require('../../middleware/rateLimiter.middleware');
+const { authLimiter, registerLimiter } = require('../../middleware/rateLimiter.middleware');
 const { authenticate } = require('../../middleware/auth.middleware');
 const {
   registerSchema,
@@ -13,7 +13,7 @@ const {
 
 router.post(
   '/register',
-  authLimiter,
+  registerLimiter,
   validateRequest({ body: registerSchema }),
   authController.register
 );
