@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/utils/money.dart';
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/verification_banner.dart';
 import '../../common/widgets/shipment_card.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/constants/freight_catalog.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/services/location_reporter.dart';
@@ -205,9 +205,9 @@ class DriverHomeScreen extends StatelessWidget {
                 Row(children: [
                   Expanded(child: _Stat(label: l10n.translate('completedTrips'), value: '${earnings.completedTrips}')),
                   const SizedBox(width: 8),
-                  Expanded(child: _Stat(label: l10n.translate('totalEarned'), value: '${AppConstants.currencySymbol} ${earnings.totalEarned.toStringAsFixed(0)}')),
+                  Expanded(child: _Stat(label: l10n.translate('totalEarned'), value: money(earnings.totalEarned))),
                   const SizedBox(width: 8),
-                  Expanded(child: _Stat(label: l10n.translate('pendingSettlement'), value: '${AppConstants.currencySymbol} ${earnings.pendingSettlement.toStringAsFixed(0)}')),
+                  Expanded(child: _Stat(label: l10n.translate('pendingSettlement'), value: money(earnings.pendingSettlement))),
                 ]),
               ],
             ]),

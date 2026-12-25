@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/utils/money.dart';
 import '../../common/utils/dispose_later.dart';
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/shipment_card.dart';
@@ -442,7 +443,7 @@ class _BidFooter extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(l10n.translate('yourBid'), style: AppTypography.bodySmall(color: AppColors.textMeta, fontSize: 13)),
             Text(
-              '${AppConstants.currencySymbol} ${mine.amount.toStringAsFixed(0)}',
+              money(mine.amount),
               style: AppTypography.headlineSmall(fontSize: 21).copyWith(fontWeight: FontWeight.w800),
             ),
           ]),

@@ -5,11 +5,14 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/section_card.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
 import '../../core/config/app_config.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/state/driver_provider.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
+import '../../core/theme/app_typography.dart';
 
 /// Photograph the delivery (1 to 5 images, 1 MB each), upload them, then mark
 /// the trip Delivered (FR-DR-14, BR-15).
@@ -69,57 +72,110 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
     final driver = context.watch<DriverProvider>();
     final error = _problem ?? driver.error;
 
+    final full = _images.length >= AppConfig.podMaxImages;
+
     return Scaffold(
       appBar: SmartHaulAppBar(title: l10n.translate('podTitle'), showBackButton: true),
       body: SafeArea(
         child: ListView(
           padding: AppShapes.screenPadding,
           children: [
+            InfoNote(icon: Icons.photo_camera_rounded, message: l10n.translate('podIntro')),
             if (error != null) ErrorBanner(message: error),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final image in _images)
-                Stack(children: [
-                  Image.file(image, width: 96, height: 96, fit: BoxFit.cover),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: InkWell(
-                      onTap: () => setState(() => _images.remove(image)),
-                      child: const CircleAvatar(radius: 12, child: Icon(Icons.close, size: 14)),
-                    ),
+            SectionCard(
+              children: [
+                Row(children: [
+                  Expanded(child: Text(l10n.translate('podPhotos'), style: AppTypography.titleLarge())),
+                  Text(
+                    '${_images.length} / ${AppConfig.podMaxImages}',
+                    style: AppTypography.telematicCode(color: AppColors.textMeta, fontSize: 16),
                   ),
                 ]),
-            ]),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.photo_camera),
+                const SizedBox(height: 16),
+                if (_images.isEmpty)
+                  Container(
+                    height: 132,
+                    decoration: BoxDecoration(color: AppColors.page, borderRadius: AppShapes.roundedMedium),
+                    child: const Icon(Icons.add_a_photo_outlined, size: 40, color: AppColors.textMeta),
+                  )
+                else
+                  Wrap(spacing: 12, runSpacing: 12, children: [
+                    for (final image in _images)
+                      _PhotoTile(
+                        image: image,
+                        removeLabel: l10n.translate('removePhoto'),
+                        onRemove: driver.isLoading ? null : () => setState(() => _images.remove(image)),
+                      ),
+                  ]),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(AppShapes.dominantActionHeight)),
+                  icon: const Icon(Icons.photo_camera_rounded),
                   label: Text(l10n.translate('takePhoto')),
-                  onPressed: _images.length >= AppConfig.podMaxImages ? null : () => _add(ImageSource.camera),
+                  onPressed: full || driver.isLoading ? null : () => _add(ImageSource.camera),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.photo_library),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  icon: const Icon(Icons.photo_library_outlined),
                   label: Text(l10n.translate('fromGallery')),
-                  onPressed: _images.length >= AppConfig.podMaxImages ? null : () => _add(ImageSource.gallery),
+                  onPressed: full || driver.isLoading ? null : () => _add(ImageSource.gallery),
                 ),
-              ),
-            ]),
-            const SizedBox(height: 12),
+              ],
+            ),
             TextField(
               controller: _note,
               decoration: InputDecoration(labelText: l10n.translate('deliveryNote')),
             ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: driver.isLoading || _images.isEmpty ? null : _submit,
-              child: Text(l10n.translate('confirmDeliveryCompletion')),
-            ),
+            const SizedBox(height: 12),
           ],
         ),
+      ),
+      bottomNavigationBar: BottomAction(
+        child: FilledButton(
+          onPressed: driver.isLoading || _images.isEmpty ? null : _submit,
+          child: BusyLabel(busy: driver.isLoading, text: l10n.translate('confirmDeliveryCompletion')),
+        ),
+      ),
+    );
+  }
+}
+
+/// One chosen photo with a remove button that has a full-size touch area.
+class _PhotoTile extends StatelessWidget {
+  const _PhotoTile({required this.image, required this.removeLabel, required this.onRemove});
+
+  final File image;
+  final String removeLabel;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 112,
+      height: 112,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: AppShapes.roundedMedium,
+              child: Image.file(image, fit: BoxFit.cover, excludeFromSemantics: true),
+            ),
+          ),
+          PositionedDirectional(
+            end: 0,
+            top: 0,
+            child: IconButton(
+              tooltip: removeLabel,
+              onPressed: onRemove,
+              icon: Container(
+                width: 30,
+                height: 30,
+                decoration: const BoxDecoration(color: AppColors.ink, shape: BoxShape.circle),
+                child: const Icon(Icons.close_rounded, size: 18, color: Colors.white),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
