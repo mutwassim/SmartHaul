@@ -3,11 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
 import { Shipment, Vehicle } from '../../../types';
-import { TrendingUp, DollarSign, Clock, MapPin, CheckCircle, AlertCircle } from 'lucide-react';
-import { friendlyError } from '../../../utils/messages';
+import { Gavel, Undo2 } from 'lucide-react';
+import { friendlyError, humanise } from '../../../utils/messages';
 import { useToast } from '../../../components/ui/Toast';
 import { ErrorBanner } from '../../../components/ui/States';
 
@@ -69,7 +68,7 @@ export default function FleetBidsPage() {
   const handleSubmitBid = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!proposedFare || Number(proposedFare) <= 0) {
-      setFormError('Please enter a valid proposed fare');
+      setFormError('Enter a fare above zero.');
       return;
     }
 
@@ -96,17 +95,15 @@ export default function FleetBidsPage() {
 
   const columns: Column<Shipment>[] = [
     {
-      header: 'Shipment #',
+      header: 'Shipment',
       accessor: 'shipmentNumber',
       sortable: true,
       render: (item) => (
         <div>
-          <strong>{item.shipmentNumber}</strong>
+          <strong className="num" style={{ display: 'block' }}>{item.shipmentNumber}</strong>
           {item.recommendation?.isReturnLoad && (
-            <span
-              className="badge"
-              style={{ display: 'block', width: 'fit-content', marginTop: '4px', backgroundColor: 'var(--accent-emerald-bg)', color: 'var(--accent-emerald)' }}
-            >
+            <span className="tag tag-green" style={{ marginTop: '6px' }}>
+              <Undo2 size={14} aria-hidden="true" />
               Return load
             </span>
           )}
@@ -114,19 +111,19 @@ export default function FleetBidsPage() {
       ),
     },
     {
-      header: 'Route & Distance',
+      header: 'Route',
       render: (item) => (
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <MapPin size={12} style={{ color: 'var(--primary)' }} />
-            <span>{item.pickupAddress}</span>
+          <div className="route-line">
+            <span className="route-dot" aria-hidden="true" />
+            <span><span className="sr-only">Pickup: </span>{item.pickupAddress}</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-            <MapPin size={12} style={{ color: 'var(--accent-emerald)' }} />
-            <span>{item.dropoffAddress}</span>
+          <div className="route-line">
+            <span className="route-dot is-end" aria-hidden="true" />
+            <span><span className="sr-only">Drop-off: </span>{item.dropoffAddress}</span>
           </div>
-          <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
-            Distance: {item.distanceKm} km (~{Math.round(item.durationMinutes / 60)}h)
+          <span className="cell-sub">
+            {item.distanceKm} km, about {Math.round(item.durationMinutes / 60)} h
           </span>
         </div>
       ),
@@ -136,28 +133,28 @@ export default function FleetBidsPage() {
       render: (item) => (
         <div>
           <strong>{item.cargoWeight} tonnes</strong>
-          <span style={{ display: 'block', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-            {item.cargoType}
+          <span className="cell-sub">
+            {humanise(item.cargoType)}
           </span>
         </div>
       ),
     },
     {
-      header: 'Required Vehicle',
+      header: 'Vehicle needed',
       accessor: 'requiredVehicleType',
       sortable: true,
       render: (item) => (
-        <span className="badge" style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-primary)' }}>
-          {item.requiredVehicleType.replace(/_/g, ' ')}
+        <span className="tag">
+          {humanise(item.requiredVehicleType)}
         </span>
       ),
     },
     {
-      header: 'Delivery Deadline',
+      header: 'Deliver by',
       accessor: 'expectedDeliveryDate',
       sortable: true,
       render: (item) => (
-        <div style={{ fontSize: '0.875rem' }}>
+        <div className="num">
           {new Date(item.expectedDeliveryDate).toLocaleDateString()}
         </div>
       ),
@@ -166,12 +163,11 @@ export default function FleetBidsPage() {
       header: 'Actions',
       render: (item) => (
         <button
-          className="btn btn-primary"
-          style={{ padding: '6px 14px', fontSize: '0.875rem' }}
+          className="btn btn-primary btn-sm"
           onClick={() => handleOpenBidModal(item)}
         >
-          <DollarSign size={14} />
-          <span>Place Bid</span>
+          <Gavel size={16} aria-hidden="true" />
+          <span>Place bid</span>
         </button>
       ),
     },
@@ -182,10 +178,10 @@ export default function FleetBidsPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchData(); }} />}
       <div>
         <h1 className="page-title">
-          Matched shipment loads
+          Matched loads
         </h1>
         <p className="page-sub">
-          Open shipment requests matched against your fleet vehicles capacity and body types
+          Open loads that fit your vehicles by body type and capacity. Send your fare and the cargo owner compares bids.
         </p>
       </div>
 
@@ -193,9 +189,9 @@ export default function FleetBidsPage() {
         columns={columns}
         data={shipments}
         keyExtractor={(item) => item.id}
-        searchPlaceholder="Search matched loads by route, cargo, or vehicle..."
+        searchPlaceholder="Search by route, cargo or vehicle"
         isLoading={isLoading}
-        emptyMessage="No open matching shipments currently found."
+        emptyMessage="No open loads match your vehicles right now."
         emptyImage="/images/empty-loads.png"
       />
 
@@ -203,33 +199,29 @@ export default function FleetBidsPage() {
       <Modal
         isOpen={isBidModalOpen}
         onClose={() => setIsBidModalOpen(false)}
-        title={`Place Bid: ${selectedShipment?.shipmentNumber || ''}`}
+        title={`Place bid: ${selectedShipment?.shipmentNumber || ''}`}
         maxWidth="500px"
       >
-        <form onSubmit={handleSubmitBid} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div
-            style={{
-              backgroundColor: 'var(--bg-primary)',
-              padding: '12px 16px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '0.875rem',
-            }}
-          >
+        <form onSubmit={handleSubmitBid} className="form-stack">
+          <dl className="facts">
+            <div className="span-all">
+              <dt>Route</dt>
+              <dd>{selectedShipment?.pickupAddress} → {selectedShipment?.dropoffAddress}</dd>
+            </div>
             <div>
-              <span style={{ color: 'var(--text-muted)' }}>Route: </span>
-              <strong>{selectedShipment?.pickupAddress} → {selectedShipment?.dropoffAddress}</strong>
+              <dt>Load</dt>
+              <dd>{selectedShipment?.cargoWeight} tonnes, {humanise(selectedShipment?.cargoType).toLowerCase()}</dd>
             </div>
-            <div style={{ marginTop: '4px' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Load: </span>
-              <strong>{selectedShipment?.cargoWeight}t {selectedShipment?.cargoType}</strong> ({selectedShipment?.distanceKm} km)
+            <div>
+              <dt>Distance</dt>
+              <dd>{selectedShipment?.distanceKm} km</dd>
             </div>
-          </div>
+          </dl>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Proposed Fare (PKR)
-            </label>
+            <label className="form-label" htmlFor="proposed-fare">Your fare (PKR)</label>
             <input
+              id="proposed-fare"
               type="number"
               required
               min="1000"
@@ -241,27 +233,25 @@ export default function FleetBidsPage() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Offered Vehicle
-            </label>
+            <label className="form-label" htmlFor="offered-vehicle">Vehicle</label>
             <select
+              id="offered-vehicle"
               className="form-select"
               value={vehicleId}
               onChange={(e) => setVehicleId(e.target.value)}
             >
               {vehicles.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.registrationNumber} - {v.model} ({v.vehicleType.replace(/_/g, ' ')}, {v.ratedCapacity}t)
+                  {v.registrationNumber}, {v.model} ({humanise(v.vehicleType)}, {v.ratedCapacity} t)
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Estimated Delivery Arrival
-            </label>
+            <label className="form-label" htmlFor="estimated-delivery-arrival">Estimated delivery time</label>
             <input
+              id="estimated-delivery-arrival"
               type="datetime-local"
               required
               className="form-input"
@@ -271,17 +261,15 @@ export default function FleetBidsPage() {
           </div>
 
           {formError && (
-            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem' }}>
-              {formError}
-            </div>
+            <p className="field-error" role="alert">{formError}</p>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-color)' }}>
+          <div className="modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setIsBidModalOpen(false)}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary" disabled={isProcessing}>
-              Submit Bid
+            <button type="submit" className="btn btn-primary" disabled={isProcessing} aria-busy={isProcessing}>
+              Submit bid
             </button>
           </div>
         </form>

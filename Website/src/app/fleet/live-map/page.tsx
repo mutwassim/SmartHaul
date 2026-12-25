@@ -5,20 +5,9 @@ import { useLanguage } from '@/context/LanguageContext';
 import { api } from '@/services/api';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { decodePolyline } from '@/components/ui/RouteMap';
-import { ErrorBanner } from '../../../components/ui/States';
-import { friendlyError } from '../../../utils/messages';
-import {
-  MapPin,
-  Truck,
-  User,
-  AlertTriangle,
-  RefreshCw,
-  Clock,
-  Radio,
-  Navigation,
-  CheckCircle2,
-  ChevronRight,
-} from 'lucide-react';
+import { ErrorBanner, EmptyState } from '../../../components/ui/States';
+import { friendlyError, humanise } from '../../../utils/messages';
+import { Truck, User, AlertTriangle, RefreshCw, Clock, Navigation, Pause, Play } from 'lucide-react';
 
 interface LiveTripData {
   tripId: string;
@@ -54,12 +43,17 @@ interface LiveTripData {
   isInterrupted: boolean;
 }
 
+/** Names come from user accounts, so they are escaped before going into the map popup. */
+const esc = (text: string) =>
+  String(text ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export default function FleetLiveMapPage() {
-  const { t, isRTL } = useLanguage();
+  const { isRTL } = useLanguage();
   const [trips, setTrips] = useState<LiveTripData[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
   const [autoRefresh, setAutoRefresh] = useState(true);
   const mapRef = useRef<HTMLDivElement>(null);
@@ -72,6 +66,7 @@ export default function FleetLiveMapPage() {
       setLoading(true);
       const data = await api.get<LiveTripData[]>('/fleet/live-map');
       setTrips(data || []);
+      setLoadedOnce(true);
       setLastRefreshed(new Date());
       if (data && data.length > 0 && !selectedTripId) {
         setSelectedTripId(data[0].tripId);
@@ -188,16 +183,13 @@ export default function FleetLiveMapPage() {
         const marker = L.marker([latitude, longitude], { icon: customIcon }).addTo(map);
 
         marker.bindPopup(`
-          <div style="font-family: inherit; min-width: 180px; padding: 4px;">
-            <div style="font-weight: 700; color: #111311; margin-bottom: 4px;">${trip.shipment.shipmentNumber}</div>
-            <div style="font-size: 12px; color: #4b4a43;">Driver: <strong>${trip.driver.name}</strong></div>
-            <div style="font-size: 12px; color: #4b4a43;">Vehicle: <strong>${trip.vehicle.model}</strong></div>
-            <div style="font-size: 11px; color: #6a685f; margin-top: 4px;">Status: <strong>${trip.shipment.status}</strong></div>
-            ${
-              trip.isInterrupted
-                ? '<div style="color: #a61b1b; font-size: 11px; font-weight: 600; margin-top: 4px;">Tracking interrupted (>120s)</div>'
-                : '<div style="color: #146b2e; font-size: 11px; font-weight: 600; margin-top: 4px;">Live GPS active</div>'
-            }
+          <div style="font-family: inherit; min-width: 190px; font-size: 14px; line-height: 1.5; color: #4b4a43;">
+            <div style="font-weight: 800; font-size: 16px; color: #111311;">${esc(trip.shipment.shipmentNumber)}</div>
+            <div>${esc(trip.driver.name)}, ${esc(trip.vehicle.model)}</div>
+            <div>${esc(humanise(trip.shipment.status))}</div>
+            <div style="color: ${trip.isInterrupted ? '#a61b1b' : '#146b2e'}; font-weight: 700;">
+              ${trip.isInterrupted ? 'No signal for over 2 minutes' : 'Live position'}
+            </div>
           </div>
         `);
 
@@ -225,7 +217,8 @@ export default function FleetLiveMapPage() {
     setSelectedTripId(trip.tripId);
     if (leafletMapRef.current && trip.lastKnownPosition) {
       leafletMapRef.current.flyTo([trip.lastKnownPosition.latitude, trip.lastKnownPosition.longitude], 12, {
-        duration: 1.5,
+        animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        duration: 0.8,
       });
       const marker = markersRef.current[trip.tripId];
       if (marker) {
@@ -237,276 +230,133 @@ export default function FleetLiveMapPage() {
   const selectedTrip = trips.find((t) => t.tripId === selectedTripId);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', height: 'calc(100vh - 120px)' }}>
-      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchLiveMapData(); }} />}
-      {/* Header Bar */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem',
-          background: 'var(--bg-card)',
-          padding: '1rem 1.25rem',
-          borderRadius: '12px',
-          border: '1px solid var(--border-color)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div
-            style={{
-              padding: '0.5rem',
-              background: 'var(--saffron-tint)',
-              borderRadius: '8px',
-              color: 'var(--primary)',
-            }}
-          >
-            <Radio size={22} className="animate-pulse" />
-          </div>
-          <div>
-            <h1 className="page-title">
-              {isRTL ? 'بیڑے کا لائیو ٹریکنگ نقشہ' : 'Fleet Live Operations Map'}
-            </h1>
-            <p className="page-sub">
-              {isRTL
-                ? `${trips.length} فعال گاڑیاں لائیو جی پی ایس پر موجود ہیں`
-                : `${trips.length} active fleet vehicles currently reporting live GPS streams`}
-            </p>
-          </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {/* Header */}
+      <div>
+        <div>
+          <h1 className="page-title">{isRTL ? 'بیڑے کا لائیو ٹریکنگ نقشہ' : 'Live map'}</h1>
+          <p className="page-sub">
+            {isRTL
+              ? `${trips.length} فعال گاڑیاں لائیو جی پی ایس پر موجود ہیں`
+              : !loadedOnce
+                ? 'Where your trucks are right now.'
+                : `${trips.length} ${trips.length === 1 ? 'truck is' : 'trucks are'} on a trip right now.`}
+          </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-            <Clock size={14} />
-            <span>Updated {lastRefreshed.toLocaleTimeString()}</span>
-          </div>
-
+        <div className="row-actions" style={{ alignItems: 'center' }}>
           <button
+            type="button"
             onClick={() => setAutoRefresh(!autoRefresh)}
-            style={{
-              padding: '0.45rem 0.85rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-color)',
-              background: autoRefresh ? 'var(--tone-green-bg)' : 'transparent',
-              color: autoRefresh ? '#146b2e' : 'var(--text-muted)',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-            }}
+            className="btn btn-secondary"
+            aria-label={autoRefresh ? 'Pause automatic updates' : 'Resume automatic updates'}
           >
-            <span
-              style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                background: autoRefresh ? '#146b2e' : 'var(--text-muted)',
-              }}
-            />
-            {autoRefresh ? 'Auto (15s)' : 'Paused'}
+            {autoRefresh ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+            {autoRefresh ? 'Updating every 15 s' : 'Paused'}
           </button>
 
-          <button
-            onClick={fetchLiveMapData}
-            disabled={loading}
-            style={{
-              padding: '0.45rem 0.85rem',
-              borderRadius: '6px',
-              background: 'var(--primary)',
-              color: 'white',
-              border: 'none',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              cursor: loading ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-            }}
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          <button type="button" onClick={fetchLiveMapData} disabled={loading} className="btn btn-secondary">
+            <RefreshCw size={18} className={loading ? 'spin' : ''} aria-hidden="true" />
             {isRTL ? 'تازہ کریں' : 'Refresh'}
           </button>
         </div>
       </div>
 
-      {/* Main Map & Sidebar Layout */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '360px 1fr',
-          gap: '1rem',
-          flex: 1,
-          minHeight: 0,
-        }}
-      >
-        {/* Active Vehicles Sidebar */}
-        <div
-          style={{
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-color)',
-            borderRadius: '12px',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-          }}
-        >
-          <div
-            style={{
-              padding: '1rem',
-              borderBottom: '1px solid var(--border-color)',
-              fontWeight: 600,
-              color: 'var(--text-primary)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
-          >
-            <span>{isRTL ? 'فعال ٹرپس' : 'Active Dispatches'} ({trips.length})</span>
-            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Select to locate</span>
+      {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchLiveMapData(); }} />}
+
+      {/* Trip list beside the map */}
+      <div className="live-layout">
+        <section className="card live-list" aria-label={isRTL ? 'فعال ٹرپس' : 'Active trips'}>
+          <div className="live-list-head">
+            <h2 className="section-title">
+              {isRTL ? 'فعال ٹرپس' : 'Active trips'}
+            </h2>
+            <span className="quiet num" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <Clock size={14} aria-hidden="true" />
+              {lastRefreshed.toLocaleTimeString()}
+            </span>
           </div>
 
-          <div style={{ flex: 1, overflowY: 'auto', padding: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {trips.length === 0 ? (
-              <div
-                style={{
-                  padding: '2rem 1rem',
-                  textAlign: 'center',
-                  color: 'var(--text-muted)',
-                  fontSize: '0.9rem',
-                }}
-              >
-                <Truck size={36} style={{ margin: '0 auto 0.5rem', opacity: 0.4 }} />
-                No active dispatches currently in transit.
-              </div>
+          <div className="live-list-body">
+            {!loadedOnce && loading ? (
+              [0, 1, 2].map((n) => (
+                <div key={n} className="skeleton" aria-hidden="true" style={{ height: '112px', flex: 'none', borderRadius: '18px' }} />
+              ))
+            ) : trips.length === 0 ? (
+              !loadError && (
+                <EmptyState
+                  icon={Truck}
+                  title="No trucks on a trip"
+                  message="A truck appears here as soon as its driver starts a trip."
+                />
+              )
             ) : (
-              trips.map((trip) => {
-                const isSelected = trip.tripId === selectedTripId;
-                return (
-                  <div
-                    key={trip.tripId}
-                    onClick={() => handleSelectTrip(trip)}
-                    style={{
-                      padding: '0.85rem',
-                      borderRadius: '8px',
-                      border: isSelected ? '2px solid var(--primary)' : '1px solid var(--border-color)',
-                      background: isSelected ? 'var(--saffron-tint)' : 'var(--bg-card-hover)',
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.5rem',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
-                        {trip.shipment.shipmentNumber}
-                      </span>
-                      <StatusBadge status={trip.shipment.status} />
-                    </div>
-
-                    <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <User size={12} style={{ color: 'var(--primary)' }} />
-                        <span>Driver: <strong>{trip.driver.name}</strong> ({trip.driver.phone})</span>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <Truck size={12} style={{ color: 'var(--secondary)' }} />
-                        <span>Vehicle: <strong>{trip.vehicle.model}</strong></span>
-                      </div>
-                    </div>
-
-                    {trip.isInterrupted ? (
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          color: '#a61b1b',
-                          fontSize: '0.8125rem',
-                          fontWeight: 600,
-                          background: 'var(--tone-red-bg)',
-                          padding: '0.25rem 0.5rem',
-                          borderRadius: '4px',
-                        }}
-                      >
-                        <AlertTriangle size={12} />
-                        Tracking Interrupted (&gt;120s)
-                      </div>
-                    ) : (
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          color: '#146b2e',
-                          fontSize: '0.8125rem',
-                          fontWeight: 500,
-                        }}
-                      >
-                        <Navigation size={12} />
-                        {trip.lastKnownPosition
-                          ? `Lat: ${trip.lastKnownPosition.latitude.toFixed(4)}, Lng: ${trip.lastKnownPosition.longitude.toFixed(4)}`
-                          : 'Waiting for first GPS ping...'}
-                      </div>
-                    )}
-                  </div>
-                );
-              })
+              trips.map((trip) => (
+                <button
+                  key={trip.tripId}
+                  type="button"
+                  className="live-trip"
+                  aria-pressed={trip.tripId === selectedTripId}
+                  onClick={() => handleSelectTrip(trip)}
+                >
+                  <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span className="cell-main num">{trip.shipment.shipmentNumber}</span>
+                    <StatusBadge status={trip.shipment.status} size="sm" />
+                  </span>
+                  <span className="live-trip-line">
+                    <User size={16} aria-hidden="true" />
+                    <span>{trip.driver.name}, <span className="num">{trip.driver.phone}</span></span>
+                  </span>
+                  <span className="live-trip-line">
+                    <Truck size={16} aria-hidden="true" />
+                    <span>{trip.vehicle.model}</span>
+                  </span>
+                  {trip.isInterrupted ? (
+                    <span className="tag tag-red" style={{ alignSelf: 'flex-start' }}>
+                      <AlertTriangle size={14} aria-hidden="true" />
+                      No signal for over 2 minutes
+                    </span>
+                  ) : (
+                    <span className="tag tag-green" style={{ alignSelf: 'flex-start' }}>
+                      <Navigation size={14} aria-hidden="true" />
+                      {trip.lastKnownPosition ? 'Live position' : 'Waiting for the first position'}
+                    </span>
+                  )}
+                </button>
+              ))
             )}
           </div>
-        </div>
+        </section>
 
-        {/* Leaflet Map Canvas Container */}
-        <div
-          style={{
-            position: 'relative',
-            borderRadius: '12px',
-            overflow: 'hidden',
-            border: '1px solid var(--border-color)',
-            background: '#f1eee4',
-          }}
-        >
-          <div ref={mapRef} style={{ width: '100%', height: '100%', minHeight: '400px' }} />
+        <div className="live-map-wrap">
+          <div className="live-map">
+            <div ref={mapRef} className="live-canvas" />
+          </div>
 
-          {/* Selected Trip floating card */}
+          {/* Selected trip */}
           {selectedTrip && (
-            <div
-              style={{
-                position: 'absolute',
-                bottom: '16px',
-                right: '16px',
-                left: isRTL ? '16px' : 'auto',
-                width: '320px',
-                background: 'rgba(17, 19, 17, 0.94)',
-                backdropFilter: 'blur(8px)',
-                color: 'white',
-                padding: '1rem',
-                borderRadius: '10px',
-                boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
-                zIndex: 1000,
-                fontSize: '0.875rem',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <span style={{ fontWeight: 700, color: '#ffc21a' }}>{selectedTrip.shipment.shipmentNumber}</span>
-                <span style={{ fontSize: '0.8125rem', padding: '2px 8px', borderRadius: '4px', background: '#2a2c29' }}>
-                  {selectedTrip.shipment.status}
-                </span>
+            <div className="live-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                <strong className="num" style={{ fontSize: '1.0625rem', color: 'var(--saffron)' }}>{selectedTrip.shipment.shipmentNumber}</strong>
+                <StatusBadge status={selectedTrip.shipment.status} size="sm" />
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', color: '#e9e4d4' }}>
-                <div><strong>From:</strong> {selectedTrip.shipment.pickupAddress}</div>
-                <div><strong>To:</strong> {selectedTrip.shipment.dropoffAddress}</div>
-                <div><strong>Driver:</strong> {selectedTrip.driver.name} ({selectedTrip.driver.phone})</div>
-                <div><strong>Vehicle:</strong> {selectedTrip.vehicle.model} ({selectedTrip.vehicle.type})</div>
+              <dl>
+                <dt>From</dt>
+                <dd>{selectedTrip.shipment.pickupAddress}</dd>
+                <dt>To</dt>
+                <dd>{selectedTrip.shipment.dropoffAddress}</dd>
+                <dt>Vehicle</dt>
+                <dd>{selectedTrip.vehicle.model} ({humanise(selectedTrip.vehicle.type)})</dd>
                 {selectedTrip.lastKnownPosition && (
-                  <div style={{ fontSize: '0.8125rem', color: '#bdb9ab', marginTop: '4px' }}>
-                    Last Ping: {new Date(selectedTrip.lastKnownPosition.recordedAt).toLocaleTimeString()}
-                  </div>
+                  <>
+                    <dt>Last seen</dt>
+                    <dd className="num">
+                      {new Date(selectedTrip.lastKnownPosition.recordedAt).toLocaleTimeString()} at{' '}
+                      {selectedTrip.lastKnownPosition.latitude.toFixed(4)}, {selectedTrip.lastKnownPosition.longitude.toFixed(4)}
+                    </dd>
+                  </>
                 )}
-              </div>
+              </dl>
             </div>
           )}
         </div>

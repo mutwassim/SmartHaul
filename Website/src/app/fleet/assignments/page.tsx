@@ -3,11 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
-import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
 import { Shipment, Vehicle, User } from '../../../types';
-import { UserCheck, Truck, ClipboardList, CheckCircle } from 'lucide-react';
-import { friendlyError } from '../../../utils/messages';
+import { ClipboardList } from 'lucide-react';
+import { friendlyError, humanise } from '../../../utils/messages';
 import { useToast } from '../../../components/ui/Toast';
 import { ErrorBanner } from '../../../components/ui/States';
 
@@ -85,42 +84,53 @@ export default function FleetAssignmentsPage() {
 
   const columns: Column<Shipment>[] = [
     {
-      header: 'Shipment #',
+      header: 'Shipment',
       accessor: 'shipmentNumber',
       sortable: true,
-      render: (item) => <strong>{item.shipmentNumber}</strong>,
+      render: (item) => <strong className="num">{item.shipmentNumber}</strong>,
     },
     {
       header: 'Route',
       render: (item) => (
-        <span style={{ fontSize: '0.875rem' }}>
-          {item.pickupAddress} → {item.dropoffAddress}
-        </span>
+        <div>
+          <div className="route-line">
+            <span className="route-dot" aria-hidden="true" />
+            <span><span className="sr-only">Pickup: </span>{item.pickupAddress}</span>
+          </div>
+          <div className="route-line">
+            <span className="route-dot is-end" aria-hidden="true" />
+            <span><span className="sr-only">Drop-off: </span>{item.dropoffAddress}</span>
+          </div>
+        </div>
       ),
     },
     {
-      header: 'Cargo Load',
-      render: (item) => <strong>{item.cargoWeight} tonnes ({item.cargoType})</strong>,
+      header: 'Cargo',
+      render: (item) => (
+        <div>
+          <strong>{item.cargoWeight} tonnes</strong>
+          <span className="cell-sub">{humanise(item.cargoType)}</span>
+        </div>
+      ),
     },
     {
-      header: 'Required Type',
+      header: 'Vehicle needed',
       accessor: 'requiredVehicleType',
       render: (item) => (
-        <span className="badge" style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-primary)' }}>
-          {item.requiredVehicleType.replace(/_/g, ' ')}
+        <span className="tag">
+          {humanise(item.requiredVehicleType)}
         </span>
       ),
     },
     {
-      header: 'Action',
+      header: 'Actions',
       render: (item) => (
         <button
-          className="btn btn-primary"
-          style={{ padding: '6px 14px', fontSize: '0.875rem' }}
+          className="btn btn-primary btn-sm"
           onClick={() => handleOpenAssignModal(item)}
         >
-          <ClipboardList size={14} />
-          <span>Assign Resources</span>
+          <ClipboardList size={16} aria-hidden="true" />
+          <span>Assign driver and vehicle</span>
         </button>
       ),
     },
@@ -131,10 +141,10 @@ export default function FleetAssignmentsPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchData(); }} />}
       <div>
         <h1 className="page-title">
-          Resource assignment
+          Assignments
         </h1>
         <p className="page-sub">
-          Nominate specific verified drivers and available fleet vehicles to won shipment bookings
+          Choose the driver and vehicle for each load you have won.
         </p>
       </div>
 
@@ -142,9 +152,9 @@ export default function FleetAssignmentsPage() {
         columns={columns}
         data={shipments}
         keyExtractor={(item) => item.id}
-        searchPlaceholder="Search won bookings..."
+        searchPlaceholder="Search won bookings"
         isLoading={isLoading}
-        emptyMessage="No won bookings awaiting resource assignment."
+        emptyMessage="No won bookings are waiting for a driver."
         emptyImage="/images/empty-bids.png"
       />
 
@@ -152,33 +162,25 @@ export default function FleetAssignmentsPage() {
       <Modal
         isOpen={isAssignModalOpen}
         onClose={() => setIsAssignModalOpen(false)}
-        title={`Assign Resources: ${selectedShipment?.shipmentNumber || ''}`}
+        title={`Assign to ${selectedShipment?.shipmentNumber || ''}`}
         maxWidth="500px"
       >
-        <form onSubmit={handleAssign} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div
-            style={{
-              backgroundColor: 'var(--bg-primary)',
-              padding: '12px 16px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '0.875rem',
-            }}
-          >
+        <form onSubmit={handleAssign} className="form-stack">
+          <dl className="facts">
             <div>
-              <span style={{ color: 'var(--text-muted)' }}>Required Vehicle: </span>
-              <strong>{selectedShipment?.requiredVehicleType.replace(/_/g, ' ')}</strong>
+              <dt>Vehicle needed</dt>
+              <dd>{humanise(selectedShipment?.requiredVehicleType)}</dd>
             </div>
             <div>
-              <span style={{ color: 'var(--text-muted)' }}>Cargo Weight: </span>
-              <strong>{selectedShipment?.cargoWeight} tonnes</strong>
+              <dt>Cargo weight</dt>
+              <dd>{selectedShipment?.cargoWeight} tonnes</dd>
             </div>
-          </div>
+          </dl>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Select Fleet Vehicle (Must be Available & Capacity ≥ {selectedShipment?.cargoWeight}t)
-            </label>
+            <label className="form-label" htmlFor="select-fleet-vehicle">Vehicle</label>
             <select
+              id="select-fleet-vehicle"
               className="form-select"
               required
               value={selectedVehicleId}
@@ -186,17 +188,21 @@ export default function FleetAssignmentsPage() {
             >
               {availableVehicles.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.model} ({v.registrationNumber}) — {v.ratedCapacity}t ({v.vehicleType})
+                  {v.registrationNumber}, {v.model} ({humanise(v.vehicleType)}, {v.ratedCapacity} t)
                 </option>
               ))}
             </select>
+            <p className="form-hint">
+              {availableVehicles.length === 0
+                ? 'None of your vehicles is available right now.'
+                : `Available vehicles only. It must carry at least ${selectedShipment?.cargoWeight ?? 0} tonnes.`}
+            </p>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Select Driver (verified drivers only)
-            </label>
+            <label className="form-label" htmlFor="select-driver">Driver</label>
             <select
+              id="select-driver"
               className="form-select"
               required
               value={selectedDriverId}
@@ -204,24 +210,25 @@ export default function FleetAssignmentsPage() {
             >
               {verifiedDrivers.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name} ({d.phone}) — {d.completedTripsCount} trips
+                  {d.name}, {d.phone} ({d.completedTripsCount} trips)
                 </option>
               ))}
             </select>
+            <p className="form-hint">
+              {verifiedDrivers.length === 0 ? 'You have no verified drivers linked yet.' : 'Verified drivers only.'}
+            </p>
           </div>
 
           {formError && (
-            <div style={{ padding: '10px', backgroundColor: 'var(--accent-rose-bg)', color: 'var(--accent-rose)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem' }}>
-              {formError}
-            </div>
+            <p className="field-error" role="alert">{formError}</p>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-color)' }}>
+          <div className="modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setIsAssignModalOpen(false)}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary" disabled={isProcessing}>
-              Confirm Assignment
+            <button type="submit" className="btn btn-primary" disabled={isProcessing} aria-busy={isProcessing}>
+              Confirm assignment
             </button>
           </div>
         </form>

@@ -6,18 +6,8 @@ import { api } from '@/services/api';
 import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import { ErrorBanner } from '../../../components/ui/States';
-import { friendlyError } from '../../../utils/messages';
-import {
-  BarChart3,
-  TrendingUp,
-  Truck,
-  Users,
-  Star,
-  ShieldAlert,
-  Download,
-  Percent,
-  CheckCircle2,
-} from 'lucide-react';
+import { friendlyError, humanise } from '../../../utils/messages';
+import { Truck, Users, Star, ShieldAlert, Download, Percent, CheckCircle2 } from 'lucide-react';
 
 interface VehicleUtilization {
   vehicleId: string;
@@ -39,7 +29,7 @@ interface DriverPerformance {
 }
 
 export default function FleetReportsPage() {
-  const { t, isRTL } = useLanguage();
+  const { isRTL } = useLanguage();
   const [utilizationData, setUtilizationData] = useState<VehicleUtilization[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [driverData, setDriverData] = useState<DriverPerformance[]>([]);
@@ -49,11 +39,16 @@ export default function FleetReportsPage() {
   useEffect(() => {
     async function loadReports() {
       setLoadError(null);
+      // One report can still show when the other fails, but say so instead of showing an empty table
+      const noteFailure = (err: unknown) => {
+        setLoadError(friendlyError(err, 'We couldn’t load part of this report. Please try again.'));
+        return [];
+      };
       try {
         setLoading(true);
         const [utilRes, driverRes] = await Promise.all([
-          api.get<VehicleUtilization[]>('/fleet/reports/vehicle-utilization').catch(() => []),
-          api.get<DriverPerformance[]>('/fleet/reports/driver-performance').catch(() => []),
+          api.get<VehicleUtilization[]>('/fleet/reports/vehicle-utilization').catch(noteFailure),
+          api.get<DriverPerformance[]>('/fleet/reports/driver-performance').catch(noteFailure),
         ]);
         setUtilizationData(utilRes || []);
         setDriverData(driverRes || []);
@@ -75,125 +70,97 @@ export default function FleetReportsPage() {
 
   const vehicleColumns: Column<VehicleUtilization>[] = [
     {
-      header: 'Vehicle Model & Type',
-      accessor: (v) => (
+      header: 'Vehicle',
+      accessor: 'model',
+      sortable: true,
+      render: (v) => (
         <div>
-          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{v.model}</div>
-          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>{v.vehicleType}</div>
+          <div className="cell-main">{v.model}</div>
+          <div className="cell-sub">{humanise(v.vehicleType)}</div>
         </div>
       ),
-      sortable: true,
     },
     {
-      header: 'Completed Deliveries',
-      accessor: (v) => <span style={{ fontWeight: 600 }}>{v.completedTripsCount} trips</span>,
+      header: 'Completed trips',
+      accessor: 'completedTripsCount',
       sortable: true,
+      render: (v) => <span className="num">{v.completedTripsCount}</span>,
     },
     {
-      header: 'Loaded Distance (Revenue)',
-      accessor: (v) => (
-        <span style={{ fontWeight: 600, color: 'var(--tone-green-fg)' }}>
-          {v.loadedDistanceKm.toLocaleString()} km
-        </span>
-      ),
+      header: 'Loaded distance',
+      accessor: 'loadedDistanceKm',
       sortable: true,
+      render: (v) => <span className="cell-main num">{v.loadedDistanceKm.toLocaleString()} km</span>,
     },
     {
-      header: 'Empty Running (Deadheading)',
-      accessor: (v) => {
+      header: 'Empty running',
+      accessor: 'emptyRunningPercentage',
+      sortable: true,
+      render: (v) => {
         const emptyKm = Math.max(0, v.estimatedTotalDistanceKm - v.loadedDistanceKm);
         const pct = v.emptyRunningPercentage;
         const color = pct <= 25 ? 'var(--tone-green-fg)' : pct <= 35 ? 'var(--tone-amber-fg)' : 'var(--error)';
 
         return (
           <div style={{ minWidth: '160px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', marginBottom: '4px' }}>
-              <span style={{ color: 'var(--text-muted)' }}>{emptyKm.toLocaleString()} km</span>
-              <span style={{ fontWeight: 700, color }}>{pct}%</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', marginBottom: '6px' }}>
+              <span className="cell-main num">{pct}%</span>
+              <span className="num" style={{ color: 'var(--text-meta)' }}>{emptyKm.toLocaleString()} km</span>
             </div>
-            <div
-              style={{
-                width: '100%',
-                height: '6px',
-                background: 'var(--border-color)',
-                borderRadius: '3px',
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  width: `${Math.min(100, pct)}%`,
-                  height: '100%',
-                  background: color,
-                  borderRadius: '3px',
-                }}
-              />
+            <div className="meter" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, pct)}%`, background: color }} />
             </div>
           </div>
         );
       },
-      sortable: true,
     },
   ];
 
   const driverColumns: Column<DriverPerformance>[] = [
     {
-      header: 'Driver Name',
-      accessor: (d) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '50%',
-              background: 'var(--saffron)',
-              color: 'var(--ink)',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {d.name.charAt(0)}
+      header: 'Driver',
+      accessor: 'name',
+      sortable: true,
+      render: (d) => (
+        <div className="with-avatar">
+          <span className="avatar" aria-hidden="true">{d.name.charAt(0)}</span>
+          <span className="cell-main">{d.name}</span>
+        </div>
+      ),
+    },
+    {
+      header: 'Completed trips',
+      accessor: 'completedTrips',
+      sortable: true,
+      render: (d) => <span className="num">{d.completedTrips}</span>,
+    },
+    {
+      header: 'Rating',
+      accessor: 'avgRating',
+      sortable: true,
+      render: (d) =>
+        d.totalRatings > 0 ? (
+          <div>
+            <span className="cell-main num" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <Star size={16} fill="var(--saffron)" aria-hidden="true" />
+              {d.avgRating?.toFixed(1) || '–'}
+            </span>
+            <span className="cell-sub">{d.totalRatings} {d.totalRatings === 1 ? 'rating' : 'ratings'}</span>
           </div>
-          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{d.name}</div>
-        </div>
-      ),
-      sortable: true,
+        ) : (
+          <span className="quiet">No ratings yet</span>
+        ),
     },
     {
-      header: 'Completed Deliveries',
-      accessor: (d) => <span style={{ fontWeight: 600 }}>{d.completedTrips} trips</span>,
+      header: 'Complaints',
+      accessor: 'complaintsCount',
       sortable: true,
-    },
-    {
-      header: 'Rating Score',
-      accessor: (d) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600, color: 'var(--tone-amber-fg)' }}>
-          <Star size={15} fill="#6b4500" />
-          <span>{d.avgRating?.toFixed(1) || '–'}</span>
-          <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>({d.totalRatings} ratings)</span>
-        </div>
-      ),
-      sortable: true,
-    },
-    {
-      header: 'Disputes / Complaints',
-      accessor: (d) => (
-        <span
-          style={{
-            fontWeight: 600,
-            color: d.complaintsCount > 0 ? 'var(--error)' : 'var(--tone-green-fg)',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.3rem',
-          }}
-        >
-          {d.complaintsCount > 0 ? <ShieldAlert size={14} /> : <CheckCircle2 size={14} />}
-          {d.complaintsCount} recorded
+      render: (d) => (
+        <span className={`tag ${d.complaintsCount > 0 ? 'tag-red' : 'tag-green'}`}>
+          {d.complaintsCount > 0 ? <ShieldAlert size={14} aria-hidden="true" /> : <CheckCircle2 size={14} aria-hidden="true" />}
+          {d.complaintsCount > 0 ? d.complaintsCount : 'None'}
         </span>
       ),
-      sortable: true,
     },
   ];
 
@@ -221,153 +188,100 @@ export default function FleetReportsPage() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {loadError && <ErrorBanner message={loadError} onRetry={() => window.location.reload()} />}
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 className="page-title">
-            {isRTL ? 'بیڑے کی کارکردگی اور خالی مائلیج رپورٹس' : 'Fleet Performance & Utilization Reports'}
+            {isRTL ? 'بیڑے کی کارکردگی اور خالی مائلیج رپورٹس' : 'Reports'}
           </h1>
           <p className="page-sub">
             {isRTL
               ? 'گاڑیوں کی خالی چلنے کی شرح اور ڈرائیوروں کی کارکردگی کا تفصیلی جائزہ'
-              : 'Deadheading distance analysis, fleet efficiency metrics, and driver scorecards.'}
+              : 'How much of your driving is loaded, and how your drivers are doing.'}
           </p>
         </div>
 
         <button
           onClick={handleExportCSV}
-          style={{
-            padding: '0.65rem 1.25rem',
-            borderRadius: '8px',
-            background: 'var(--bg-card)',
-            color: 'var(--text-primary)',
-            border: '1px solid var(--border-color)',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-          }}
+          className="btn btn-secondary"
         >
-          <Download size={16} />
-          {isRTL ? 'رپورٹ برآمد کریں (CSV)' : 'Export CSV Report'}
+          <Download size={18} aria-hidden="true" />
+          {isRTL ? 'رپورٹ برآمد کریں (CSV)' : 'Export CSV'}
         </button>
       </div>
 
       {/* KPI Cards */}
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '1rem',
-        }}
+        className="stat-grid"
       >
         <StatsCard
-          title={isRTL ? 'کل آمدنی مائلیج' : 'Revenue Loaded Distance'}
+          loading={loading}
+          title={isRTL ? 'کل آمدنی مائلیج' : 'Loaded distance'}
           value={`${totalLoadedKm.toLocaleString()} km`}
-          icon={<Truck size={22} />}
-          description={isRTL ? 'مال برداری کا کل فاصلہ' : 'Cargo in transit distance'}
+          icon={Truck}
+          description={isRTL ? 'مال برداری کا کل فاصلہ' : 'Driven with cargo on board'}
         />
         <StatsCard
-          title={isRTL ? 'اوسط خالی چلنے کی شرح' : 'Avg Empty Running Ratio'}
+          loading={loading}
+          title={isRTL ? 'اوسط خالی چلنے کی شرح' : 'Empty running'}
           value={`${avgEmptyRunning}%`}
-          icon={<Percent size={22} />}
-          description={isRTL ? 'واپسی پر خالی مائلیج' : 'Target: < 25%'}
+          icon={Percent}
+          description={isRTL ? 'واپسی پر خالی مائلیج' : 'Share of distance driven empty'}
         />
         <StatsCard
-          title={isRTL ? 'نمایاں ڈرائیور' : 'Top Performing Driver'}
-          value={topDriver ? topDriver.name : 'N/A'}
-          icon={<Star size={22} />}
-          description={topDriver ? `${topDriver.avgRating?.toFixed(1)} / 5 (${topDriver.completedTrips} trips)` : 'No data'}
+          loading={loading}
+          title={isRTL ? 'نمایاں ڈرائیور' : 'Highest-rated driver'}
+          value={topDriver ? topDriver.name : '—'}
+          icon={Star}
+          description={topDriver ? `${topDriver.avgRating?.toFixed(1)} / 5 (${topDriver.completedTrips} trips)` : 'No drivers yet'}
         />
         <StatsCard
-          title={isRTL ? 'ٹریک کردہ گاڑیاں' : 'Monitored Fleet Assets'}
+          loading={loading}
+          title={isRTL ? 'ٹریک کردہ گاڑیاں' : 'Vehicles in this report'}
           value={utilizationData.length}
-          icon={<BarChart3 size={22} />}
-          description={isRTL ? 'رپورٹ میں شامل گاڑیاں' : 'Active vehicles in report'}
+          icon={Users}
+          description={isRTL ? 'رپورٹ میں شامل گاڑیاں' : 'With trip history'}
         />
       </div>
 
       {/* Tabs */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '0.5rem',
-          background: 'var(--bg-card)',
-          padding: '6px',
-          borderRadius: '10px',
-          border: '1px solid var(--border-color)',
-          width: 'fit-content',
-        }}
-      >
-        <button
-          onClick={() => setActiveTab('VEHICLES')}
-          style={{
-            padding: '0.5rem 1.25rem',
-            borderRadius: '6px',
-            border: 'none',
-            background: activeTab === 'VEHICLES' ? 'var(--primary)' : 'transparent',
-            color: activeTab === 'VEHICLES' ? 'white' : 'var(--text-secondary)',
-            fontWeight: 600,
-            fontSize: '0.875rem',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            transition: 'all 0.2s ease',
-          }}
-        >
-          <Truck size={15} />
-          {isRTL ? 'گاڑیوں کا استعمال اور خالی مائلیج' : 'Vehicle Utilization (Deadheading)'}
+      <div className="segmented" role="group" aria-label="Choose a report" style={{ alignSelf: 'flex-start' }}>
+        <button type="button" aria-pressed={activeTab === 'VEHICLES'} onClick={() => setActiveTab('VEHICLES')}>
+          <Truck size={18} aria-hidden="true" />
+          {isRTL ? 'گاڑیوں کا استعمال اور خالی مائلیج' : 'Vehicles'}
         </button>
-        <button
-          onClick={() => setActiveTab('DRIVERS')}
-          style={{
-            padding: '0.5rem 1.25rem',
-            borderRadius: '6px',
-            border: 'none',
-            background: activeTab === 'DRIVERS' ? 'var(--primary)' : 'transparent',
-            color: activeTab === 'DRIVERS' ? 'white' : 'var(--text-secondary)',
-            fontWeight: 600,
-            fontSize: '0.875rem',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            transition: 'all 0.2s ease',
-          }}
-        >
-          <Users size={15} />
-          {isRTL ? 'ڈرائیور کارکردگی اسکور کارڈز' : 'Driver Performance Scorecards'}
+        <button type="button" aria-pressed={activeTab === 'DRIVERS'} onClick={() => setActiveTab('DRIVERS')}>
+          <Users size={18} aria-hidden="true" />
+          {isRTL ? 'ڈرائیور کارکردگی اسکور کارڈز' : 'Drivers'}
         </button>
       </div>
 
       {/* Tab Contents */}
       {activeTab === 'VEHICLES' ? (
         <DataTable
-          title={isRTL ? 'گاڑیوں کی تفصیلی مائلیج رپورٹ' : 'Vehicle Utilization Breakdown'}
+          title={isRTL ? 'گاڑیوں کی تفصیلی مائلیج رپورٹ' : 'Distance by vehicle'}
           data={utilizationData}
           columns={vehicleColumns}
           keyExtractor={(v) => v.vehicleId}
           loading={loading}
           searchable={true}
-          searchPlaceholder="Search vehicle model or type..."
-          emptyMessage="No vehicle trip history available yet."
-        emptyImage="/images/empty-history.png"
+          searchPlaceholder="Search by model or type"
+          emptyMessage="No completed trips yet."
+          emptyImage="/images/empty-history.png"
         />
       ) : (
         <DataTable
-          title={isRTL ? 'ڈرائیور اسکور کارڈز' : 'Driver Quality & Trip Metrics'}
+          title={isRTL ? 'ڈرائیور اسکور کارڈز' : 'Driver performance'}
           data={driverData}
           columns={driverColumns}
           keyExtractor={(d) => d.driverId}
           loading={loading}
           searchable={true}
-          searchPlaceholder="Search driver name..."
-          emptyMessage="No driver performance data recorded yet."
-        emptyImage="/images/empty-history.png"
+          searchPlaceholder="Search by name"
+          emptyMessage="No driver results yet."
+          emptyImage="/images/empty-history.png"
         />
       )}
     </div>

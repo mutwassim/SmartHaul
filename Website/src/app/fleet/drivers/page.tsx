@@ -2,26 +2,15 @@
 
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
-import { api, ApiError } from '@/services/api';
-import { User, AccountStatus } from '@/types';
+import { api } from '@/services/api';
+import { User } from '@/types';
 import StatusBadge from '@/components/ui/StatusBadge';
 import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
+import { ErrorBanner, SuccessBanner } from '@/components/ui/States';
 import { friendlyError } from '../../../utils/messages';
-import {
-  Users,
-  UserPlus,
-  Phone,
-  Mail,
-  Star,
-  CheckCircle2,
-  Trash2,
-  Search,
-  ShieldCheck,
-  AlertCircle,
-  Truck,
-} from 'lucide-react';
+import { Users, UserPlus, Star, ShieldCheck, Truck, Unlink, AlertTriangle } from 'lucide-react';
 
 interface AvailableDriver {
   id: string;
@@ -33,7 +22,7 @@ interface AvailableDriver {
 }
 
 export default function FleetDriversPage() {
-  const { t, isRTL } = useLanguage();
+  const { isRTL } = useLanguage();
   const [drivers, setDrivers] = useState<User[]>([]);
   const [availableDrivers, setAvailableDrivers] = useState<AvailableDriver[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,18 +70,18 @@ export default function FleetDriversPage() {
       const payload = linkMode === 'SELECT' ? { driverId: selectedDriverId } : { phone: manualPhone };
 
       if (linkMode === 'SELECT' && !selectedDriverId) {
-        setError('Please select a driver');
+        setError('Choose a driver from the list.');
         setActionLoading(false);
         return;
       }
       if (linkMode === 'PHONE' && !manualPhone.trim()) {
-        setError('Please enter a valid driver phone number');
+        setError('Enter the driver’s phone number.');
         setActionLoading(false);
         return;
       }
 
       await api.post('/fleet/drivers', payload);
-      setSuccessMsg('Driver linked to your fleet successfully!');
+      setSuccessMsg('Driver linked to your fleet.');
       setIsLinkModalOpen(false);
       setSelectedDriverId('');
       setManualPhone('');
@@ -110,7 +99,7 @@ export default function FleetDriversPage() {
       setActionLoading(true);
       setError(null);
       await api.delete(`/fleet/drivers/${driverToUnlink.id}`);
-      setSuccessMsg(`Driver ${driverToUnlink.name} has been unlinked.`);
+      setSuccessMsg(`${driverToUnlink.name} has been unlinked.`);
       setDriverToUnlink(null);
       await fetchDrivers();
     } catch (err) {
@@ -131,91 +120,57 @@ export default function FleetDriversPage() {
 
   const columns: Column<User>[] = [
     {
-      header: 'Driver Name',
-      accessor: (driver) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '50%',
-              background: 'var(--saffron)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--ink)',
-              fontWeight: 600,
-              fontSize: '1rem',
-            }}
-          >
-            {driver.name.charAt(0)}
-          </div>
-          <div>
-            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{driver.name}</div>
-            <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>ID: {driver.id.slice(0, 8)}...</div>
-          </div>
+      header: 'Driver',
+      accessor: 'name',
+      sortable: true,
+      render: (driver) => (
+        <div className="with-avatar">
+          <span className="avatar" aria-hidden="true">{driver.name.charAt(0)}</span>
+          <span className="cell-main">{driver.name}</span>
         </div>
       ),
-      sortable: true,
     },
     {
-      header: 'Contact Info',
-      accessor: (driver) => (
-        <div style={{ fontSize: '0.875rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-primary)' }}>
-            <Phone size={13} style={{ color: 'var(--primary)' }} />
-            {driver.phone}
-          </div>
-          {driver.email && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-              <Mail size={13} />
-              {driver.email}
-            </div>
-          )}
+      header: 'Contact',
+      render: (driver) => (
+        <div>
+          <div className="num">{driver.phone}</div>
+          {driver.email && <div className="cell-sub">{driver.email}</div>}
         </div>
       ),
     },
     {
       header: 'Verification',
-      accessor: (driver) => <StatusBadge status={driver.accountStatus} />,
+      accessor: 'accountStatus',
+      sortable: true,
+      render: (driver) => <StatusBadge status={driver.accountStatus} size="sm" />,
     },
     {
-      header: 'Rating & Performance',
-      accessor: (driver) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 600, color: 'var(--tone-amber-fg)' }}>
-            <Star size={15} fill="#6b4500" />
-            {driver.avgRating ? driver.avgRating.toFixed(1) : '5.0'}
-          </div>
-          <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-            ({driver.completedTripsCount || 0} trips)
-          </span>
+      header: 'Rating',
+      accessor: 'avgRating',
+      sortable: true,
+      render: (driver) => (
+        <div>
+          {driver.avgRating ? (
+            <span className="cell-main num" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <Star size={16} fill="var(--saffron)" aria-hidden="true" />
+              {driver.avgRating.toFixed(1)}
+            </span>
+          ) : (
+            <span className="quiet">No ratings yet</span>
+          )}
+          <span className="cell-sub">{driver.completedTripsCount || 0} trips</span>
         </div>
       ),
-      sortable: true,
     },
     {
       header: 'Actions',
-      accessor: (driver) => (
-        <button
-          onClick={() => setDriverToUnlink(driver)}
-          style={{
-            padding: '0.4rem 0.75rem',
-            borderRadius: '6px',
-            border: '1px solid var(--tone-red-line)',
-            background: 'var(--tone-red-bg)',
-            color: 'var(--error)',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            fontSize: '0.875rem',
-            fontWeight: 500,
-            transition: 'all 0.2s ease',
-          }}
-          title="Unlink driver from fleet"
-        >
-          <Trash2 size={13} />
+      render: (driver) => (
+        <button type="button" onClick={() => {
+            setError(null);
+            setDriverToUnlink(driver);
+          }} className="btn btn-danger-soft btn-sm">
+          <Unlink size={16} aria-hidden="true" />
           Unlink
         </button>
       ),
@@ -223,17 +178,17 @@ export default function FleetDriversPage() {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 className="page-title">
-            {isRTL ? 'ڈرائیور روسٹر' : 'Driver Roster'}
+            {isRTL ? 'ڈرائیور روسٹر' : 'Drivers'}
           </h1>
           <p className="page-sub">
             {isRTL
               ? 'اپنے بیڑے کے تمام مصدقہ ڈرائیوروں کا انتظام کریں اور نئے ڈرائیور شامل کریں۔'
-              : 'Manage employed drivers, track ratings and link verified drivers to your fleet.'}
+              : 'The drivers on your fleet, their ratings and their verification.'}
           </p>
         </div>
 
@@ -243,108 +198,62 @@ export default function FleetDriversPage() {
             setError(null);
             setSuccessMsg(null);
           }}
-          style={{
-            padding: '0.65rem 1.25rem',
-            borderRadius: '8px',
-            background: 'var(--primary)',
-            color: 'white',
-            border: 'none',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            boxShadow: '0 4px 12px rgba(60, 48, 10, 0.12)',
-          }}
+          className="btn btn-primary"
         >
-          <UserPlus size={18} />
-          {isRTL ? 'ڈرائیور لنک کریں' : 'Link New Driver'}
+          <UserPlus size={18} aria-hidden="true" />
+          {isRTL ? 'ڈرائیور لنک کریں' : 'Link a driver'}
         </button>
       </div>
 
-      {/* Notifications */}
-      {successMsg && (
-        <div
-          style={{
-            padding: '0.85rem 1.25rem',
-            background: 'var(--tone-green-bg)',
-            border: '1px solid var(--tone-green-line)',
-            borderRadius: '8px',
-            color: 'var(--tone-green-fg)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            fontSize: '0.9rem',
-          }}
-        >
-          <CheckCircle2 size={18} />
-          {successMsg}
-        </div>
-      )}
-
-      {error && (
-        <div
-          style={{
-            padding: '0.85rem 1.25rem',
-            background: 'var(--tone-red-bg)',
-            border: '1px solid var(--tone-red-line)',
-            borderRadius: '8px',
-            color: 'var(--error)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            fontSize: '0.9rem',
-          }}
-        >
-          <AlertCircle size={18} />
-          {error}
-        </div>
+      {successMsg && <SuccessBanner message={successMsg} />}
+      {error && !isLinkModalOpen && !driverToUnlink && (
+        <ErrorBanner message={error} onRetry={() => { void fetchDrivers(); }} />
       )}
 
       {/* KPI Cards */}
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '1rem',
-        }}
+        className="stat-grid"
       >
         <StatsCard
-          title={isRTL ? 'کل ڈرائیورز' : 'Total Fleet Drivers'}
+          loading={loading}
+          title={isRTL ? 'کل ڈرائیورز' : 'Drivers'}
           value={totalDrivers}
-          icon={<Users size={22} />}
-          description={isRTL ? 'بیڑے میں رجسٹرڈ' : 'Employed in roster'}
+          icon={Users}
+          description={isRTL ? 'بیڑے میں رجسٹرڈ' : 'Linked to your fleet'}
         />
         <StatsCard
-          title={isRTL ? 'مصدقہ ڈرائیورز' : 'Verified Status'}
+          loading={loading}
+          title={isRTL ? 'مصدقہ ڈرائیورز' : 'Verified'}
           value={`${verifiedDrivers} / ${totalDrivers}`}
-          icon={<ShieldCheck size={22} />}
-          description={isRTL ? 'کامیاب تصدیق شدہ' : 'Eligible for dispatch'}
+          icon={ShieldCheck}
+          description={isRTL ? 'کامیاب تصدیق شدہ' : 'Ready to take trips'}
         />
         <StatsCard
-          title={isRTL ? 'اوسط درجہ بندی' : 'Average Rating'}
+          loading={loading}
+          title={isRTL ? 'اوسط درجہ بندی' : 'Average rating'}
           value={`${avgFleetRating} / 5`}
-          icon={<Star size={22} />}
-          description={isRTL ? 'تمام ڈرائیوروں کا اوسط' : 'Fleet quality score'}
+          icon={Star}
+          description={isRTL ? 'تمام ڈرائیوروں کا اوسط' : 'Across your drivers'}
         />
         <StatsCard
-          title={isRTL ? 'مکمل ٹرپس' : 'Completed Trips'}
+          loading={loading}
+          title={isRTL ? 'مکمل ٹرپس' : 'Completed trips'}
           value={totalTrips}
-          icon={<Truck size={22} />}
-          description={isRTL ? 'کامیاب ترسیلات' : 'Lifetime fleet deliveries'}
+          icon={Truck}
+          description={isRTL ? 'کامیاب ترسیلات' : 'By your drivers, all time'}
         />
       </div>
 
       {/* Drivers Data Table */}
       <DataTable
-        title={isRTL ? 'ڈرائیور فہرست' : 'Employed Driver Directory'}
+        title={isRTL ? 'ڈرائیور فہرست' : 'Your drivers'}
         data={drivers}
         columns={columns}
         keyExtractor={(d) => d.id}
         loading={loading}
         searchable={true}
-        searchPlaceholder={isRTL ? 'نام یا فون نمبر سے تلاش کریں...' : 'Search driver by name or phone...'}
-        emptyMessage={isRTL ? 'کوئی ڈرائیور نہیں ملا۔' : 'No drivers linked to your fleet yet. Click "Link New Driver" to add drivers.'}
+        searchPlaceholder={isRTL ? 'نام یا فون نمبر سے تلاش کریں...' : 'Search by name or phone'}
+        emptyMessage={isRTL ? 'کوئی ڈرائیور نہیں ملا۔' : 'No drivers linked to your fleet yet. Use “Link a driver” to add one.'}
         emptyImage="/images/empty-history.png"
       />
 
@@ -352,136 +261,76 @@ export default function FleetDriversPage() {
       <Modal
         isOpen={isLinkModalOpen}
         onClose={() => setIsLinkModalOpen(false)}
-        title={isRTL ? 'بیڑے میں ڈرائیور شامل کریں' : 'Link Driver to Fleet'}
+        title={isRTL ? 'بیڑے میں ڈرائیور شامل کریں' : 'Link driver to fleet'}
       >
-        <form onSubmit={handleLinkDriver} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          <div style={{ display: 'flex', gap: '0.5rem', background: 'var(--bg-card-hover)', padding: '4px', borderRadius: '8px' }}>
-            <button
-              type="button"
-              onClick={() => setLinkMode('SELECT')}
-              style={{
-                flex: 1,
-                padding: '0.5rem',
-                borderRadius: '6px',
-                border: 'none',
-                background: linkMode === 'SELECT' ? 'var(--primary)' : 'transparent',
-                color: linkMode === 'SELECT' ? 'white' : 'var(--text-muted)',
-                fontWeight: 600,
-                cursor: 'pointer',
-                fontSize: '0.875rem',
-              }}
-            >
-              {isRTL ? 'موجودہ مصدقہ ڈرائیور منتخب کریں' : 'Pick Verified Driver'}
+        <form onSubmit={handleLinkDriver} className="form-stack">
+          <div className="segmented segmented-fill" role="group" aria-label="How to find the driver">
+            <button type="button" aria-pressed={linkMode === 'SELECT'} onClick={() => setLinkMode('SELECT')}>
+              {isRTL ? 'موجودہ مصدقہ ڈرائیور منتخب کریں' : 'Choose from list'}
             </button>
-            <button
-              type="button"
-              onClick={() => setLinkMode('PHONE')}
-              style={{
-                flex: 1,
-                padding: '0.5rem',
-                borderRadius: '6px',
-                border: 'none',
-                background: linkMode === 'PHONE' ? 'var(--primary)' : 'transparent',
-                color: linkMode === 'PHONE' ? 'white' : 'var(--text-muted)',
-                fontWeight: 600,
-                cursor: 'pointer',
-                fontSize: '0.875rem',
-              }}
-            >
-              {isRTL ? 'فون نمبر سے تلاش کریں' : 'Enter Phone Number'}
+            <button type="button" aria-pressed={linkMode === 'PHONE'} onClick={() => setLinkMode('PHONE')}>
+              {isRTL ? 'فون نمبر سے تلاش کریں' : 'Enter phone number'}
             </button>
           </div>
 
           {linkMode === 'SELECT' ? (
             <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
-                {isRTL ? 'دستیاب غیر منسلک ڈرائیورز' : 'Available Unlinked Drivers'}
-              </label>
+              <label className="form-label" htmlFor="driver-select">{isRTL ? 'دستیاب غیر منسلک ڈرائیورز' : 'Verified drivers without a fleet'}</label>
               {availableDrivers.length > 0 ? (
                 <select
+                  id="driver-select"
                   value={selectedDriverId}
                   onChange={(e) => setSelectedDriverId(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '0.75rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-color)',
-                    background: 'var(--bg-main)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.9rem',
-                  }}
+                  className="form-select"
                   required
                 >
-                  <option value="">-- Choose a verified driver --</option>
+                  <option value="">Choose a driver</option>
                   {availableDrivers.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.name} ({d.phone}) • {d.avgRating?.toFixed(1) || '–'}★ • {d.completedTripsCount || 0} trips
+                      {d.name}, {d.phone} ({d.avgRating ? `rated ${d.avgRating.toFixed(1)}, ` : ''}{d.completedTripsCount || 0} trips)
                     </option>
                   ))}
                 </select>
               ) : (
-                <div style={{ padding: '1rem', background: 'var(--bg-card-hover)', borderRadius: '8px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                  No unlinked verified drivers currently listed. Switch to &quot;Enter Phone Number&quot; to link by direct phone number.
-                </div>
+                <p className="note">
+                  No verified drivers are free right now. You can still link someone by phone number.
+                </p>
               )}
             </div>
           ) : (
             <div>
-              <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
-                {isRTL ? 'ڈرائیور کا فون نمبر' : 'Driver Mobile Phone Number'}
-              </label>
+              <label className="form-label" htmlFor="driver-mobile-phone-number">{isRTL ? 'ڈرائیور کا فون نمبر' : 'Driver mobile phone number'}</label>
               <input
+                id="driver-mobile-phone-number"
                 type="text"
                 placeholder="e.g. 03001234567"
                 value={manualPhone}
                 onChange={(e) => setManualPhone(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-color)',
-                  background: 'var(--bg-main)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.9rem',
-                }}
+                className="form-input"
                 required
               />
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '0.35rem 0 0 0' }}>
-                Driver must be registered with the Driver role on SmartHaul.
+              <p className="form-hint">
+                The driver needs a SmartHaul driver account first.
               </p>
             </div>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+          {error && <p className="field-error" role="alert">{error}</p>}
+
+          <div className="modal-actions">
             <button
               type="button"
               onClick={() => setIsLinkModalOpen(false)}
-              style={{
-                padding: '0.6rem 1.2rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color)',
-                background: 'transparent',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
+              className="btn btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={actionLoading}
-              style={{
-                padding: '0.6rem 1.25rem',
-                borderRadius: '6px',
-                background: 'var(--primary)',
-                color: 'white',
-                border: 'none',
-                fontWeight: 600,
-                cursor: actionLoading ? 'not-allowed' : 'pointer',
-                opacity: actionLoading ? 0.7 : 1,
-              }}
+              disabled={actionLoading} aria-busy={actionLoading}
+              className="btn btn-primary"
             >
-              {actionLoading ? 'Linking...' : 'Confirm Link'}
+              {actionLoading ? 'Linking…' : 'Link driver'}
             </button>
           </div>
         </form>
@@ -491,36 +340,22 @@ export default function FleetDriversPage() {
       <Modal
         isOpen={!!driverToUnlink}
         onClose={() => setDriverToUnlink(null)}
-        title={isRTL ? 'ڈرائیور کو غیر منسلک کریں' : 'Confirm Driver Unlink'}
+        title={isRTL ? 'ڈرائیور کو غیر منسلک کریں' : 'Unlink this driver?'}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.95rem' }}>
-            Are you sure you want to remove <strong>{driverToUnlink?.name}</strong> from your fleet?
+        <div className="form-stack">
+          <p>
+            <strong>{driverToUnlink?.name}</strong> will leave your fleet and can no longer be assigned to your loads.
           </p>
-          <div
-            style={{
-              padding: '0.75rem 1rem',
-              background: 'var(--tone-red-bg)',
-              border: '1px solid var(--tone-red-line)',
-              borderRadius: '6px',
-              fontSize: '0.875rem',
-              color: 'var(--error)',
-            }}
-          >
-            Note: The driver cannot be unlinked if currently actively carrying an assigned shipment in transit.
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+          <p className="note note-amber">
+            <AlertTriangle size={20} aria-hidden="true" />
+            <span>A driver who is carrying one of your shipments cannot be unlinked until the trip ends.</span>
+          </p>
+          {error && <p className="field-error" role="alert">{error}</p>}
+          <div className="modal-actions">
             <button
               type="button"
               onClick={() => setDriverToUnlink(null)}
-              style={{
-                padding: '0.6rem 1.2rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color)',
-                background: 'transparent',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
+              className="btn btn-secondary"
             >
               Cancel
             </button>
@@ -528,17 +363,9 @@ export default function FleetDriversPage() {
               type="button"
               onClick={handleUnlinkDriver}
               disabled={actionLoading}
-              style={{
-                padding: '0.6rem 1.25rem',
-                borderRadius: '6px',
-                background: 'var(--error)',
-                color: 'white',
-                border: 'none',
-                fontWeight: 600,
-                cursor: actionLoading ? 'not-allowed' : 'pointer',
-              }}
+              className="btn btn-danger"
             >
-              {actionLoading ? 'Unlinking...' : 'Confirm Unlink'}
+              {actionLoading ? 'Unlinking…' : 'Unlink driver'}
             </button>
           </div>
         </div>

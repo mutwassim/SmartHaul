@@ -6,7 +6,7 @@ import { api } from '../../services/api';
 import { StatsCard } from '../../components/ui/StatsCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ErrorBanner, EmptyState } from '../../components/ui/States';
-import { friendlyError } from '../../utils/messages';
+import { friendlyError, humanise } from '../../utils/messages';
 import { useAuth } from '../../context/AuthContext';
 import {
   Truck,
@@ -64,7 +64,7 @@ export default function FleetDashboardPage() {
   const firstName = user?.name?.split(' ')[0];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '1280px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '16px', flexWrap: 'wrap' }}>
         <div>
           <p style={{ color: 'var(--text-meta)', fontSize: '0.9375rem' }}>
@@ -91,7 +91,7 @@ export default function FleetDashboardPage() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => { setIsLoading(true); fetchFleetData(); }} />}
 
       {/* Headline figures (UI-20) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
+      <div className="stat-grid">
         {isLoading ? (
           [0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="card" aria-hidden="true" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -168,7 +168,7 @@ export default function FleetDashboardPage() {
                     <StatusBadge status={t.shipment.status} size="sm" />
                   </div>
                   <p style={{ fontSize: '0.9375rem', color: 'var(--text-body)' }}>
-                    {t.driver.name} · {t.vehicle.model} ({t.vehicle.type})
+                    {t.driver.name} · {t.vehicle.model} ({humanise(t.vehicle.type)})
                   </p>
                 </div>
 

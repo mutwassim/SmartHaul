@@ -8,20 +8,9 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
-import { friendlyError } from '../../../utils/messages';
-import {
-  DollarSign,
-  CheckCircle2,
-  AlertCircle,
-  ShieldAlert,
-  Clock,
-  ArrowUpRight,
-  Filter,
-  Lock,
-  Edit3,
-  FileText,
-  History,
-} from 'lucide-react';
+import { ErrorBanner, SuccessBanner } from '@/components/ui/States';
+import { friendlyError, humanise } from '../../../utils/messages';
+import { Banknote, CheckCircle2, ShieldAlert, Clock, Lock, Edit3, History } from 'lucide-react';
 
 const DISPUTE_LABEL: Record<string, string> = {
   PENDING: 'Pending',
@@ -31,8 +20,10 @@ const DISPUTE_LABEL: Record<string, string> = {
   WITHDRAWN: 'Withdrawn',
 };
 
+const rs = (n: number | undefined) => `Rs. ${(n ?? 0).toLocaleString()}`;
+
 export default function FleetPaymentsPage() {
-  const { t, isRTL } = useLanguage();
+  const { isRTL } = useLanguage();
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -98,7 +89,7 @@ export default function FleetPaymentsPage() {
         amountReceived: Number(newAmountReceived),
       });
 
-      setSuccessMsg(`Payment record for shipment ${activePayment.shipment?.shipmentNumber || activePayment.id} updated!`);
+      setSuccessMsg(`Payment for shipment ${activePayment.shipment?.shipmentNumber || activePayment.id} updated.`);
       setActivePayment(null);
       await fetchPayments();
     } catch (err) {
@@ -120,7 +111,7 @@ export default function FleetPaymentsPage() {
         description: disputeReason,
       });
 
-      setSuccessMsg(`Payment frozen and dispute raised with SmartHaul Administration.`);
+      setSuccessMsg('Dispute sent. The payment record is frozen until an administrator decides.');
       setDisputePayment(null);
       setDisputeReason('');
       await fetchPayments();
@@ -146,73 +137,50 @@ export default function FleetPaymentsPage() {
 
   const columns: Column<PaymentRecord>[] = [
     {
-      header: 'Shipment #',
-      accessor: (p) => (
+      header: 'Shipment',
+      accessor: (p) => p.shipment?.shipmentNumber || p.shipmentId,
+      sortable: true,
+      render: (p) => (
         <div>
-          <div style={{ fontWeight: 700, color: 'var(--primary)' }}>
-            {p.shipment?.shipmentNumber || p.shipmentId.slice(0, 8)}
-          </div>
-          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-            {p.shipment?.cargoType || 'Heavy Freight'}
-          </div>
+          <div className="cell-main num">{p.shipment?.shipmentNumber || p.shipmentId.slice(0, 8)}</div>
+          {p.shipment?.cargoType && <div className="cell-sub">{humanise(p.shipment.cargoType)}</div>}
         </div>
       ),
-      sortable: true,
     },
     {
-      header: 'Agreed Fare (PKR)',
-      accessor: (p) => (
-        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-          Rs. {p.agreedFare?.toLocaleString() || 0}
-        </span>
+      header: 'Agreed fare',
+      accessor: 'agreedFare',
+      sortable: true,
+      render: (p) => <span className="cell-main num">{rs(p.agreedFare)}</span>,
+    },
+    {
+      header: 'Received',
+      accessor: 'amountReceived',
+      sortable: true,
+      render: (p) => <span className="num">{rs(p.amountReceived)}</span>,
+    },
+    {
+      header: 'Balance',
+      accessor: (p) => Math.max(0, (p.agreedFare || 0) - (p.amountReceived || 0)),
+      sortable: true,
+      render: (p) => (
+        <span className="cell-main num">{rs(Math.max(0, (p.agreedFare || 0) - (p.amountReceived || 0)))}</span>
       ),
-      sortable: true,
     },
     {
-      header: 'Amount Received',
-      accessor: (p) => (
-        <span style={{ fontWeight: 600, color: p.amountReceived >= p.agreedFare ? 'var(--tone-green-fg)' : 'var(--tone-amber-fg)' }}>
-          Rs. {p.amountReceived?.toLocaleString() || 0}
-        </span>
-      ),
-      sortable: true,
-    },
-    {
-      header: 'Remaining Balance',
-      accessor: (p) => {
-        const remaining = Math.max(0, (p.agreedFare || 0) - (p.amountReceived || 0));
-        return (
-          <span style={{ fontWeight: 500, color: remaining > 0 ? 'var(--error)' : 'var(--text-muted)' }}>
-            Rs. {remaining.toLocaleString()}
-          </span>
-        );
-      },
-    },
-    {
-      header: 'Ledger Status',
-      accessor: (p) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <StatusBadge status={p.status} />
-          {p.isFrozen && (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.25rem',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                color: 'var(--error)',
-                background: 'var(--tone-red-bg)',
-                padding: '2px 6px',
-                borderRadius: '4px',
-              }}
-            >
-              <Lock size={11} />
-              Frozen
-            </span>
-          )}
+      header: 'Status',
+      render: (p) => (
+        <div>
+          <div className="tags">
+            <StatusBadge status={p.status} size="sm" />
+            {p.isFrozen && (
+              <span className="tag tag-red">
+                <Lock size={13} aria-hidden="true" /> Frozen
+              </span>
+            )}
+          </div>
           {p.dispute && (
-            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+            <span className="cell-sub">
               Dispute {p.dispute.referenceCode}: {DISPUTE_LABEL[p.dispute.status] || p.dispute.status}
             </span>
           )}
@@ -221,72 +189,37 @@ export default function FleetPaymentsPage() {
     },
     {
       header: 'Actions',
-      accessor: (p) => (
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+      render: (p) => (
+        <div className="row-actions">
           <button
-            onClick={() => openHistory(p)}
-            style={{
-              padding: '0.35rem 0.65rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-color)',
-              background: 'var(--bg-card)',
-              color: 'var(--text-primary)',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.3rem',
-              fontSize: '0.875rem',
-            }}
-          >
-            <History size={13} />
-            History
-          </button>
-          <button
+            type="button"
             onClick={() => {
+              setError(null);
               setActivePayment(p);
               setNewStatus(p.status === 'PENDING' ? 'PARTIAL' : p.status);
               setNewAmountReceived(p.amountReceived || 0);
             }}
             disabled={p.isFrozen}
-            style={{
-              padding: '0.35rem 0.65rem',
-              borderRadius: '6px',
-              border: '1px solid var(--border-color)',
-              background: 'var(--bg-card)',
-              color: 'var(--text-primary)',
-              cursor: p.isFrozen ? 'not-allowed' : 'pointer',
-              opacity: p.isFrozen ? 0.5 : 1,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.3rem',
-              fontSize: '0.875rem',
-            }}
+            className="btn btn-primary btn-sm"
           >
-            <Edit3 size={13} />
+            <Edit3 size={16} aria-hidden="true" />
             Update
           </button>
-
+          <button type="button" onClick={() => openHistory(p)} className="btn btn-secondary btn-sm">
+            <History size={16} aria-hidden="true" />
+            History
+          </button>
           {!p.isFrozen && p.status !== 'PAID' && (
             <button
+              type="button"
               onClick={() => {
+                setError(null);
                 setDisputePayment(p);
                 setDisputeReason('');
               }}
-              style={{
-                padding: '0.35rem 0.65rem',
-                borderRadius: '6px',
-                border: '1px solid var(--tone-red-line)',
-                background: 'var(--tone-red-bg)',
-                color: 'var(--error)',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                fontSize: '0.875rem',
-                fontWeight: 500,
-              }}
+              className="btn btn-danger-soft btn-sm"
             >
-              <ShieldAlert size={13} />
+              <ShieldAlert size={16} aria-hidden="true" />
               Dispute
             </button>
           )}
@@ -296,126 +229,67 @@ export default function FleetPaymentsPage() {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Header */}
       <div>
-        <h1 className="page-title">
-          {isRTL ? 'وصولیات اور ادائیگی لیجر' : 'Receivables & Payment Ledger'}
-        </h1>
+        <h1 className="page-title">{isRTL ? 'وصولیات اور ادائیگی لیجر' : 'Payments'}</h1>
         <p className="page-sub">
           {isRTL
             ? 'آف لائن ادائیگیوں، جزوی وصولیوں اور متنازعہ واجبات کا مکمل حساب کتاب'
-            : 'Non-custodial offline payment tracking, partial settlement recording, and dispute arbitration.'}
+            : 'Cargo owners pay you directly. Record what you received here, and raise a dispute if a payment is wrong.'}
         </p>
       </div>
 
-      {/* Notifications */}
-      {successMsg && (
-        <div
-          style={{
-            padding: '0.85rem 1.25rem',
-            background: 'var(--tone-green-bg)',
-            border: '1px solid var(--tone-green-line)',
-            borderRadius: '8px',
-            color: 'var(--tone-green-fg)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            fontSize: '0.9rem',
-          }}
-        >
-          <CheckCircle2 size={18} />
-          {successMsg}
-        </div>
-      )}
-
-      {error && (
-        <div
-          style={{
-            padding: '0.85rem 1.25rem',
-            background: 'var(--tone-red-bg)',
-            border: '1px solid var(--tone-red-line)',
-            borderRadius: '8px',
-            color: 'var(--error)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            fontSize: '0.9rem',
-          }}
-        >
-          <AlertCircle size={18} />
-          {error}
-        </div>
+      {successMsg && <SuccessBanner message={successMsg} />}
+      {error && !activePayment && !disputePayment && (
+        <ErrorBanner message={error} onRetry={() => { void fetchPayments(); }} />
       )}
 
       {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '1rem',
-        }}
-      >
+      <div className="stat-grid">
         <StatsCard
-          title={isRTL ? 'کل متفقہ کرایہ' : 'Total Receivables'}
-          value={`Rs. ${totalAgreed.toLocaleString()}`}
-          icon={<DollarSign size={22} />}
-          description={isRTL ? 'تمام بکنگز کا کل کرایہ' : 'Agreed trip revenue'}
+          loading={loading}
+          title={isRTL ? 'کل متفقہ کرایہ' : 'Agreed fares'}
+          value={rs(totalAgreed)}
+          icon={Banknote}
+          description={isRTL ? 'تمام بکنگز کا کل کرایہ' : 'Across all your bookings'}
         />
         <StatsCard
-          title={isRTL ? 'وصول شدہ رقم' : 'Amount Collected'}
-          value={`Rs. ${totalReceived.toLocaleString()}`}
-          icon={<CheckCircle2 size={22} />}
-          description={isRTL ? 'موصولہ نقد / بینک ٹرانسفر' : 'Settled offline'}
+          loading={loading}
+          title={isRTL ? 'وصول شدہ رقم' : 'Received'}
+          value={rs(totalReceived)}
+          icon={CheckCircle2}
+          color="emerald"
+          description={isRTL ? 'موصولہ نقد / بینک ٹرانسفر' : 'Recorded by you'}
         />
         <StatsCard
-          title={isRTL ? 'بقیہ واجبات' : 'Outstanding Balance'}
-          value={`Rs. ${totalOutstanding.toLocaleString()}`}
-          icon={<Clock size={22} />}
-          description={isRTL ? 'زیر التواء رقم' : 'Pending settlement'}
+          loading={loading}
+          title={isRTL ? 'بقیہ واجبات' : 'Still owed'}
+          value={rs(totalOutstanding)}
+          icon={Clock}
+          color="amber"
+          description={isRTL ? 'زیر التواء رقم' : 'Agreed but not received'}
         />
         <StatsCard
-          title={isRTL ? 'منجمد / متنازعہ' : 'Disputed / Frozen'}
+          loading={loading}
+          title={isRTL ? 'منجمد / متنازعہ' : 'Frozen by dispute'}
           value={frozenCount}
-          icon={<ShieldAlert size={22} />}
-          description={isRTL ? 'انتظامیہ کے زیر جائزہ' : 'Frozen under review'}
+          icon={ShieldAlert}
+          color="rose"
+          description={isRTL ? 'انتظامیہ کے زیر جائزہ' : 'Being reviewed by SmartHaul'}
         />
       </div>
 
       {/* Filter Tabs */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '0.5rem',
-          background: 'var(--bg-card)',
-          padding: '6px',
-          borderRadius: '10px',
-          border: '1px solid var(--border-color)',
-          width: 'fit-content',
-        }}
-      >
+      <div className="segmented" role="group" aria-label="Filter by payment status" style={{ alignSelf: 'flex-start' }}>
         {[
-          { id: 'ALL', label: 'All Records' },
+          { id: 'ALL', label: 'All' },
           { id: 'PENDING', label: 'Pending' },
           { id: 'PARTIAL', label: 'Partial' },
-          { id: 'PAID', label: 'Settled / Paid' },
-          { id: 'FROZEN', label: 'Frozen / Disputed' },
+          { id: 'PAID', label: 'Paid' },
+          { id: 'FROZEN', label: 'Frozen by dispute' },
         ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setSelectedStatus(tab.id)}
-            style={{
-              padding: '0.5rem 1rem',
-              borderRadius: '6px',
-              border: 'none',
-              background: selectedStatus === tab.id ? 'var(--primary)' : 'transparent',
-              color: selectedStatus === tab.id ? 'white' : 'var(--text-secondary)',
-              fontWeight: 600,
-              fontSize: '0.875rem',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-            }}
-          >
+          <button key={tab.id} type="button" aria-pressed={selectedStatus === tab.id} onClick={() => setSelectedStatus(tab.id)}>
             {tab.label}
           </button>
         ))}
@@ -423,14 +297,14 @@ export default function FleetPaymentsPage() {
 
       {/* Payment Records Table */}
       <DataTable
-        title={isRTL ? 'ادائیگیوں کا لیجر' : 'Trip Payment Ledgers'}
+        title={isRTL ? 'ادائیگیوں کا لیجر' : 'Payment records'}
         data={filteredPayments}
         columns={columns}
         keyExtractor={(p) => p.id}
         loading={loading}
         searchable={true}
-        searchPlaceholder={isRTL ? 'شپمنٹ نمبر سے تلاش کریں...' : 'Search by shipment # or cargo...'}
-        emptyMessage="No payment records found matching the criteria."
+        searchPlaceholder={isRTL ? 'شپمنٹ نمبر سے تلاش کریں...' : 'Search by shipment or cargo'}
+        emptyMessage="No payment records match this filter."
         emptyImage="/images/empty-history.png"
       />
 
@@ -438,29 +312,24 @@ export default function FleetPaymentsPage() {
       <Modal
         isOpen={!!activePayment}
         onClose={() => setActivePayment(null)}
-        title={isRTL ? 'ادائیگی کی صورتحال تبدیل کریں' : 'Update Settlement Record'}
+        title={isRTL ? 'ادائیگی کی صورتحال تبدیل کریں' : 'Record a payment'}
       >
-        <form onSubmit={handleUpdatePayment} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          <div
-            style={{
-              padding: '0.85rem',
-              background: 'var(--bg-card-hover)',
-              borderRadius: '8px',
-              fontSize: '0.875rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.35rem',
-            }}
-          >
-            <div><strong>Shipment:</strong> {activePayment?.shipment?.shipmentNumber}</div>
-            <div><strong>Agreed Total Fare:</strong> Rs. {activePayment?.agreedFare.toLocaleString()}</div>
-          </div>
+        <form onSubmit={handleUpdatePayment} className="form-stack">
+          <dl className="facts">
+            <div>
+              <dt>Shipment</dt>
+              <dd className="num">{activePayment?.shipment?.shipmentNumber}</dd>
+            </div>
+            <div>
+              <dt>Agreed fare</dt>
+              <dd className="num">{rs(activePayment?.agreedFare)}</dd>
+            </div>
+          </dl>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
-              Settlement Status
-            </label>
+            <label className="form-label" htmlFor="settlement-status">Status</label>
             <select
+              id="settlement-status"
               value={newStatus}
               onChange={(e) => {
                 const s = e.target.value as PaymentStatus;
@@ -469,74 +338,44 @@ export default function FleetPaymentsPage() {
                   setNewAmountReceived(activePayment.agreedFare);
                 }
               }}
-              style={{
-                width: '100%',
-                padding: '0.75rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-main)',
-                color: 'var(--text-primary)',
-                fontSize: '0.9rem',
-              }}
+              className="form-select"
               required
             >
-              <option value="PARTIAL">PARTIAL - Partial advance / token received</option>
-              <option value="PAID">PAID - Fully settled offline</option>
+              <option value="PARTIAL">Partial: some of the fare received</option>
+              <option value="PAID">Paid: the full fare received</option>
             </select>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
-              Amount Collected to Date (PKR)
-            </label>
+            <label className="form-label" htmlFor="amount-collected-to-date">Total received so far (PKR)</label>
             <input
+              id="amount-collected-to-date"
               type="number"
               min="0"
               max={activePayment?.agreedFare}
               value={newAmountReceived}
               onChange={(e) => setNewAmountReceived(Number(e.target.value))}
-              style={{
-                width: '100%',
-                padding: '0.75rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-main)',
-                color: 'var(--text-primary)',
-                fontSize: '0.9rem',
-              }}
+              className="form-input"
               required
             />
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+          {error && <p className="field-error" role="alert">{error}</p>}
+
+          <div className="modal-actions">
             <button
               type="button"
               onClick={() => setActivePayment(null)}
-              style={{
-                padding: '0.6rem 1.2rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color)',
-                background: 'transparent',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
+              className="btn btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={actionLoading}
-              style={{
-                padding: '0.6rem 1.25rem',
-                borderRadius: '6px',
-                background: 'var(--primary)',
-                color: 'white',
-                border: 'none',
-                fontWeight: 600,
-                cursor: actionLoading ? 'not-allowed' : 'pointer',
-              }}
+              disabled={actionLoading} aria-busy={actionLoading}
+              className="btn btn-primary"
             >
-              {actionLoading ? 'Saving...' : 'Save Settlement'}
+              {actionLoading ? 'Saving…' : 'Save payment'}
             </button>
           </div>
         </form>
@@ -546,75 +385,43 @@ export default function FleetPaymentsPage() {
       <Modal
         isOpen={!!disputePayment}
         onClose={() => setDisputePayment(null)}
-        title={isRTL ? 'ادائیگی منجمد کریں اور شکایت درج کریں' : 'Freeze Payment & Raise Dispute'}
+        title={isRTL ? 'ادائیگی منجمد کریں اور شکایت درج کریں' : 'Raise a payment dispute'}
       >
-        <form onSubmit={handleRaiseDispute} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          <div
-            style={{
-              padding: '0.85rem',
-              background: 'var(--tone-red-bg)',
-              border: '1px solid var(--tone-red-line)',
-              borderRadius: '8px',
-              fontSize: '0.875rem',
-              color: 'var(--error)',
-            }}
-          >
-            <strong>Warning:</strong> Submitting this dispute will immediately freeze this payment ledger record.
-            The SmartHaul Dispute Arbitration board will be notified for resolution.
-          </div>
+        <form onSubmit={handleRaiseDispute} className="form-stack">
+          <p className="note note-amber">
+            <Lock size={20} aria-hidden="true" />
+            <span>This freezes the payment record straight away. A SmartHaul administrator will review it and tell both sides the decision.</span>
+          </p>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem' }}>
-              Reason for Non-Payment / Dispute Details
-            </label>
+            <label className="form-label" htmlFor="reason-for-non-payment-dispute-d">What is wrong with this payment?</label>
             <textarea
+              id="reason-for-non-payment-dispute-d"
               rows={4}
               value={disputeReason}
               onChange={(e) => setDisputeReason(e.target.value)}
-              placeholder="e.g. Cargo Owner refusing to pay final agreed balance after delivery completion..."
-              style={{
-                width: '100%',
-                padding: '0.75rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-main)',
-                color: 'var(--text-primary)',
-                fontSize: '0.9rem',
-                resize: 'vertical',
-              }}
+              placeholder="e.g. The cargo was delivered on Monday but the balance has not been paid"
+              className="form-textarea"
               required
             />
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+          {error && <p className="field-error" role="alert">{error}</p>}
+
+          <div className="modal-actions">
             <button
               type="button"
               onClick={() => setDisputePayment(null)}
-              style={{
-                padding: '0.6rem 1.2rem',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color)',
-                background: 'transparent',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
+              className="btn btn-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={actionLoading}
-              style={{
-                padding: '0.6rem 1.25rem',
-                borderRadius: '6px',
-                background: 'var(--error)',
-                color: 'white',
-                border: 'none',
-                fontWeight: 600,
-                cursor: actionLoading ? 'not-allowed' : 'pointer',
-              }}
+              disabled={actionLoading} aria-busy={actionLoading}
+              className="btn btn-danger"
             >
-              {actionLoading ? 'Submitting...' : 'Freeze & Submit Dispute'}
+              {actionLoading ? 'Sending…' : 'Freeze and send dispute'}
             </button>
           </div>
         </form>
@@ -624,63 +431,69 @@ export default function FleetPaymentsPage() {
       <Modal
         isOpen={!!historyRecord}
         onClose={() => setHistoryRecord(null)}
-        title={`Payment History: ${historyRecord?.shipment?.shipmentNumber || ''}`}
+        title={`Payment history: ${historyRecord?.shipment?.shipmentNumber || ''}`}
       >
         {historyRecord && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontSize: '0.875rem' }}>
-            <div style={{ padding: '0.85rem', background: 'var(--bg-card-hover)', borderRadius: '8px', display: 'grid', gap: '0.35rem' }}>
-              <div>
-                <strong>Route:</strong> {historyRecord.shipment?.pickupAddress} &rarr; {historyRecord.shipment?.dropoffAddress}
+          <div className="form-stack">
+            <dl className="facts">
+              <div className="span-all">
+                <dt>Route</dt>
+                <dd>{historyRecord.shipment?.pickupAddress} → {historyRecord.shipment?.dropoffAddress}</dd>
               </div>
               <div>
-                <strong>Agreed Fare:</strong> Rs. {historyRecord.agreedFare.toLocaleString()} &middot; <strong>Received:</strong> Rs.{' '}
-                {historyRecord.amountReceived.toLocaleString()}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <strong>Status:</strong> <StatusBadge status={historyRecord.status} />
-                {historyRecord.isFrozen && <span style={{ color: 'var(--error)', fontWeight: 600 }}>Frozen</span>}
+                <dt>Agreed fare</dt>
+                <dd className="num">{rs(historyRecord.agreedFare)}</dd>
               </div>
               <div>
-                <strong>Completed:</strong>{' '}
-                {historyRecord.shipment?.completedAt ? new Date(historyRecord.shipment.completedAt).toLocaleDateString() : 'Not completed yet'}
+                <dt>Received so far</dt>
+                <dd className="num">{rs(historyRecord.amountReceived)}</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd className="tags">
+                  <StatusBadge status={historyRecord.status} size="sm" />
+                  {historyRecord.isFrozen && (
+                    <span className="tag tag-red"><Lock size={13} aria-hidden="true" /> Frozen</span>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Completed</dt>
+                <dd>
+                  {historyRecord.shipment?.completedAt ? new Date(historyRecord.shipment.completedAt).toLocaleDateString() : 'Not completed yet'}
+                </dd>
               </div>
               {historyRecord.dispute && (
-                <div>
-                  <strong>Dispute {historyRecord.dispute.referenceCode}:</strong>{' '}
-                  {DISPUTE_LABEL[historyRecord.dispute.status] || historyRecord.dispute.status}
-                  {historyRecord.dispute.adminRemarks ? ` (${historyRecord.dispute.adminRemarks})` : ''}
+                <div className="span-all">
+                  <dt>Dispute {historyRecord.dispute.referenceCode}</dt>
+                  <dd>
+                    {DISPUTE_LABEL[historyRecord.dispute.status] || historyRecord.dispute.status}
+                    {historyRecord.dispute.adminRemarks ? `: ${historyRecord.dispute.adminRemarks}` : ''}
+                  </dd>
                 </div>
               )}
-            </div>
+            </dl>
 
             {historyLoading ? (
-              <p style={{ color: 'var(--text-muted)' }}>Loading history...</p>
+              <div role="status">
+                <span className="sr-only">Loading history</span>
+                <div className="skeleton" aria-hidden="true" style={{ height: '72px' }} />
+              </div>
             ) : !historyRecord.statusLogs || historyRecord.statusLogs.length === 0 ? (
-              <p style={{ color: 'var(--text-muted)' }}>No payment has been recorded yet.</p>
+              <p className="quiet">No payment has been recorded yet.</p>
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
-                <thead>
-                  <tr style={{ textAlign: 'left', color: 'var(--text-muted)' }}>
-                    <th style={{ padding: '6px' }}>Date</th>
-                    <th style={{ padding: '6px' }}>Change</th>
-                    <th style={{ padding: '6px' }}>Received to Date</th>
-                    <th style={{ padding: '6px' }}>By</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {historyRecord.statusLogs.map((log) => (
-                    <tr key={log.id} style={{ borderTop: '1px solid var(--border-color)' }}>
-                      <td style={{ padding: '6px' }}>{new Date(log.timestamp).toLocaleString()}</td>
-                      <td style={{ padding: '6px' }}>
-                        {log.previousStatus} &rarr; {log.newStatus}
-                        {log.note ? <div style={{ color: 'var(--text-muted)' }}>{log.note}</div> : null}
-                      </td>
-                      <td style={{ padding: '6px' }}>Rs. {log.amountReceived.toLocaleString()}</td>
-                      <td style={{ padding: '6px' }}>{log.changedBy?.name || '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <ul className="log">
+                {historyRecord.statusLogs.map((log) => (
+                  <li key={log.id}>
+                    <strong className="num">{rs(log.amountReceived)}</strong> received to date · {humanise(log.previousStatus)} → {humanise(log.newStatus)}
+                    {log.note && <span className="cell-sub">{log.note}</span>}
+                    <time dateTime={log.timestamp}>
+                      {new Date(log.timestamp).toLocaleString()}
+                      {log.changedBy?.name ? ` · ${log.changedBy.name}` : ''}
+                    </time>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         )}
