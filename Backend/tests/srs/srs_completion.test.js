@@ -4,7 +4,7 @@
  */
 jest.mock('../../src/middleware/rateLimiter.middleware', () => {
   const pass = (req, res, next) => next();
-  return { apiLimiter: pass, authLimiter: pass };
+  return { apiLimiter: pass, authLimiter: pass, registerLimiter: pass };
 });
 
 const { ctx, app, prisma, request, API, auth, register, newShipment, bookedJob, deliver, confirm, verify, giveVehicle, verifiedDriver } = require('./srsHelpers');
