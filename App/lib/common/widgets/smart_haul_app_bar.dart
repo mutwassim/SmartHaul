@@ -78,17 +78,6 @@ class SmartHaulAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         if (actions != null) ...actions!,
-        // Language toggle
-        _RoundAction(
-          tooltip: isUrdu ? 'Switch to English' : 'اردو میں دیکھیں',
-          onTap: () => state.toggleLanguage(),
-          child: Text(
-            isUrdu ? 'EN' : 'اردو',
-            style: isUrdu
-                ? AppTypography.labelLarge(color: AppColors.ink)
-                : AppTypography.urduLabel(color: AppColors.ink, fontSize: 14),
-          ),
-        ),
         // Notifications (FR-NC-13)
         Consumer<NotificationProvider>(
           builder: (context, inbox, _) => _RoundAction(

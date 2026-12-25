@@ -9,6 +9,7 @@ import '../../common/widgets/smart_haul_app_bar.dart';
 import '../../core/constants/freight_catalog.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/repositories/shipment_repository.dart';
+import '../../core/services/reverse_geocoder.dart';
 import '../../core/state/cargo_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
@@ -44,6 +45,35 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
   /// Drop-off chosen on the map or from a previous place (FR-CO-2).
   double? _dropLat;
   double? _dropLng;
+
+  bool _locating = false;
+
+  static CityPoint? _matchCity(String? raw, {double? lat, double? lng}) {
+    if (raw != null && raw.trim().isNotEmpty) {
+      final lower = raw.trim().toLowerCase();
+      for (final c in FreightCatalog.cities) {
+        if (c.name.toLowerCase() == lower) return c;
+      }
+      for (final c in FreightCatalog.cities) {
+        if (lower.contains(c.name.toLowerCase())) return c;
+      }
+    }
+    if (lat != null && lng != null) {
+      CityPoint? nearest;
+      var bestDistSq = double.infinity;
+      for (final c in FreightCatalog.cities) {
+        final dLat = c.lat - lat;
+        final dLng = c.lng - lng;
+        final distSq = dLat * dLat + dLng * dLng;
+        if (distSq < bestDistSq) {
+          bestDistSq = distSq;
+          nearest = c;
+        }
+      }
+      return nearest;
+    }
+    return null;
+  }
 
   @override
   void initState() {
@@ -97,18 +127,34 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
     if (picked == null || !mounted) return;
     setState(() {
       final address = picked.address;
-      if (address != null) {
-        // "Street, City": the city goes to the city list when it is one we know
-        final cut = address.lastIndexOf(',');
-        final street = cut < 0 ? address : address.substring(0, cut).trim();
-        final cityName = cut < 0 ? '' : address.substring(cut + 1).trim().toLowerCase();
-        final known = FreightCatalog.cities.where((c) => c.name.toLowerCase() == cityName);
-        if (pickup) {
-          _pickupHub.text = street;
-          if (known.isNotEmpty) _pickupCity = known.first;
+      final matchedCity = _matchCity(picked.city, lat: picked.lat, lng: picked.lng);
+      if (address != null && address.isNotEmpty) {
+        if (picked.city != null) {
+          if (pickup) {
+            _pickupHub.text = address;
+            if (matchedCity != null) _pickupCity = matchedCity;
+          } else {
+            _dropoffHub.text = address;
+            if (matchedCity != null) _dropoffCity = matchedCity;
+          }
         } else {
-          _dropoffHub.text = street;
-          if (known.isNotEmpty) _dropoffCity = known.first;
+          // "Street, City": the city goes to the city list when it is one we know
+          final cut = address.lastIndexOf(',');
+          final street = cut < 0 ? address : address.substring(0, cut).trim();
+          final cityMatch = _matchCity(cut < 0 ? null : address.substring(cut + 1), lat: picked.lat, lng: picked.lng);
+          if (pickup) {
+            _pickupHub.text = street;
+            if (cityMatch != null) _pickupCity = cityMatch;
+          } else {
+            _dropoffHub.text = street;
+            if (cityMatch != null) _dropoffCity = cityMatch;
+          }
+        }
+      } else if (matchedCity != null) {
+        if (pickup) {
+          _pickupCity = matchedCity;
+        } else {
+          _dropoffCity = matchedCity;
         }
       }
       if (pickup) {
@@ -123,9 +169,11 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
   }
 
   Future<void> _useCurrentLocation() async {
+    if (_locating) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final cargo = context.read<CargoProvider>();
+    setState(() => _locating = true);
     try {
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
@@ -136,15 +184,27 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
         return;
       }
       final position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
+      final geocoded = await ReverseGeocoder.lookup(position.latitude, position.longitude);
       if (!mounted) return;
       setState(() {
         _gpsLat = position.latitude;
         _gpsLng = position.longitude;
+        if (geocoded != null) {
+          _pickupHub.text = geocoded.street;
+        }
+        final matchedCity = _matchCity(
+          geocoded?.city,
+          lat: position.latitude,
+          lng: position.longitude,
+        );
+        if (matchedCity != null) _pickupCity = matchedCity;
       });
       cargo.clearRoutePreview();
       messenger.showSnackBar(SnackBar(content: Text(l10n.translate('locationFilled'))));
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.translate('locationUnavailable'))));
+    } finally {
+      if (mounted) setState(() => _locating = false);
     }
   }
 
@@ -202,9 +262,13 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Wrap(spacing: 8, runSpacing: 8, children: [
                       OutlinedButton.icon(
-                        icon: Icon(_gpsLat == null ? Icons.my_location : Icons.check_circle),
-                        label: Text(l10n.translate(_gpsLat == null ? 'useMyLocation' : 'locationFilled')),
-                        onPressed: _useCurrentLocation,
+                        icon: _locating
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : Icon(_gpsLat == null ? Icons.my_location : Icons.check_circle),
+                        label: Text(l10n.translate(_locating
+                            ? 'findingAddress'
+                            : (_gpsLat == null ? 'useMyLocation' : 'locationFilled'))),
+                        onPressed: _locating ? null : _useCurrentLocation,
                       ),
                       OutlinedButton.icon(
                         icon: const Icon(Icons.map_outlined),

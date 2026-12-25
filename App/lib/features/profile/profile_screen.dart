@@ -9,6 +9,7 @@ import '../../common/widgets/status_pill.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/models/user_model.dart';
+import '../../core/state/app_state_provider.dart';
 import '../../core/state/auth_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
@@ -45,6 +46,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _businessAddress.text = user.businessAddress ?? '';
       _serviceArea.text = user.serviceArea.join(', ');
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<AuthProvider>().refreshProfile());
   }
 
   @override
@@ -84,6 +86,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final appState = context.watch<AppStateProvider>();
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
     final role = user?.role ?? auth.role;
@@ -124,6 +127,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   SectionCard(title: l10n.translate('workArea'), children: [
                     _field(_serviceArea, l10n.translate('serviceArea'), helper: l10n.translate('serviceAreaHint')),
                   ]),
+                SectionCard(title: l10n.translate('appLanguage'), children: [
+                  Row(children: [
+                    Expanded(
+                      child: _LanguageOption(
+                        label: 'English',
+                        selected: !appState.isUrdu,
+                        onTap: () => appState.setLanguage('en'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _LanguageOption(
+                        label: 'اردو',
+                        urdu: true,
+                        selected: appState.isUrdu,
+                        onTap: () => appState.setLanguage('ur'),
+                      ),
+                    ),
+                  ]),
+                ]),
               ],
             ),
           ),
@@ -203,6 +226,57 @@ class _ProfileHeader extends StatelessWidget {
           ]),
         ),
       ]),
+    );
+  }
+}
+
+class _LanguageOption extends StatelessWidget {
+  const _LanguageOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.urdu = false,
+  });
+
+  final String label;
+  final bool selected;
+  final bool urdu;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.saffronTint : AppColors.page,
+      borderRadius: AppShapes.roundedMedium,
+      child: InkWell(
+        borderRadius: AppShapes.roundedMedium,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: AppShapes.roundedMedium,
+            border: Border.all(
+              color: selected ? AppColors.saffron : AppColors.soft,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                label,
+                style: urdu
+                    ? AppTypography.urduLabel(color: AppColors.ink, fontSize: 16)
+                    : AppTypography.labelLarge(color: AppColors.ink),
+              ),
+              if (selected) ...[
+                const SizedBox(width: 6),
+                const Icon(Icons.check_circle_rounded, size: 18, color: AppColors.ink),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

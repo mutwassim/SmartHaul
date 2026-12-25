@@ -107,14 +107,19 @@ async function getVerificationQueue(req, res, next) {
     });
 
     // Submission time is the last document upload, not the registration time (C-53).
-    // Oldest submission first; users with no documents yet fall back to registration time.
+    // Show applicants who have uploaded documents first, newest submission at the top.
     const withSubmission = pendingUsers.map((u) => ({
       ...u,
       submittedAt: u.documents.length
         ? new Date(Math.max(...u.documents.map((d) => d.createdAt.getTime())))
         : u.createdAt,
     }));
-    withSubmission.sort((a, b) => a.submittedAt - b.submittedAt);
+    withSubmission.sort((a, b) => {
+      const aHasDocs = a.documents.length > 0 ? 1 : 0;
+      const bHasDocs = b.documents.length > 0 ? 1 : 0;
+      if (bHasDocs !== aHasDocs) return bHasDocs - aHasDocs;
+      return b.submittedAt - a.submittedAt;
+    });
 
     const now = new Date();
     const queue = withSubmission.slice(skip, skip + limit).map((u) => {

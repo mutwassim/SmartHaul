@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import '../models/json_utils.dart';
 import '../models/verification_document_model.dart';
 import '../network/api_client.dart';
@@ -13,8 +11,14 @@ class DocumentRepository {
   Future<List<VerificationDocument>> list() async =>
       asMapList(await _api.get('/users/me/documents')).map(VerificationDocument.fromJson).toList();
 
-  /// [image] must be a JPEG or PNG of at most 5 MB (SI-4.3).
-  Future<void> upload(File image, String type, {DateTime? expiry}) async {
+  /// [bytes] must be a JPEG or PNG of at most 5 MB (SI-4.3).
+  Future<void> upload(
+    List<int> bytes,
+    String filename,
+    String type, {
+    String? mimeType,
+    DateTime? expiry,
+  }) async {
     await _api.upload(
       '/users/me/documents',
       fields: {
@@ -22,7 +26,7 @@ class DocumentRepository {
         if (expiry != null) 'expiryDate': expiry.toUtc().toIso8601String(),
       },
       files: [
-        await ApiClient.imagePart('document', image.path),
+        ApiClient.imageBytesPart('document', bytes, filename: filename, mimeType: mimeType),
       ],
     );
   }
