@@ -18,7 +18,21 @@ class AuthRepository {
 
   final ApiClient _api;
 
+  /// Seconds until another code can be sent when the server does not say.
+  static const int defaultCodeWait = 60;
+
+  /// Reads the wait from a reply or from the details of an error.
+  static int codeWait(Object? data) {
+    final seconds = data is Map ? data['retryAfterSeconds'] : null;
+    return seconds is num ? seconds.toInt() : defaultCodeWait;
+  }
+
+  /// Emails a registration code; returns the seconds until another can be sent.
+  Future<int> requestCode(String email, UserRole role) async =>
+      codeWait(await _api.post('/auth/email-code', body: {'email': email.trim(), 'role': userRoleToApi(role)}));
+
   Future<AuthSession> login({
+    String? emailCode,
     required String identifier,
     required String password,
     required UserRole role,
@@ -26,6 +40,7 @@ class AuthRepository {
   }) async {
     final data = asMap(await _api.post('/auth/login', body: {
       'identifier': identifier,
+      if (emailCode != null) 'emailCode': emailCode,
       'password': password,
       'role': userRoleToApi(role),
       if (deviceToken != null) 'deviceToken': deviceToken,
@@ -35,6 +50,7 @@ class AuthRepository {
   }
 
   Future<AuthSession> register({
+    String? emailCode,
     required UserRole role,
     required String name,
     required String phone,
@@ -48,6 +64,7 @@ class AuthRepository {
     final data = asMap(await _api.post('/auth/register', body: {
       'role': userRoleToApi(role),
       'name': name,
+      if (emailCode != null) 'emailCode': emailCode,
       'phone': phone,
       'email': email,
       'password': password,
@@ -59,16 +76,17 @@ class AuthRepository {
     return _session(data);
   }
 
-  Future<void> logout() => _api.post('/auth/logout');
+  Future<void> logout([String? deviceToken]) => _api.post('/auth/logout', body: {if (deviceToken != null) 'deviceToken': deviceToken});
 
-  Future<void> requestPasswordRecovery(String identifier, UserRole role) =>
-      _api.post('/auth/password-recovery/request', body: {
+  /// Emails a reset code; returns the seconds until another can be sent.
+  Future<int> requestPasswordRecovery(String identifier, UserRole role) async =>
+      codeWait(await _api.post('/auth/password-recovery/request', body: {
         'identifier': identifier,
         'role': userRoleToApi(role),
-      });
+      }));
 
-  Future<void> resetPassword(String token, String newPassword) =>
-      _api.post('/auth/password-recovery/reset', body: {'token': token, 'newPassword': newPassword});
+  Future<void> resetPassword(String token, String newPassword, String identifier, UserRole role) =>
+      _api.post('/auth/password-recovery/reset', body: {'identifier': identifier, 'role': userRoleToApi(role), 'token': token, 'newPassword': newPassword});
 
   Future<UserModel> fetchProfile() async => UserModel.fromJson(asMap(await _api.get('/users/me')));
 

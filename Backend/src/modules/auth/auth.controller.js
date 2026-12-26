@@ -1,20 +1,45 @@
 const bcrypt = require('bcryptjs');
 const prisma = require('../../config/db');
-const crypto = require('crypto');
-const { generateToken, revokeToken, hashToken, verifyToken } = require('../../utils/token');
+const { generateToken, revokeToken, retireToken, verifyToken } = require('../../utils/token');
 const { encrypt, hashDeterministic } = require('../../services/encryption.service');
 const { logAuthEvent } = require('../../services/audit.service');
-const { registerDeviceToken } = require('../../services/fcm.service');
-const { dispatchNotification } = require('../../services/fcm.service');
+const { registerDeviceToken, dispatchNotification } = require('../../services/fcm.service');
+const logger = require('../../utils/logger');
 const { successResponse, errorResponse } = require('../../utils/response');
-const { ROLES, ACCOUNT_STATUS, SECURITY, NOTIFICATION_TYPES } = require('../../config/constants');
+const { ROLES, ACCOUNT_STATUS, SECURITY } = require('../../config/constants');
+const mail = require('../../services/email.service');
+const codeError = (res) => errorResponse(res, 'INVALID_CODE', 'Enter a valid, unexpired six-digit email code.', 400);
+const unavailable = (res) => errorResponse(res, 'EMAIL_UNAVAILABLE', 'Email delivery is unavailable. Try again later.', 503);
 
-/**
- * Self-registration for Cargo Owners, Drivers, and Fleet Owners
- * Admin self-registration is strictly prohibited (FR-AD-1, FR-SV-1, BR-1, BR-2)
- */
 // Used to spend the same time on unknown accounts as on real ones
 const DUMMY_HASH = bcrypt.hashSync('smarthaul-timing-equaliser', 10);
+
+const cookieOptions = {
+  path: '/api/v1', httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production',
+};
+
+function sessionPayload(req, res, token) {
+  if (req.headers?.['x-requested-with'] !== 'SmartHaul') return { token };
+  res.cookie('sh_session', token, cookieOptions);
+  return {};
+}
+
+/** Rolls the registration back, so the email code stays usable. */
+class DuplicateAccount extends Error {
+  constructor(field) {
+    super('Duplicate account');
+    this.field = field;
+  }
+}
+
+function duplicateError(res, field) {
+  const [code, message] = {
+    phone: ['PHONE_ALREADY_REGISTERED', 'An account with this contact number already exists for the selected role.'],
+    email: ['EMAIL_ALREADY_REGISTERED', 'An account with this email address already exists for the selected role.'],
+    cnicHash: ['CNIC_ALREADY_REGISTERED', 'This CNIC number is already associated with another account in the selected role (BR-2).'],
+  }[field];
+  return errorResponse(res, code, message, 409);
+}
 
 async function register(req, res, next) {
   try {
@@ -40,110 +65,73 @@ async function register(req, res, next) {
       );
     }
 
-    // 1. Check unique phone per role (BR-1)
-    const existingPhone = await prisma.user.findFirst({
-      where: { phone, role },
-    });
-    if (existingPhone) {
-      return errorResponse(
-        res,
-        'PHONE_ALREADY_REGISTERED',
-        'An account with this contact number already exists for the selected role.',
-        409
-      );
-    }
-
-    // 2. Check unique email per role (BR-1)
-    const existingEmail = await prisma.user.findFirst({
-      where: { email, role },
-    });
-    if (existingEmail) {
-      return errorResponse(
-        res,
-        'EMAIL_ALREADY_REGISTERED',
-        'An account with this email address already exists for the selected role.',
-        409
-      );
-    }
-
-    // 3. Process CNIC encryption and uniqueness check (BR-2, SEC-7, CON-12)
-    let cnicEncrypted = null;
-    let cnicIv = null;
-    let cnicTag = null;
-    let cnicHash = null;
-
-    if (cnicNumber) {
-      cnicHash = hashDeterministic(cnicNumber);
-      const existingCnic = await prisma.user.findFirst({
-        where: { cnicHash, role },
-      });
-
-      if (existingCnic) {
-        return errorResponse(
-          res,
-          'CNIC_ALREADY_REGISTERED',
-          'This CNIC number is already associated with another account in the selected role (BR-2).',
-          409
-        );
-      }
-
-      const enc = encrypt(cnicNumber);
-      cnicEncrypted = enc.encryptedData;
-      cnicIv = enc.iv;
-      cnicTag = enc.authTag;
-    }
-
-    // 4. Hash password with bcrypt (SEC-2, CON-11)
+    // 1. Hash the password (SEC-2, CON-11) and protect the CNIC (SEC-7, CON-12) before the transaction opens
     const passwordHash = await bcrypt.hash(password, 10);
+    const cnicHash = cnicNumber ? hashDeterministic(cnicNumber) : null;
+    const cnic = cnicNumber ? encrypt(cnicNumber) : null;
 
-    // 5. Determine initial account status
-    // Cargo owners are immediately ACTIVE; Drivers and Fleet Owners are PENDING verification (BR-1, Table C-2)
+    // 2. Cargo owners are immediately ACTIVE; Drivers and Fleet Owners are PENDING verification (BR-1, Table C-2)
     const initialStatus =
       role === ROLES.CARGO_OWNER ? ACCOUNT_STATUS.ACTIVE : ACCOUNT_STATUS.PENDING;
 
+    try { mail.settings(); } catch { return unavailable(res); }
+
+    // 3. Use the email code and create the account in one step. When the account cannot be created the
+    // code is given back, so the person corrects the detail and submits the same code. Nothing about
+    // existing accounts is revealed without a valid code.
     let newUser;
     try {
-      newUser = await prisma.user.create({
-      data: {
-        role,
-        name,
-        phone,
-        email,
-        passwordHash,
-        accountStatus: initialStatus,
-        cnicEncrypted,
-        cnicIv,
-        cnicTag,
-        cnicHash,
-        businessName: businessName || null,
-        businessAddress: businessAddress || null,
-        preferredLanguage: preferredLanguage || 'EN',
-      },
-      select: {
-        id: true,
-        role: true,
-        name: true,
-        phone: true,
-        email: true,
-        accountStatus: true,
-        businessName: true,
-        businessAddress: true,
-        preferredLanguage: true,
-        createdAt: true,
-      },
-    });
+      newUser = await prisma.$transaction(async (tx) => {
+        if (!await mail.consume(tx, 'Registration', { email, role }, req.body.emailCode)) return null;
+
+        // One account per phone, email and CNIC in each role (BR-1, BR-2)
+        const taken = async (where) => Boolean(await tx.user.findFirst({ where: { ...where, role }, select: { id: true } }));
+        if (await taken({ phone })) throw new DuplicateAccount('phone');
+        if (await taken({ email })) throw new DuplicateAccount('email');
+        if (cnicHash && await taken({ cnicHash })) throw new DuplicateAccount('cnicHash');
+
+        return tx.user.create({
+          data: {
+            role,
+            name,
+            phone,
+            email,
+            passwordHash,
+            emailVerifiedAt: new Date(),
+            accountStatus: initialStatus,
+            cnicEncrypted: cnic ? cnic.encryptedData : null,
+            cnicIv: cnic ? cnic.iv : null,
+            cnicTag: cnic ? cnic.authTag : null,
+            cnicHash,
+            businessName: businessName || null,
+            businessAddress: businessAddress || null,
+            preferredLanguage: preferredLanguage || 'EN',
+          },
+          select: {
+            id: true,
+            role: true,
+            name: true,
+            phone: true,
+            email: true,
+            accountStatus: true,
+            businessName: true,
+            businessAddress: true,
+            serviceArea: true,
+            preferredLanguage: true,
+            createdAt: true,
+          },
+        });
+      });
     } catch (createError) {
-      // Two simultaneous registrations with the same CNIC: the database index decides (BR-2)
+      if (createError instanceof DuplicateAccount) return duplicateError(res, createError.field);
+      // Two simultaneous registrations: the database index decides (BR-1, BR-2)
       if (createError.code === 'P2002') {
-        return errorResponse(
-          res,
-          'CNIC_ALREADY_REGISTERED',
-          'This CNIC number is already associated with another account in the selected role (BR-2).',
-          409
-        );
+        const fields = createError.meta?.target || [];
+        return duplicateError(res, ['email', 'phone'].find((f) => fields.includes(f)) || 'cnicHash');
       }
       throw createError;
     }
+    if (!newUser) return codeError(res);
 
     // 6. Log authentication & registration activity (FR-SV-14)
     await logAuthEvent({
@@ -178,7 +166,7 @@ async function register(req, res, next) {
       res,
       {
         user: newUser,
-        token,
+        ...sessionPayload(req, res, token),
       },
       'Registration successful',
       201
@@ -190,7 +178,7 @@ async function register(req, res, next) {
 
 /**
  * User login with lockout protection
- * Requirement: SEC-5, FR-SV-2, FR-SV-2, FR-SV-2
+ * Requirement: SEC-5, FR-SV-2
  */
 async function login(req, res, next) {
   try {
@@ -225,6 +213,7 @@ async function login(req, res, next) {
     // Check account lockout (SEC-5, FR-SV-2)
     const now = new Date();
     if (user.lockoutUntil && user.lockoutUntil > now) {
+      // The password is not looked at, so guessing learns nothing while the account is locked
       const minutesRemaining = Math.ceil((user.lockoutUntil - now) / (60 * 1000));
       return errorResponse(
         res,
@@ -287,6 +276,23 @@ async function login(req, res, next) {
       return invalidCredsResponse();
     }
 
+    if (user.emailVerifiedAt === null) {
+      if (!req.body.emailCode) {
+        let issued;
+        try { issued = await mail.issue('Verify sign-in', user); } catch { return unavailable(res); }
+        return errorResponse(res, 'EMAIL_CODE_REQUIRED', 'Enter the code sent to your registered email.', 403, issued);
+      }
+      const verified = await prisma.$transaction(async tx => {
+        if (!await mail.consume(tx, 'Verify sign-in', user, req.body.emailCode)) return false;
+        const result = await tx.user.updateMany({
+          where: { id: user.id, email: user.email, tokenVersion: user.tokenVersion },
+          data: { emailVerifiedAt: new Date() },
+        });
+        return result.count === 1;
+      });
+      if (!verified) return codeError(res);
+    }
+
     // Reset failed login counter on successful authentication
     await prisma.user.update({
       where: { id: user.id },
@@ -303,7 +309,7 @@ async function login(req, res, next) {
       await registerDeviceToken(user.id, deviceToken, platform);
     }
 
-    // Log auth success (FR-SV-13, FR-SV-13)
+    // Log auth success (FR-SV-13)
     await logAuthEvent({
       userId: user.id,
       identifier,
@@ -327,11 +333,12 @@ async function login(req, res, next) {
           accountStatus: user.accountStatus,
           businessName: user.businessName,
           businessAddress: user.businessAddress,
+          serviceArea: user.serviceArea,
           preferredLanguage: user.preferredLanguage,
           avgRating: user.avgRating,
           completedTripsCount: user.completedTripsCount,
         },
-        token,
+        ...sessionPayload(req, res, token),
       },
       'Login successful'
     );
@@ -346,6 +353,7 @@ async function login(req, res, next) {
  */
 async function logout(req, res, next) {
   try {
+    if (req.headers?.['x-requested-with'] === 'SmartHaul') res.clearCookie('sh_session', cookieOptions);
     if (req.token) {
       await revokeToken(req.token);
     }
@@ -372,99 +380,54 @@ async function logout(req, res, next) {
   }
 }
 
-/**
- * Request password recovery token
- * Requirement: FR-SV-4
- */
-async function requestPasswordRecovery(req, res, next) {
+async function requestRegistrationCode(req, res) {
   try {
-    const { identifier, role } = req.body;
-
-    const user = await prisma.user.findFirst({
-      where: {
-        role,
-        OR: [{ email: identifier }, { phone: identifier }],
-      },
-    });
-
-    const genericResponse = () =>
-      successResponse(
-        res,
-        null,
-        'If an account matches the provided details, a recovery request has been recorded. An administrator will contact you with a reset token.'
-      );
-
-    // Always respond identically to prevent user enumeration
-    if (!user) {
-      return genericResponse();
-    }
-
-    await logAuthEvent({
-      userId: user.id,
-      identifier,
-      action: 'PASSWORD_RESET_REQUESTED',
-      ipAddress: req.ip,
-      userAgent: req.headers['user-agent'],
-    });
-
-    // The token is never returned here: anyone knowing a phone number could take over the account.
-    // An administrator issues it to the verified owner (POST /admin/users/:id/reset-token).
-    return genericResponse();
-  } catch (error) {
-    next(error);
-  }
+    const issued = await mail.issue('Registration', req.body);
+    return successResponse(res, issued, issued.sent
+      ? 'Check your email for the verification code.'
+      : `A code was sent moments ago. Enter that code, or ask for a new one in ${issued.retryAfterSeconds} seconds.`);
+  } catch { return unavailable(res); }
 }
 
-/**
- * Reset password using recovery token
- * Requirement: FR-SV-4, SEC-1
- */
+function findAccount({ identifier, role }) {
+  return prisma.user.findFirst({ where: { role, OR: [{ email: identifier }, { phone: identifier }] } });
+}
+
+async function requestPasswordRecovery(req, res, next) {
+  try {
+    let cooldown;
+    try { ({ cooldown } = mail.settings()); } catch { return unavailable(res); }
+    const user = await findAccount(req.body);
+    if (user) {
+      await logAuthEvent({ userId: user.id, identifier: user.email, action: 'PASSWORD_RESET_REQUESTED', ipAddress: req.ip });
+      mail.issue('Password reset', user).catch(() => logger.error('Password reset delivery failed'));
+    }
+    // The same reply for every request, so it never shows whether the account exists
+    return successResponse(res, { retryAfterSeconds: cooldown },
+      `If an account matches, a code is on its way. You can ask for another after ${cooldown} seconds.`);
+  } catch (err) { next(err); }
+}
+
 async function resetPassword(req, res, next) {
   try {
-    const { token, newPassword } = req.body;
-
-    // Tokens are stored as hashes, so a database leak does not expose usable tokens
-    const resetRecord = await prisma.passwordResetToken.findUnique({
-      where: { token: hashToken(token) },
-      include: { user: true },
+    const user = await findAccount(req.body);
+    if (!user) return codeError(res);
+    const passwordHash = await bcrypt.hash(req.body.newPassword, 10);
+    const ok = await prisma.$transaction(async tx => {
+      if (!await mail.consume(tx, 'Password reset', user, req.body.token)) return false;
+      const result = await tx.user.updateMany({
+        where: { id: user.id, email: user.email, tokenVersion: user.tokenVersion },
+        // The code reached the registered mailbox, so it also proves an address not verified before
+        data: { passwordHash, emailVerifiedAt: user.emailVerifiedAt || new Date(), failedLoginAttempts: 0, firstFailedAt: null, lockoutUntil: null, tokenVersion: { increment: 1 } },
+      });
+      return result.count === 1;
     });
-
-    if (!resetRecord || resetRecord.isUsed || resetRecord.expiresAt < new Date()) {
-      return errorResponse(res, 'INVALID_RESET_TOKEN', 'Password reset token is invalid or has expired', 400);
-    }
-
-    const passwordHash = await bcrypt.hash(newPassword, 10);
-
-    // Update password and invalidate reset token
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: resetRecord.userId },
-        data: {
-          passwordHash,
-          failedLoginAttempts: 0,
-          firstFailedAt: null,
-          lockoutUntil: null,
-          tokenVersion: { increment: 1 }, // ends every existing session (FR-SV-4)
-        },
-      }),
-      prisma.passwordResetToken.update({
-        where: { id: resetRecord.id },
-        data: { isUsed: true },
-      }),
-    ]);
-
-    await logAuthEvent({
-      userId: resetRecord.userId,
-      identifier: resetRecord.user.email,
-      action: 'PASSWORD_RESET_SUCCESS',
-      ipAddress: req.ip,
-      userAgent: req.headers['user-agent'],
-    });
-
-    return successResponse(res, null, 'Password reset successfully. You may now log in with your new password.');
-  } catch (error) {
-    next(error);
-  }
+    if (!ok) return codeError(res);
+    await logAuthEvent({ userId: user.id, identifier: user.email, action: 'PASSWORD_RESET_SUCCESS', ipAddress: req.ip });
+    mail.send(user.email, 'Password changed', 'Your password was changed. Contact support if this was unexpected.')
+      .catch(() => logger.error('Password change notification failed'));
+    return successResponse(res, null, 'Password changed. Sign in again.');
+  } catch (err) { next(err); }
 }
 
 /**
@@ -473,18 +436,24 @@ async function resetPassword(req, res, next) {
  */
 async function refreshSession(req, res, next) {
   try {
+    // A suspended user may read their account until the session ends, but not extend it (FR-AD-5)
+    if (req.user.accountStatus === ACCOUNT_STATUS.SUSPENDED) {
+      return errorResponse(res, 'ACCOUNT_SUSPENDED', 'Your account is suspended, so this session cannot be extended.', 403);
+    }
     const decoded = verifyToken(req.token);
     const token = generateToken(
       { id: req.user.id, role: req.user.role, accountStatus: req.user.accountStatus, tokenVersion: req.user.tokenVersion },
       { issuedAt: decoded.createdAt }
     );
-    return successResponse(res, { token }, 'Session refreshed');
+    await retireToken(req.token);
+    return successResponse(res, sessionPayload(req, res, token), 'Session refreshed');
   } catch (error) {
     next(error);
   }
 }
 
 module.exports = {
+  requestRegistrationCode,
   register,
   refreshSession,
   login,

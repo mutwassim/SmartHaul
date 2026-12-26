@@ -7,7 +7,7 @@ import '../../common/widgets/verification_banner.dart';
 import '../../common/widgets/shipment_card.dart';
 import '../../core/constants/freight_catalog.dart';
 import '../../core/localization/app_localizations.dart';
-import '../../core/services/location_reporter.dart';
+import '../../core/services/availability_reporter.dart';
 import '../../core/state/app_state_provider.dart';
 import '../../core/state/auth_provider.dart';
 import '../../core/state/driver_provider.dart';

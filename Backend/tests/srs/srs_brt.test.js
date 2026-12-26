@@ -9,7 +9,6 @@ const { isCargoCompatibleWithVehicle } = require('../../src/modules/matching/mat
 describe('SRS Table 6.3 Business Rule Tests (BRT-01 to BRT-12)', () => {
   // BRT-01: BR-3 Driver verification required to place bid
   test('BRT-01: BR-3 Driver status verification required to bid', () => {
-    const statuses = [ACCOUNT_STATUS.PENDING, ACCOUNT_STATUS.REJECTED, ACCOUNT_STATUS.SUSPENDED, ACCOUNT_STATUS.VERIFIED];
     const canBid = (status) => status === ACCOUNT_STATUS.VERIFIED;
 
     expect(canBid(ACCOUNT_STATUS.PENDING)).toBe(false);
@@ -173,7 +172,6 @@ describe('SRS Table 6.3 Business Rule Tests (BRT-01 to BRT-12)', () => {
 
   // BRT-12: BR-16, BR-17 GPS Tracking Cadence and Interruption
   test('BRT-12: BR-16, BR-17 GPS tracking cadence 30s and 15 min interruption threshold', () => {
-    const CADENCE_SECONDS = 30;
     const INTERRUPTION_THRESHOLD_MS = 15 * 60 * 1000; // 15 minutes
 
     const isInterrupted = (lastPositionTimestamp, now) => {

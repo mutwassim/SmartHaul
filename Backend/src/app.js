@@ -43,15 +43,17 @@ app.use(
 app.use(
   cors({
     // Production: only listed origins. Development: reflect the request origin.
-    origin: env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : env.NODE_ENV !== 'production',
+    credentials: true,
+    origin: env.CORS_ORIGINS.length ? env.CORS_ORIGINS : env.NODE_ENV === 'production'
+      ? false : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
   })
 );
 app.use(compression());
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-app.use(morgan('combined'));
+app.use(express.json({ limit: '256kb' }));
+app.use(express.urlencoded({ extended: true, limit: '256kb' }));
+app.use(morgan(':method :status :response-time ms'));
 
 // Rate Limiting (SI-1.6)
 app.use('/api/', apiLimiter);
@@ -60,7 +62,7 @@ app.use('/api/', apiLimiter);
 app.get(['/health', '/api/health'], async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
-  } catch (error) {
+  } catch {
     return res.status(503).json({ status: 'unhealthy', database: 'down', timestamp: new Date().toISOString() });
   }
   res.status(200).json({

@@ -3,7 +3,6 @@ const path = require('path');
 const crypto = require('crypto');
 const env = require('../config/env');
 const { LIMITS, SECURITY } = require('../config/constants');
-const logger = require('../utils/logger');
 
 // Ensure upload directory exists
 const uploadBasePath = path.resolve(env.UPLOAD_DIR);
@@ -132,7 +131,7 @@ function generateSignedReadUrl(storageKey, expiresInSeconds = SECURITY.SIGNED_UR
   const expiresAt = Math.floor(Date.now() / 1000) + expiresInSeconds;
   const payload = `${storageKey}:${expiresAt}`;
   const signature = crypto
-    .createHmac('sha256', env.JWT_SECRET)
+    .createHmac('sha256', env.JWT_SECRET).update('SmartHaul signed files v1:')
     .update(payload)
     .digest('hex');
 
@@ -150,7 +149,7 @@ function verifySignedUrl(storageKey, expires, signature) {
 
   const payload = `${storageKey}:${expiresAt}`;
   const expectedSig = crypto
-    .createHmac('sha256', env.JWT_SECRET)
+    .createHmac('sha256', env.JWT_SECRET).update('SmartHaul signed files v1:')
     .update(payload)
     .digest('hex');
 
@@ -168,7 +167,7 @@ function verifySignedUrl(storageKey, expires, signature) {
 function getAbsolutePath(storageKey) {
   // Prevent path traversal
   const resolved = path.resolve(uploadBasePath, String(storageKey));
-  if (resolved !== uploadBasePath && !resolved.startsWith(uploadBasePath + path.sep)) {
+  if (!resolved.startsWith(uploadBasePath + path.sep)) {
     const err = new Error('Invalid storage key');
     err.statusCode = 400;
     err.code = 'INVALID_STORAGE_KEY';

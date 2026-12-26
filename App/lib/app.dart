@@ -16,7 +16,6 @@ import 'core/state/document_provider.dart';
 import 'core/state/driver_provider.dart';
 import 'core/state/notification_provider.dart';
 import 'core/state/payment_provider.dart';
-import 'core/state/tracking_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/cargo_owner/cargo_home_screen.dart';
@@ -44,7 +43,6 @@ class SmartHaulApp extends StatelessWidget {
         ChangeNotifierProvider<DocumentProvider>.value(value: services.documents),
         ChangeNotifierProvider<PaymentProvider>.value(value: services.payments),
         ChangeNotifierProvider<NotificationProvider>.value(value: services.notifications),
-        ChangeNotifierProvider<TrackingProvider>.value(value: services.tracking),
       ],
       child: Consumer<AppStateProvider>(
         builder: (context, state, child) => MaterialApp(

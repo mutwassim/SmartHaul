@@ -8,7 +8,6 @@ import '../models/vehicle_model.dart';
 import '../network/api_exception.dart';
 import '../repositories/driver_repository.dart';
 import '../services/availability_reporter.dart';
-import '../services/location_reporter.dart';
 import 'async_notifier.dart';
 
 class _QueuedStatus {
@@ -61,11 +60,10 @@ class LoadFilter {
 }
 
 class DriverProvider extends AsyncNotifier {
-  DriverProvider(this._drivers, this._location, [this._availability]);
+  DriverProvider(this._drivers, this._availability);
 
   final DriverRepository _drivers;
-  final LocationSharing _location;
-  final AvailabilitySharing? _availability;
+  final AvailabilitySharing _availability;
 
   /// Status of the next step of a trip, in lifecycle order (FR-DR-9).
   static const Map<ShipmentStatus, String> _nextStatus = {
@@ -129,7 +127,7 @@ class DriverProvider extends AsyncNotifier {
           // Keep the last known state; the switch is not worth failing the dashboard for.
         }
         matched = activeTrip == null && isAcceptingBids ? await _drivers.matchedShipments() : const [];
-        await _syncLocation();
+        await _syncAvailability();
       });
 
   /// Switches Accepting bids on or off. Off also ends position sharing and removes the stored position (FR-DR-19).
@@ -137,7 +135,7 @@ class DriverProvider extends AsyncNotifier {
         await _drivers.setAcceptingBids(value);
         isAcceptingBids = value;
         matched = value && activeTrip == null ? await _drivers.matchedShipments() : const [];
-        await _syncLocation();
+        await _syncAvailability();
       });
 
   /// Accepting joins the fleet; declining leaves the driver independent (FR-FO-6).
@@ -232,7 +230,7 @@ class DriverProvider extends AsyncNotifier {
         return;
       }
       activeTrip = await _drivers.activeTrip();
-      await _syncLocation();
+      await _syncAvailability();
     });
     return ok;
   }
@@ -297,36 +295,21 @@ class DriverProvider extends AsyncNotifier {
     });
   }
 
-  /// Starts location sharing while a trip is in progress and stops it after
-  /// Delivered or Cancelled (FR-DR-12, FR-RT-2).
-  Future<void> _syncLocation() async {
-    await _syncAvailability();
-    final trip = activeTrip;
-    if (trip == null || trip.tripId == null) {
-      await _location.stop();
-      if (_availability == null || !isAcceptingBids) locationProblem = null;
-      return;
-    }
-    final result = await _location.start(trip.tripId!);
-    locationProblem = result == LocationStartResult.started ? null : result;
-  }
-
-  /// Shares the position while Accepting bids is on and the driver has no trip; the trip has its own sharing.
+  /// Shares the position while Accepting bids is on and the driver has no trip (FR-DR-19).
+  /// Live tracking of a trip is scheduled for FYP 3.
   Future<void> _syncAvailability() async {
-    final availability = _availability;
-    if (availability == null) return;
     if (isAcceptingBids && activeTrip == null) {
-      final result = await availability.start();
+      final result = await _availability.start();
       locationProblem = result == LocationStartResult.started ? null : result;
     } else {
-      await availability.stop();
+      await _availability.stop();
+      locationProblem = null;
     }
   }
 
   Future<void> reset() async {
-    await _availability?.stop();
+    await _availability.stop();
     isAcceptingBids = false;
-    await _location.stop();
     matched = const [];
     activeTrip = null;
     vehicles = const [];

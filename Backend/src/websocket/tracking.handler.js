@@ -43,7 +43,7 @@ function leaveRoom(ws, tripId) {
 
 /**
  * Handles incoming WebSocket messages for live GPS tracking
- * Requirement: FR-RT-1, FR-RT-1, FR-RT-7, HI-3, Table 3.20
+ * Requirement: FR-RT-1, FR-RT-7, HI-3, Table 3.20
  */
 async function handleTrackingMessage(ws, messageData, user) {
   try {

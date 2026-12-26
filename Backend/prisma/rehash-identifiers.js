@@ -34,7 +34,7 @@ async function main() {
     let plain;
     try {
       plain = decrypt(vehicle.registrationNumberEncrypted, vehicle.registrationNumberIv, vehicle.registrationNumberTag);
-    } catch (error) {
+    } catch {
       console.warn(`Skipped vehicle ${vehicle.id}: registration number could not be decrypted`);
       continue;
     }

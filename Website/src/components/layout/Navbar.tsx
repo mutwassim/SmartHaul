@@ -19,30 +19,33 @@ export const Navbar: React.FC = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
 
-  useEffect(() => {
-    if (user) {
-      fetchNotifications();
-      const interval = setInterval(fetchNotifications, 30000);
-      return () => clearInterval(interval);
-    }
-  }, [user]);
 
   const fetchNotifications = async () => {
     try {
       const data = await api.get<{ unreadCount: number; notifications: Notification[] }>('/notifications');
       setNotifications(data.notifications || []);
       setUnreadCount(data.unreadCount || 0);
-    } catch (err) {
+    } catch {
       // ignore in background
     }
   };
+
+  useEffect(() => {
+    if (user) {
+      const initial = setTimeout(fetchNotifications, 0);
+      const interval = setInterval(fetchNotifications, 30000);
+      return () => { clearTimeout(initial); clearInterval(interval); };
+    }
+  }, [user]);
+
+
 
   const handleMarkAllRead = async () => {
     try {
       await api.put('/notifications/read-all');
       setUnreadCount(0);
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    } catch (err) {
+    } catch {
       // ignore
     }
   };

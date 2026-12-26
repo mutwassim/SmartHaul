@@ -4,6 +4,8 @@ const { phoneSchema, emailSchema } = require('../auth/auth.validation');
 const DOCUMENT_TYPES = ['CNIC_FRONT', 'CNIC_BACK', 'DRIVING_LICENCE', 'VEHICLE_REGISTRATION', 'BUSINESS_REGISTRATION'];
 
 const updateProfileSchema = z.object({
+  currentPassword: z.string().max(256).optional(),
+  emailCode: z.string().max(6).optional(),
   name: z.string().trim().min(2).max(100).optional(),
   phone: phoneSchema.optional(),
   email: emailSchema.optional(),
@@ -22,6 +24,9 @@ const uploadDocumentSchema = z.object({
     .optional()
     .refine((v) => v === undefined || v === '' || !Number.isNaN(Date.parse(v)), 'expiryDate must be a valid date')
     .refine((v) => !v || Date.parse(v) > Date.now(), 'expiryDate must be in the future'),
+}).refine((d) => d.documentType !== 'DRIVING_LICENCE' || d.expiryDate, {
+  message: 'Enter the expiry date of the driving licence', // needed to re-verify on expiry (FR-SV-12)
+  path: ['expiryDate'],
 });
 
 const savedLocationSchema = z.object({

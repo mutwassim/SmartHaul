@@ -474,11 +474,12 @@ button {
 
 .popover {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0; /* opens towards the page in both English and Urdu */
   top: 54px;
   width: min(360px, calc(100vw - 24px));
-  max-height: 420px;
+  max-height: min(420px, calc(100dvh - 96px));
   overflow-y: auto;
+  overflow-wrap: anywhere;
   padding: 16px;
   background: var(--card);
   border-radius: 22px;
@@ -487,9 +488,12 @@ button {
   transform-origin: top right;
   animation: modal-in 180ms var(--ease-out) both;
 }
+[dir='rtl'] .popover { transform-origin: top left; }
 
 @media (max-width: 640px) {
   .site-header-inner { height: 64px; padding: 0 12px; }
+  /* The bell is not at the edge on a phone, so the panel follows the screen instead */
+  .popover { position: fixed; top: 64px; inset-inline: 12px; width: auto; }
   .hide-on-phone { display: none !important; }
 }
 
@@ -760,7 +764,7 @@ input[type='file']::file-selector-button { min-height: 36px; margin-inline-end: 
 }
 
 /* English values such as "378 km" keep their own order inside right-to-left pages */
-[dir='rtl'] .cell-sub, [dir='rtl'] .cell-main, [dir='rtl'] .num, [dir='rtl'] .stat-value,
+[dir='rtl'] .popover li > *, [dir='rtl'] .cell-sub, [dir='rtl'] .cell-main, [dir='rtl'] .num, [dir='rtl'] .stat-value,
 [dir='rtl'] .facts dd, [dir='rtl'] .live-card dd, [dir='rtl'] .log li, [dir='rtl'] .route-line > span { unicode-bidi: plaintext; }
 
 /* Small phones and large text */

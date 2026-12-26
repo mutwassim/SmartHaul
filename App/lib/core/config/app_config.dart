@@ -1,6 +1,5 @@
 /// Build-time settings. Override with --dart-define, for example:
 /// flutter run --dart-define=API_BASE_URL=http://192.168.1.10:5000/api/v1
-///                --dart-define=WS_URL=ws://192.168.1.10:5000/ws/tracking
 class AppConfig {
   AppConfig._();
 
@@ -10,15 +9,7 @@ class AppConfig {
     defaultValue: 'http://10.0.2.2:5000/api/v1',
   );
 
-  static const String wsUrl = String.fromEnvironment(
-    'WS_URL',
-    defaultValue: 'ws://10.0.2.2:5000/ws/tracking',
-  );
-
   static const Duration requestTimeout = Duration(seconds: 20);
-
-  /// Position reports at least this often during an active trip (FR-DR-12).
-  static const Duration positionInterval = Duration(seconds: 30);
 
   /// While Accepting bids is on, the position is sent at most this often (FR-DR-19).
   static const Duration availabilityInterval = Duration(seconds: 60);

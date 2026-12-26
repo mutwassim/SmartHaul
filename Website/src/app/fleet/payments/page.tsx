@@ -1,5 +1,2 @@
-import Fyp3Placeholder from '@/components/ui/Fyp3Placeholder';
-
-export default function FleetPaymentsPage() {
-  return <Fyp3Placeholder feature="Fleet Payments" />;
-}
+// The API scopes records and history to the authenticated payee (FR-PM-5).
+export { default } from '../../admin/payments/page';

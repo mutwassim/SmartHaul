@@ -86,10 +86,20 @@ describe('Shared loads and route similarity (FR-RM-7, FR-RM-9, Algorithm 3 (defe
   });
 
   test('shared load rejected when a delivery window would be breached (BR-33)', () => {
-    const tight = { ...along, expectedDeliveryDate: new Date(Date.now() + 60 * 1000) };
-    expect(evaluateSharedLoadEligibility({ vehicle: truck, activeShipments: [committed], candidate: tight })).toBeNull();
-    const tightCommitted = { ...committed, expectedDeliveryDate: new Date(Date.now() + 60 * 1000) };
-    expect(evaluateSharedLoadEligibility({ vehicle: truck, activeShipments: [tightCommitted], candidate: along })).toBeNull();
+    // The window closes at midnight in Pakistan (19:00 UTC) on the delivery day
+    const day = new Date('2099-03-10T00:00:00.000Z');
+    const later = new Date('2099-03-20T00:00:00.000Z');
+    const fits = (committedDay, candidateDay, now) => evaluateSharedLoadEligibility({
+      vehicle: truck,
+      activeShipments: [{ ...committed, expectedDeliveryDate: committedDay }],
+      candidate: { ...along, expectedDeliveryDate: candidateDay },
+      now: new Date(now),
+    }) !== null;
+    const lastMinute = '2099-03-10T18:59:00.000Z';
+    expect(fits(later, day, lastMinute)).toBe(false);
+    expect(fits(day, later, lastMinute)).toBe(false);
+    // On the morning of the delivery day there is still time
+    expect(fits(day, day, '2099-03-10T01:00:00.000Z')).toBe(true);
   });
 
   test('a vehicle with no active trip is never a shared-load candidate', () => {

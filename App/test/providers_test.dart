@@ -83,6 +83,54 @@ void main() {
       expect(t.api.calls, contains('POST /shipments/s1/accept-bid'));
     });
 
+    test('a changed fare is refused and the new fare is loaded with the reason (FR-CO-7)', () async {
+      final t = await buildServices();
+      var fare = 90000.0;
+      t.api
+        ..on('GET /shipments/s1', (_, __) => shipmentJson(bids: [bidJson(fare: fare)]))
+        ..on('POST /shipments/s1/accept-bid',
+            (_, __) => throw const ApiException('BID_CHANGED', 'The bid was revised after you viewed it.', 409));
+      final cargo = t.services.cargo;
+      await cargo.open('s1');
+      fare = 95000;
+
+      expect(await cargo.acceptBid(cargo.selected!, 'b1', 90000), isFalse);
+      expect(cargo.selected!.bids.single.amount, 95000);
+      expect(cargo.error, 'The bid was revised after you viewed it.');
+    });
+
+    test('the refusal is still shown when the bids cannot be reloaded', () async {
+      final t = await buildServices();
+      t.api
+        ..on('GET /shipments/s1', (_, __) => shipmentJson(bids: [bidJson()]))
+        ..on('POST /shipments/s1/accept-bid', (_, __) => throw const ApiException('BID_EXPIRED', 'This bid expired.', 409));
+      final cargo = t.services.cargo;
+      await cargo.open('s1');
+      t.api.on('GET /shipments/s1', (_, __) => throw const ApiException('OFFLINE', 'No connection.', 0));
+
+      expect(await cargo.acceptBid(cargo.selected!, 'b1', 90000), isFalse);
+      expect(cargo.error, 'This bid expired.');
+      expect(cargo.errorCode, 'BID_EXPIRED');
+    });
+
+    test('publishing tells the owner only when nobody matches (FR-RM-6)', () async {
+      final t = await buildServices();
+      int? matched = 0;
+      t.api
+        ..on('GET /shipments', (_, __) => [shipmentJson()])
+        ..on('POST /shipments/s1/publish', (_, __) => {...shipmentJson(), 'matchedCarriers': matched});
+      final cargo = t.services.cargo;
+
+      expect(await cargo.publishDraft('s1'), isTrue);
+      expect(cargo.noVehicleMatches, isTrue);
+      matched = 3;
+      await cargo.publishDraft('s1');
+      expect(cargo.noVehicleMatches, isFalse);
+      matched = null; // matching could not run, so nothing is claimed
+      await cargo.publishDraft('s1');
+      expect(cargo.noVehicleMatches, isFalse);
+    });
+
     test('a refused action keeps the server message', () async {
       final t = await buildServices();
       t.api.on('POST /shipments/s1/confirm-delivery', (_, __) => throw const ApiException('INVALID_STATE', 'Not delivered yet.', 409));
@@ -132,14 +180,6 @@ void main() {
       expect(await t.services.driver.cancelTrip('changed my mind'), isFalse);
     });
 
-    test('an active trip starts location sharing; no trip stops it (FR-DR-12)', () async {
-      final t = await homeFor('IN_TRANSIT');
-      expect(t.location.started, ['t1']);
-      t.api.on('GET /driver/active-trip', (_, __) => null);
-      await t.services.driver.loadHome();
-      expect(t.location.stops, greaterThan(0));
-    });
-
     Future<dynamic> idleHome({required bool accepting}) async {
       final t = await buildServices();
       t.api
@@ -181,10 +221,10 @@ void main() {
       expect(t.availability.stops, greaterThan(0));
     });
 
-    test('an active trip ends Accepting bids sharing; the trip shares instead (FR-DR-12, FR-DR-19)', () async {
+    test('an active trip ends Accepting bids sharing (FR-DR-19)', () async {
       final t = await homeFor('IN_TRANSIT');
       expect(t.availability.starts, 0);
-      expect(t.location.started, ['t1']);
+      expect(t.availability.stops, greaterThan(0));
     });
 
     test('a status update made offline is queued and sent with its time (FR-DR-11)', () async {

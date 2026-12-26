@@ -18,6 +18,7 @@ String friendlyMessage(String raw, AppLocalizations l10n) {
       return l10n.translate('errorTimeout');
     case '':
     case 'HTTP_ERROR':
+    case 'Request failed.':
     case 'Internal Server Error':
     case 'Bad Request':
     case 'An unexpected error occurred':

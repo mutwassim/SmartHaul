@@ -5,7 +5,7 @@ const logger = require('../utils/logger');
 
 /**
  * 120-Second Tracking Interruption Watchdog Job
- * Requirement: FR-RT-8, FR-RT-8, FR-NC-7, Table 3.20
+ * Requirement: FR-RT-8, FR-NC-7, Table 3.20
  */
 let running = false;
 

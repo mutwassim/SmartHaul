@@ -9,7 +9,6 @@ const {
   provisionAdminSchema,
   verificationDecisionSchema,
   updateUserStatusSchema,
-  issueResetTokenSchema,
   resolveComplaintSchema,
   broadcastAnnouncementSchema,
 } = require('./admin.validation');
@@ -36,12 +35,6 @@ router.post(
 // User directory (FR-SV-11)
 router.get('/users', adminController.listUsers);
 
-// Password recovery: admin issues the reset token after confirming identity (FR-SV-4)
-router.post(
-  '/users/:id/reset-token',
-  validateRequest({ body: issueResetTokenSchema }),
-  adminController.issuePasswordResetToken
-);
 
 // Account suspension/reinstatement (FR-AD-5)
 router.post(
@@ -53,6 +46,8 @@ router.post(
 // Shipments directory & Exceptions monitoring (FR-AD-6, FR-AD-8)
 router.get('/shipments', adminController.listAllShipments);
 router.get('/shipments/exceptional', adminController.getExceptionalShipments);
+// Stored matching results (FR-RM-10)
+router.get('/shipments/:id/recommendations', adminController.getShipmentRecommendations);
 
 // Complaint & Dispute resolution (FR-AD-9, FR-AD-10, FR-AD-11)
 router.get('/complaints', adminController.listComplaints);

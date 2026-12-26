@@ -3,6 +3,7 @@ const multer = require('multer');
 const router = express.Router();
 const userController = require('./user.controller');
 const { authenticate } = require('../../middleware/auth.middleware');
+const { profileLimiter } = require('../../middleware/rateLimiter.middleware');
 const { validateRequest } = require('../../middleware/validate.middleware');
 const { LIMITS } = require('../../config/constants');
 const { updateProfileSchema, uploadDocumentSchema, savedLocationSchema } = require('./user.validation');
@@ -13,10 +14,10 @@ const upload = multer({
   limits: { fileSize: LIMITS.MAX_FILE_SIZE_BYTES },
 });
 
-router.use(authenticate);
+router.use(authenticate, require('../../middleware/verification.middleware').blockSuspendedWrites);
 
 router.get('/me', userController.getProfile);
-router.put('/me', validateRequest({ body: updateProfileSchema }), userController.updateProfile);
+router.put('/me', profileLimiter, validateRequest({ body: updateProfileSchema }), userController.updateProfile);
 
 router.post(
   '/me/documents',

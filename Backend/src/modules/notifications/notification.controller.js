@@ -1,5 +1,5 @@
 const prisma = require('../../config/db');
-const { registerDeviceToken, removeDeviceToken } = require('../../services/fcm.service');
+const { registerDeviceToken } = require('../../services/fcm.service');
 const { getPaginationParams, buildPaginationMeta } = require('../../utils/pagination');
 const { successResponse, errorResponse } = require('../../utils/response');
 
@@ -44,7 +44,7 @@ async function markNotificationAsRead(req, res, next) {
   try {
     const { id } = req.params;
 
-    const notif = await prisma.notification.updateMany({
+    await prisma.notification.updateMany({
       where: { id, recipientId: req.user.id },
       data: {
         isRead: true,

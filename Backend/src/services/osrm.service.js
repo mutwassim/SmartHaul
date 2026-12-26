@@ -44,7 +44,7 @@ function estimateRoadRoute(lat1, lon1, lat2, lon2) {
 
 /**
  * Retrieves driving route, road distance and duration from OSRM
- * Requirement: SI-2.1, SI-2.4 (5s timeout), SI-2.5 (no PII sent), FR-RT-5, FR-RT-5
+ * Requirement: SI-2.1, SI-2.4 (5s timeout), SI-2.5 (no PII sent), FR-RT-5
  */
 async function getRoute(pickupLat, pickupLng, dropoffLat, dropoffLng) {
   const url = `${env.OSRM_BASE_URL}/route/v1/driving/${pickupLng},${pickupLat};${dropoffLng},${dropoffLat}?overview=full&geometries=polyline`;

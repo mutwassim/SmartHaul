@@ -22,7 +22,7 @@ const threadInclude = { trip: true, bids: { where: { status: 'ACCEPTED' }, selec
 
 /**
  * Fetch messages for a shipment
- * Requirement: FR-NC-11, FR-NC-11, SEC-10
+ * Requirement: FR-NC-11, SEC-10
  */
 async function getShipmentMessages(req, res, next) {
   try {
@@ -74,7 +74,7 @@ async function getShipmentMessages(req, res, next) {
 
 /**
  * Send a message within a booked shipment thread
- * Requirement: FR-NC-11, FR-NC-11, FR-NC-12
+ * Requirement: FR-NC-11, FR-NC-12
  */
 async function sendShipmentMessage(req, res, next) {
   try {

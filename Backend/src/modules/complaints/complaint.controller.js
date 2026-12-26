@@ -4,7 +4,7 @@ const { uploadComplaintAttachment, generateSignedReadUrl, getAbsolutePath } = re
 const { dispatchNotification } = require('../../services/fcm.service');
 const { getPaginationParams, buildPaginationMeta } = require('../../utils/pagination');
 const { successResponse, errorResponse } = require('../../utils/response');
-const { nextReference } = require('../../utils/reference');
+const { withReference } = require('../../utils/reference');
 const { COMPLAINT_CATEGORIES, ROLES, LIMITS } = require('../../config/constants');
 
 const OPEN_STATUSES = ['PENDING', 'UNDER_REVIEW'];
@@ -13,7 +13,7 @@ async function removeFiles(keys) {
   for (const key of keys) {
     try {
       await fs.promises.unlink(getAbsolutePath(key));
-    } catch (e) {
+    } catch {
       // best effort: an orphaned file is harmless, a failed clean-up must not hide the real error
     }
   }
@@ -123,36 +123,38 @@ async function createComplaint(req, res, next) {
     }
 
     const year = new Date().getFullYear();
-    const referenceCode = await nextReference(prisma.complaint, 'referenceCode', `CMP-${year}-`, 4);
-
-    // Files are written first because their keys are stored on the record; they are removed again if the record is not saved
-    if (req.files && req.files.length > 0) {
-      for (const file of req.files) {
-        attachmentKeys.push(await uploadComplaintAttachment(file, referenceCode));
+    const reference = { field: 'referenceCode', prefix: `CMP-${year}-`, width: 4 };
+    const complaint = await withReference(prisma.complaint, reference, async (referenceCode) => {
+      await removeFiles(attachmentKeys.splice(0)); // left by an attempt whose number was taken
+      // Files are written first because their keys are stored on the record; they are removed again if the record is not saved
+      if (req.files && req.files.length > 0) {
+        for (const file of req.files) {
+          attachmentKeys.push(await uploadComplaintAttachment(file, referenceCode));
+        }
       }
-    }
 
-    const complaint = await prisma.$transaction(async (tx) => {
-      // The freeze is the lock: one open dispute per payment (C-39, BR-25)
-      if (isPaymentDispute) {
-        const frozen = await tx.paymentRecord.updateMany({
-          where: { id: shipment.paymentRecord.id, isFrozen: false },
-          data: { isFrozen: true },
+      return prisma.$transaction(async (tx) => {
+        // The freeze is the lock: one open dispute per payment (C-39, BR-25)
+        if (isPaymentDispute) {
+          const frozen = await tx.paymentRecord.updateMany({
+            where: { id: shipment.paymentRecord.id, isFrozen: false },
+            data: { isFrozen: true },
+          });
+          if (frozen.count !== 1) return null;
+        }
+
+        return tx.complaint.create({
+          data: {
+            referenceCode,
+            shipmentId,
+            submitterId: req.user.id,
+            counterpartyId,
+            category,
+            description,
+            attachmentKeys,
+            status: 'PENDING',
+          },
         });
-        if (frozen.count !== 1) return null;
-      }
-
-      return tx.complaint.create({
-        data: {
-          referenceCode,
-          shipmentId,
-          submitterId: req.user.id,
-          counterpartyId,
-          category,
-          description,
-          attachmentKeys,
-          status: 'PENDING',
-        },
       });
     });
 
@@ -177,7 +179,7 @@ async function createComplaint(req, res, next) {
         recipientId: admin.id,
         type: 'COMPLAINT_RECEIVED',
         title: 'New Complaint Filed',
-        message: `Complaint ${referenceCode} (${category}) filed for shipment ${shipment.shipmentNumber}.`,
+        message: `Complaint ${complaint.referenceCode} (${category}) filed for shipment ${shipment.shipmentNumber}.`,
         relatedShipmentId: shipmentId,
       });
     }

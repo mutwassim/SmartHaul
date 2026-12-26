@@ -1,11 +1,11 @@
 const { z } = require('zod');
-const { ROLES, PREFERRED_LANGUAGE } = require('../../config/constants');
+const { ROLES } = require('../../config/constants');
 
 // CNIC Format: XXXXX-XXXXXXX-X (13 digits with hyphens)
 const cnicRegex = /^[0-9]{5}-[0-9]{7}-[0-9]{1}$/;
 
 // Password Policy: min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char (SEC-1)
-const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
+const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_+\-=[\]{};':"\\|,.<>/?]).{8,}$/;
 
 /**
  * Password policy that names each condition the password fails, not only the whole rule (FR-SV-3, SEC-1).
@@ -16,7 +16,7 @@ const PASSWORD_CONDITIONS = [
   [(p) => /[A-Z]/.test(p), 'Password must contain an uppercase letter'],
   [(p) => /[a-z]/.test(p), 'Password must contain a lowercase letter'],
   [(p) => /\d/.test(p), 'Password must contain a number'],
-  [(p) => /[@$!%*?&#^()_+\-=\[\]{};':"\\|,.<>\/?]/.test(p), 'Password must contain a special character'],
+  [(p) => /[@$!%*?&#^()_+\-=[\]{};':"\\|,.<>/?]/.test(p), 'Password must contain a special character'],
 ];
 
 const passwordSchema = z.string().superRefine((p, ctx) => {
@@ -54,6 +54,7 @@ const emailSchema = z
   .transform((e) => e.toLowerCase());
 
 const registerSchema = z.object({
+  emailCode: z.string().regex(/^\d{6}$/).optional(),
   role: z.enum([ROLES.CARGO_OWNER, ROLES.DRIVER, ROLES.FLEET_OWNER], {
     errorMap: () => ({ message: 'Role must be CARGO_OWNER, DRIVER, or FLEET_OWNER. Admin registration is prohibited.' }),
   }),
@@ -71,6 +72,7 @@ const registerSchema = z.object({
 });
 
 const loginSchema = z.object({
+  emailCode: z.string().regex(/^\d{6}$/).optional(),
   identifier: z.string().min(1, 'Email or phone number is required').transform(normalizeIdentifier),
   password: z.string().min(1, 'Password is required'),
   role: z.enum([ROLES.CARGO_OWNER, ROLES.DRIVER, ROLES.FLEET_OWNER, ROLES.ADMIN]),
@@ -83,12 +85,19 @@ const passwordRecoveryRequestSchema = z.object({
   role: z.enum([ROLES.CARGO_OWNER, ROLES.DRIVER, ROLES.FLEET_OWNER, ROLES.ADMIN]),
 });
 
-const passwordResetSchema = z.object({
+/** Registration codes are only for the roles that can register themselves (FR-AD-1). */
+const registrationCodeSchema = z.object({
+  email: emailSchema,
+  role: z.enum([ROLES.CARGO_OWNER, ROLES.DRIVER, ROLES.FLEET_OWNER]),
+});
+
+const passwordResetSchema = passwordRecoveryRequestSchema.extend({
   token: z.string().min(1, 'Reset token is required'),
   newPassword: passwordSchema,
 });
 
 module.exports = {
+  registrationCodeSchema,
   registerSchema,
   loginSchema,
   passwordRecoveryRequestSchema,

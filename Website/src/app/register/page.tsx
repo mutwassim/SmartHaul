@@ -8,8 +8,10 @@ import { api, ApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { AuthShell, PasswordField, TextField, authStyles as s, fieldErrorsFrom } from '../../components/auth/AuthShell';
-import { ErrorBanner } from '../../components/ui/States';
+import { CodeRequest, EMAIL_CODE_COPY, EmailCodeField, useCooldown } from '../../components/auth/EmailCodeField';
+import { ErrorBanner, SuccessBanner } from '../../components/ui/States';
 import { friendlyError } from '../../utils/messages';
+import type { User as SessionUser } from '../../types';
 
 // Fleet owner self-registration. Administrators are provisioned, never registered.
 type Form = {
@@ -84,9 +86,10 @@ const COPY = {
 } as const;
 
 export default function RegisterPage() {
-  const { login } = useAuth();
+  const { startSession } = useAuth();
   const { language } = useLanguage();
   const c = COPY[language === 'UR' ? 'UR' : 'EN'];
+  const codeCopy = EMAIL_CODE_COPY[language === 'UR' ? 'UR' : 'EN'];
   const router = useRouter();
 
   const [form, setForm] = useState<Form>({
@@ -100,14 +103,57 @@ export default function RegisterPage() {
   });
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [codeError, setCodeError] = useState<string>();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [secondsLeft, startCooldown] = useCooldown();
   const [isLoading, setIsLoading] = useState(false);
 
   const set = (field: keyof Form) => (value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    // A code belongs to one address, so a changed address needs a new one
+    if (field === 'email' && codeSent) {
+      setCodeSent(false);
+      setCode('');
+      setCodeError(undefined);
+      setNotice(null);
+      startCooldown(0);
+    }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const requestCode = async () => {
+    const issued = await api.post<CodeRequest>('/auth/email-code', { email: form.email, role: 'FLEET_OWNER' });
+    setCode('');
+    setCodeSent(true);
+    setNotice(issued?.sent === false ? codeCopy.alreadySent : codeCopy.sent);
+    startCooldown(issued?.retryAfterSeconds ?? 60);
+  };
+
+  const submit = async (action: () => Promise<void>) => {
+    setError(null);
+    setCodeError(undefined);
+    setNotice(null);
+    setIsLoading(true);
+    try {
+      await action();
+    } catch (err) {
+      const perField = err instanceof ApiError ? fieldErrorsFrom(err.details) : {};
+      if (err instanceof ApiError && (err.code === 'INVALID_CODE' || perField.emailCode)) {
+        setCodeError(codeCopy.invalid);
+      } else if (Object.keys(perField).length) {
+        setFieldErrors(perField as Partial<Record<keyof Form, string>>);
+        setError(c.fixFields);
+      } else {
+        setError(friendlyError(err, c.failed));
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     // All seven fields were already required; only empty ones are checked here, the server checks the rest.
     const empty: Partial<Record<keyof Form, string>> = {};
@@ -120,28 +166,23 @@ export default function RegisterPage() {
       return;
     }
 
-    setError(null);
-    setIsLoading(true);
-    try {
-      await api.post('/auth/register', {
+    if (codeSent && code.length !== 6) {
+      setCodeError(codeCopy.invalid);
+      return;
+    }
+
+    return submit(async () => {
+      if (!codeSent) return requestCode();
+      const { user } = await api.post<{ user: SessionUser }>('/auth/register', {
+        emailCode: code,
         role: 'FLEET_OWNER',
         ...form,
         cnicNumber: form.cnicNumber || undefined,
-        preferredLanguage: 'EN',
+        preferredLanguage: language,
       });
-      await login(form.email, form.password, 'FLEET_OWNER');
+      startSession(user);
       router.push('/fleet/profile');
-    } catch (err) {
-      const perField = err instanceof ApiError ? fieldErrorsFrom(err.details) : {};
-      if (Object.keys(perField).length) {
-        setFieldErrors(perField as Partial<Record<keyof Form, string>>);
-        setError(c.fixFields);
-      } else {
-        setError(friendlyError(err, c.failed));
-      }
-    } finally {
-      setIsLoading(false);
-    }
+    });
   };
 
   const fe = fieldErrors;
@@ -154,8 +195,6 @@ export default function RegisterPage() {
       </div>
 
       <form className={s.form} onSubmit={handleSubmit} noValidate>
-        {error && <ErrorBanner title={c.errorTitle} message={error} />}
-
         <fieldset className={s.group} style={{ border: 0 }}>
           <legend className={s.groupTitle} style={{ marginBottom: 14 }}>{c.you}</legend>
           <TextField label={c.name} icon={User} value={form.name} onChange={set('name')} autoComplete="name" error={fe.name} />
@@ -177,9 +216,22 @@ export default function RegisterPage() {
           <PasswordField label={c.password} icon={Lock} value={form.password} onChange={set('password')} autoComplete="new-password" hint={c.passwordHint} showLabel={c.show} hideLabel={c.hide} error={fe.password} />
         </fieldset>
 
+        {/* Beside the button: the form is long, so a message at the top would be off screen */}
+        {error && <ErrorBanner title={c.errorTitle} message={error} />}
+        {notice && <SuccessBanner message={notice} />}
+        {codeSent && (
+          <EmailCodeField
+            value={code}
+            onChange={(v) => { setCode(v); setCodeError(undefined); }}
+            error={codeError}
+            secondsLeft={secondsLeft}
+            busy={isLoading}
+            onResend={() => submit(requestCode)}
+          />
+        )}
         <button type="submit" className={`btn btn-primary ${s.submit}`} disabled={isLoading} aria-busy={isLoading}>
           {isLoading ? <span className="spinner" aria-hidden="true" /> : <BadgeCheck size={20} aria-hidden="true" />}
-          <span>{isLoading ? c.busy : c.submit}</span>
+          <span>{isLoading ? c.busy : codeSent ? c.submit : codeCopy.send}</span>
         </button>
       </form>
 

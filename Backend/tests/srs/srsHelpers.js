@@ -30,20 +30,24 @@ async function register(role, tag, extra = {}) {
     body.cnicNumber = `${String(rnd()).padStart(5, '0').slice(0, 5)}-${rnd()}-${seq % 10}`;
   }
   if (role === 'CARGO_OWNER') body.businessName = `SRS Business ${seq}`;
-  const res = await request(app).post(`${API}/auth/register`).send(body);
+  const res = await require('../mailFixture').register(app, body);
   return { res, body, token: res.body?.data?.token, id: res.body?.data?.user?.id };
 }
 
-function uploadDoc(token, type = 'CNIC_FRONT') {
+function uploadDoc(token, type = 'CNIC_FRONT', expiryDate = type === 'DRIVING_LICENCE' ? '2099-01-01' : undefined) {
   return request(app)
     .post(`${API}/users/me/documents`)
     .set(auth(token))
     .field('documentType', type)
+    .field(expiryDate ? { expiryDate } : {})
     .attach('document', PNG, 'doc.png');
 }
 
 async function verify(user) {
-  await uploadDoc(user.token);
+  for (const type of ['CNIC_FRONT', 'CNIC_BACK', ...(user.body.role === 'DRIVER'
+    ? ['DRIVING_LICENCE', 'VEHICLE_REGISTRATION'] : ['BUSINESS_REGISTRATION'])]) {
+    expect((await uploadDoc(user.token, type)).status).toBe(201);
+  }
   const res = await request(app)
     .post(`${API}/admin/verification/${user.id}/decision`)
     .set(auth(ctx.adminToken))

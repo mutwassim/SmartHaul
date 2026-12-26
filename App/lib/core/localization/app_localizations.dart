@@ -28,22 +28,6 @@ class AppLocalizations {
     }
     return EnStrings.values[key] ?? key;
   }
-
-  // Common quick getters
-  String get appName => translate('appName');
-  String get tagline => translate('tagline');
-  String get selectLanguage => translate('selectLanguage');
-  String get selectRole => translate('selectRole');
-  String get cargoOwner => translate('cargoOwner');
-  String get truckDriver => translate('truckDriver');
-  String get continueBtn => translate('continueBtn');
-  String get continueUrdu => translate('continueUrdu');
-  String get securityTrustBadge => translate('securityTrustBadge');
-  String get navHome => translate('navHome');
-  String get navLoads => translate('navLoads');
-  String get navTracking => translate('navTracking');
-  String get navLedger => translate('navLedger');
-  String get navAccount => translate('navAccount');
 }
 
 class _AppLocalizationsDelegate

@@ -1,3 +1,4 @@
+const multer = require('multer');
 const prisma = require('../config/db');
 const logger = require('../utils/logger');
 const { errorResponse } = require('../utils/response');
@@ -11,7 +12,16 @@ async function errorHandler(err, req, res, next) {
   const statusCode = !isPrismaError && Number.isInteger(err.statusCode) ? err.statusCode : 500;
 
   // Client errors (4xx) are expected: no stack trace, no error-log row (REL-12 covers faults)
-  if (statusCode < 500 && err.code !== 'LIMIT_FILE_SIZE' && !(err instanceof SyntaxError)) {
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    return errorResponse(res, 'FILE_TOO_LARGE', 'Uploaded file exceeds the maximum 5MB size limit', 400);
+  }
+  if (err instanceof multer.MulterError) {
+    return errorResponse(res, 'UPLOAD_REJECTED', 'The upload has too many files or an unexpected field.', 400);
+  }
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return errorResponse(res, 'INVALID_JSON_PAYLOAD', 'Malformed JSON payload in request body', 400);
+  }
+  if (statusCode < 500) {
     return errorResponse(res, err.code || 'REQUEST_ERROR', err.message, statusCode);
   }
 
@@ -39,24 +49,14 @@ async function errorHandler(err, req, res, next) {
     logger.warn(`Could not persist error log entry: ${logError.message}`);
   }
 
-  // Handle Multer upload errors
-  if (err.code === 'LIMIT_FILE_SIZE') {
-    return errorResponse(res, 'FILE_TOO_LARGE', 'Uploaded file exceeds the maximum 5MB size limit', 400);
-  }
-
-  // Handle JSON parse errors
-  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
-    return errorResponse(res, 'INVALID_JSON_PAYLOAD', 'Malformed JSON payload in request body', 400);
-  }
-
-  // Handle generic / unexpected internal errors without exposing stack trace (SEC-16)
+  // Unexpected internal errors never expose the message or the stack trace (SEC-16)
   const errorCode = isPrismaError ? 'INTERNAL_SERVER_ERROR' : err.code || 'INTERNAL_SERVER_ERROR';
-  const clientMessage =
-    statusCode === 500
-      ? 'An unexpected error occurred. Please try again or contact support if the issue persists.'
-      : err.message;
-
-  return errorResponse(res, errorCode, clientMessage, statusCode);
+  return errorResponse(
+    res,
+    errorCode,
+    'An unexpected error occurred. Please try again or contact support if the issue persists.',
+    statusCode
+  );
 }
 
 module.exports = {

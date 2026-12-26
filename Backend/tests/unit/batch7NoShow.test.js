@@ -16,7 +16,7 @@ jest.mock('../../src/utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), e
 jest.mock('../../src/services/fcm.service', () => ({ dispatchNotification: jest.fn() }));
 jest.mock('../../src/services/audit.service', () => ({ logAdminAction: jest.fn() }));
 jest.mock('../../src/services/storage.service', () => ({ uploadComplaintAttachment: jest.fn(), generateSignedReadUrl: jest.fn(), getAbsolutePath: jest.fn() }));
-jest.mock('../../src/utils/reference', () => ({ nextReference: jest.fn().mockResolvedValue('CMP-2026-0001'), createWithReference: jest.fn() }));
+jest.mock('../../src/utils/reference', () => ({ withReference: (delegate, options, save) => save('CMP-2026-0001') }));
 jest.mock('../../src/modules/matching/matching.service', () => ({ computeRecommendationsForShipment: jest.fn(), recomputeForUsers: jest.fn(), isCargoCompatibleWithVehicle: jest.fn() }));
 
 const cargo = require('../../src/modules/cargo-owner/cargoOwner.controller');
@@ -119,7 +119,7 @@ describe('no-show (flagNoShow)', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body.data).toEqual({ penaltiesThisMonth: 1, accountSuspended: false });
     expect(mockPrisma.shipment.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: 's1', status: 'BOOKED' }, data: { status: 'PENDING' } });
-    expect(mockPrisma.paymentRecord.delete).toHaveBeenCalledWith({ where: { id: 'p1' } });
+    expect(mockPrisma.paymentRecord.delete).toHaveBeenCalledWith({ where: { id: 'p1', status: 'PENDING', amountReceived: 0, isFrozen: false } });
     expect(mockPrisma.bid.updateMany.mock.calls[0][0]).toMatchObject({ where: { shipmentId: 's1', status: 'ACCEPTED' }, data: { status: 'WITHDRAWN' } });
     expect(mockPrisma.vehicle.update).toHaveBeenCalled();
     expect(mockPrisma.trip.delete).toHaveBeenCalledWith({ where: { id: 't1' } });

@@ -280,7 +280,7 @@ async function getPaymentSummary(req, res, next) {
 
 /**
  * Export data to CSV format
- * Requirement: FR-AR-5, FR-AR-5
+ * Requirement: FR-AR-5
  */
 // Quote a CSV cell, double embedded quotes and neutralise spreadsheet formulas (CSV injection)
 function csvCell(value) {

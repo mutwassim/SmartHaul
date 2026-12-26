@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { Outfit, Noto_Nastaliq_Urdu } from 'next/font/google';
-import 'leaflet/dist/leaflet.css';
 import './globals.css';
 import { AuthProvider } from '../context/AuthContext';
 import { LanguageProvider } from '../context/LanguageContext';

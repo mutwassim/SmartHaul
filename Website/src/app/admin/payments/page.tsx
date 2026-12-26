@@ -1,5 +1,6 @@
 'use client';
 
+import { ShipmentRoute } from '../../../components/ui/ShipmentRoute';
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
@@ -145,6 +146,7 @@ export default function AdminPaymentsPage() {
             <dl className="facts">
               <div className="span-all">
                 <dt>{t('Route')}</dt>
+                <dd>{historyRecord.shipment && Number.isFinite(historyRecord.shipment.pickupLat) && <ShipmentRoute shipment={historyRecord.shipment} />}</dd>
                 <dd>{historyRecord.shipment?.pickupAddress} → {historyRecord.shipment?.dropoffAddress}</dd>
               </div>
               <div>

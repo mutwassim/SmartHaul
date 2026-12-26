@@ -64,7 +64,7 @@ async function revokeToken(token) {
 
   await prisma.revokedToken.upsert({
     where: { tokenHash: hashToken(token) },
-    update: {},
+    update: { revokedAt: new Date() }, // a logout also ends the grace period of a refreshed token
     create: { tokenHash: hashToken(token), expiresAt },
   });
 
@@ -72,15 +72,33 @@ async function revokeToken(token) {
   await prisma.revokedToken.deleteMany({ where: { expiresAt: { lt: new Date() } } });
 }
 
+/**
+ * Retires a token that was exchanged for a fresh one. It keeps working for a few seconds, so requests
+ * already on their way and other open tabs are not signed out by the exchange.
+ */
+async function retireToken(token) {
+  const { exp } = jwt.decode(token);
+  await prisma.revokedToken.upsert({
+    where: { tokenHash: hashToken(token) },
+    update: {}, // the first exchange or a logout already set the end
+    create: {
+      tokenHash: hashToken(token),
+      expiresAt: new Date(exp * 1000),
+      revokedAt: new Date(Date.now() + SECURITY.REFRESH_GRACE_MS),
+    },
+  });
+}
+
 async function isTokenRevoked(token) {
   const found = await prisma.revokedToken.findUnique({ where: { tokenHash: hashToken(token) } });
-  return Boolean(found);
+  return Boolean(found) && !(found.revokedAt > new Date());
 }
 
 module.exports = {
   generateToken,
   verifyToken,
   revokeToken,
+  retireToken,
   isTokenRevoked,
   hashToken,
 };

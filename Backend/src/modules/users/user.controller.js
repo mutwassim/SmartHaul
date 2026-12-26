@@ -1,4 +1,7 @@
+const bcrypt = require('bcryptjs');
 const prisma = require('../../config/db');
+const logger = require('../../utils/logger');
+const mail = require('../../services/email.service');
 const { logAuthEvent } = require('../../services/audit.service');
 const { uploadVerificationDocument, generateSignedReadUrl } = require('../../services/storage.service');
 const { successResponse, errorResponse } = require('../../utils/response');
@@ -64,6 +67,13 @@ async function updateProfile(req, res, next) {
   try {
     const { name, phone, email, businessName, businessAddress, serviceArea, preferredLanguage } = req.body;
 
+    const changingEmail = email && email !== req.user.email;
+    if (changingEmail || (phone && phone !== req.user.phone)) {
+      const account = await prisma.user.findUnique({ where: { id: req.user.id } });
+      if (!req.body.currentPassword || !await bcrypt.compare(req.body.currentPassword, account.passwordHash)) {
+        return errorResponse(res, 'REAUTH_REQUIRED', 'Confirm your current password to change contact details.', 403);
+      }
+    }
     // If phone is updated, check uniqueness within role (BR-1)
     if (phone && phone !== req.user.phone) {
       const existing = await prisma.user.findFirst({
@@ -75,13 +85,15 @@ async function updateProfile(req, res, next) {
     }
 
     // An email already used in this role is refused (FR-CO-1, BR-1)
-    if (email && email !== req.user.email) {
-      const taken = await prisma.user.findFirst({
-        where: { email, role: req.user.role, NOT: { id: req.user.id } },
-        select: { id: true },
-      });
-      if (taken) {
-        return errorResponse(res, 'EMAIL_ALREADY_EXISTS', 'Email address is already registered by another account in this role', 409);
+    if (changingEmail) {
+      const existing = await prisma.user.findFirst({ where: { email, role: req.user.role } });
+      if (existing) return errorResponse(res, 'EMAIL_ALREADY_EXISTS', 'Email already registered for this role.', 409);
+      const target = { ...req.user, email };
+      if (!req.body.emailCode) {
+        let issued;
+        try { issued = await mail.issue('Change email', target); }
+        catch { return errorResponse(res, 'EMAIL_UNAVAILABLE', 'Unable to send verification email.', 503); }
+        return errorResponse(res, 'EMAIL_CODE_REQUIRED', 'Enter the code sent to your new email, then save again.', 403, issued);
       }
     }
 
@@ -92,31 +104,46 @@ async function updateProfile(req, res, next) {
       req.user.accountStatus === ACCOUNT_STATUS.VERIFIED &&
       (req.user.role === ROLES.DRIVER || req.user.role === ROLES.FLEET_OWNER);
 
-    const updated = await prisma.user.update({
-      where: { id: req.user.id },
-      data: {
-        ...(needsReverification ? { accountStatus: ACCOUNT_STATUS.PENDING } : {}),
-        ...(name ? { name } : {}),
-        ...(phone ? { phone } : {}),
-        ...(email ? { email } : {}),
-        ...(businessName !== undefined ? { businessName } : {}),
-        ...(businessAddress !== undefined ? { businessAddress } : {}),
-        ...(serviceArea ? { serviceArea } : {}),
-        ...(preferredLanguage ? { preferredLanguage } : {}),
-      },
-      select: {
-        id: true,
-        role: true,
-        name: true,
-        phone: true,
-        email: true,
-        accountStatus: true,
-        businessName: true,
-        businessAddress: true,
-        serviceArea: true,
-        preferredLanguage: true,
-      },
+    // One transaction: a refused save gives the email code back, and a renamed carrier is never left
+    // Pending with approved documents
+    const updated = await prisma.$transaction(async (tx) => {
+      if (changingEmail && !await mail.consume(tx, 'Change email', { ...req.user, email }, req.body.emailCode)) return null;
+      if (needsReverification) {
+        await tx.verificationDocument.updateMany({
+          where: { userId: req.user.id, verificationStatus: 'APPROVED' },
+          data: { verificationStatus: 'PENDING', verifiedAt: null, verifiedByAdminId: null },
+        });
+      }
+      return tx.user.update({
+        where: { id: req.user.id },
+        data: {
+          ...(needsReverification ? { accountStatus: ACCOUNT_STATUS.PENDING } : {}),
+          ...(name ? { name } : {}),
+          ...(phone ? { phone } : {}),
+          ...(changingEmail ? { email, emailVerifiedAt: new Date() } : {}),
+          ...(businessName !== undefined ? { businessName } : {}),
+          ...(businessAddress !== undefined ? { businessAddress } : {}),
+          ...(serviceArea ? { serviceArea } : {}),
+          ...(preferredLanguage ? { preferredLanguage } : {}),
+        },
+        select: {
+          id: true,
+          role: true,
+          name: true,
+          phone: true,
+          email: true,
+          accountStatus: true,
+          businessName: true,
+          businessAddress: true,
+          serviceArea: true,
+          preferredLanguage: true,
+        },
+      });
     });
+    if (!updated) return errorResponse(res, 'INVALID_CODE', 'Invalid or expired email code.', 400);
+
+    if (changingEmail) mail.send(req.user.email, 'Email changed', 'Your SmartHaul email changed. Contact support if this was unexpected.')
+      .catch(() => logger.error('Email change notice failed'));
 
     // A new service area or a return to Pending changes the matched lists (FR-RM-4, FR-RM-11)
     if (needsReverification || serviceArea) await recomputeForUsers([req.user.id]);
@@ -131,6 +158,11 @@ async function updateProfile(req, res, next) {
 
     return successResponse(res, updated, 'Profile updated successfully');
   } catch (error) {
+    // Someone else took the email or phone between the check and the save: the index decides (BR-1)
+    if (error.code === 'P2002') {
+      const taken = (error.meta?.target || []).includes('email') ? 'email' : 'phone';
+      return errorResponse(res, `${taken.toUpperCase()}_ALREADY_EXISTS`, `This ${taken} is already registered for this role.`, 409);
+    }
     next(error);
   }
 }
@@ -152,6 +184,18 @@ async function uploadDocument(req, res, next) {
     if (stored >= MAX_DOCUMENTS_PER_USER) {
       return errorResponse(res, 'DOCUMENT_LIMIT_REACHED', `At most ${MAX_DOCUMENTS_PER_USER} documents can be stored per account.`, 409);
     }
+
+    // A verified user who replaces a document that is still valid keeps bidding on it until the new one
+    // is reviewed. Anything else a verified user uploads needs a fresh review first (FR-SV-12).
+    const verified = req.user.accountStatus === ACCOUNT_STATUS.VERIFIED;
+    const isRenewal = verified && (await prisma.verificationDocument.count({
+      where: {
+        userId: req.user.id,
+        documentType,
+        verificationStatus: 'APPROVED',
+        OR: [{ expiryDate: null }, { expiryDate: { gte: new Date() } }],
+      },
+    })) > 0;
 
     // Save to file storage
     const uploadResult = await uploadVerificationDocument(req.file, req.user.id, documentType);
@@ -179,13 +223,14 @@ async function uploadDocument(req, res, next) {
     });
 
     // A rejected user who uploads again re-enters the verification queue (FR-AD-4)
-    if (req.user.accountStatus === ACCOUNT_STATUS.REJECTED) {
+    if (req.user.accountStatus === ACCOUNT_STATUS.REJECTED || (verified && !isRenewal)) {
       await prisma.user.updateMany({
-        where: { id: req.user.id, accountStatus: ACCOUNT_STATUS.REJECTED },
+        where: { id: req.user.id, accountStatus: req.user.accountStatus },
         data: { accountStatus: ACCOUNT_STATUS.PENDING },
       });
     }
 
+    if (verified && !isRenewal) await recomputeForUsers([req.user.id]);
     return successResponse(
       res,
       {

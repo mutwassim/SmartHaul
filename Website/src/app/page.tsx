@@ -77,7 +77,7 @@ const COPY = {
     safetyText: 'Our team reviews documents before an account can bid, and every trip leaves a record both sides can see.',
     checks: [
       { title: 'CNIC and licence', text: 'Approved by an administrator before bidding is allowed.' },
-      { title: 'Documents kept safe', text: 'Stored encrypted and opened only through short-lived links.' },
+      { title: 'Documents kept safe', text: 'Opened through short-lived links for review.' },
       { title: 'Every stage logged', text: 'Pickup, loading, transit and delivery are time-stamped.' },
       { title: 'Problems are reviewed', text: 'Complaints go to an administrator who records a decision.' },
     ],

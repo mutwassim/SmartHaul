@@ -1,7 +1,7 @@
 const prisma = require('../../config/db');
 const { estimateRoadRoute } = require('../../services/osrm.service');
 const { successResponse, errorResponse } = require('../../utils/response');
-const { ROLES, SHIPMENT_STATUS } = require('../../config/constants');
+const { ROLES } = require('../../config/constants');
 
 /**
  * Get live tracking view for a shipment

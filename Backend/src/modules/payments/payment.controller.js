@@ -2,7 +2,8 @@ const prisma = require('../../config/db');
 const { dispatchNotification } = require('../../services/fcm.service');
 const { getPaginationParams, buildPaginationMeta } = require('../../utils/pagination');
 const { successResponse, errorResponse } = require('../../utils/response');
-const { nextReference } = require('../../utils/reference');
+const { withReference } = require('../../utils/reference');
+const { logAdminAction } = require('../../services/audit.service');
 const {
   ROLES,
   PAYMENT_STATUS,
@@ -181,7 +182,7 @@ async function updatePaymentStatus(req, res, next) {
     }
 
     // Check if payment dispute is currently open / frozen (BR-25, 10.0.E3)
-    if (record.isFrozen && !isAdmin) {
+    if (record.isFrozen) {
       return errorResponse(
         res,
         'PAYMENT_RECORD_FROZEN',
@@ -243,12 +244,16 @@ async function updatePaymentStatus(req, res, next) {
 
     // Conditional write: it succeeds only if nobody changed the record since it was read
     const done = await prisma.$transaction(async (tx) => {
+      // Cancellation and no-show take this row first too.
+      const open = await tx.$queryRaw`SELECT id FROM "Shipment" WHERE id = ${record.shipmentId} AND status <> 'CANCELLED' FOR UPDATE`;
+      if (!open.length) return false;
       const updated = await tx.paymentRecord.updateMany({
         where: {
           id,
           status: record.status,
           amountReceived: record.amountReceived,
-          ...(isAdmin ? {} : { isFrozen: false }),
+          isFrozen: false,
+          shipment: { status: { not: SHIPMENT_STATUS.CANCELLED } },
         },
         data: { status, amountReceived: newAmount },
       });
@@ -264,6 +269,11 @@ async function updatePaymentStatus(req, res, next) {
           note: note || null,
         },
       });
+      if (isAdmin) await logAdminAction({
+        adminId: req.user.id, action: 'PAYMENT_STATUS_CHANGED', targetType: 'PAYMENT_RECORD', targetId: id,
+        previousState: { status: record.status, amountReceived: record.amountReceived },
+        newState: { status, amountReceived: newAmount }, reason: note || null, ipAddress: req.ip,
+      }, tx);
       return true;
     });
 
@@ -317,11 +327,11 @@ async function raisePaymentDispute(req, res, next) {
     const counterpartyId = req.user.id === record.cargoOwnerId ? payeeId : record.cargoOwnerId;
 
     const year = new Date().getFullYear();
-    const referenceCode = await nextReference(prisma.complaint, 'referenceCode', `CMP-${year}-`, 4);
 
     // The freeze is the lock: only one request can move the record from unfrozen to frozen,
     // so a payment has at most one open dispute (C-39, BR-25).
-    const created = await prisma.$transaction(async (tx) => {
+    const reference = { field: 'referenceCode', prefix: `CMP-${year}-`, width: 4 };
+    const referenceCode = await withReference(prisma.complaint, reference, (code) => prisma.$transaction(async (tx) => {
       const frozen = await tx.paymentRecord.updateMany({
         where: { id, isFrozen: false },
         data: { isFrozen: true },
@@ -330,7 +340,7 @@ async function raisePaymentDispute(req, res, next) {
 
       await tx.complaint.create({
         data: {
-          referenceCode,
+          referenceCode: code,
           shipmentId: record.shipmentId,
           submitterId: req.user.id,
           counterpartyId,
@@ -339,10 +349,10 @@ async function raisePaymentDispute(req, res, next) {
           status: 'PENDING',
         },
       });
-      return true;
-    });
+      return code;
+    }));
 
-    if (!created) {
+    if (!referenceCode) {
       return errorResponse(
         res,
         'DISPUTE_ALREADY_OPEN',

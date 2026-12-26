@@ -40,7 +40,7 @@ class MyShipmentsScreen extends StatelessWidget {
     );
     final text = controller.text.trim();
     disposeLater([controller]);
-    return confirmed == true && text.isNotEmpty ? text : null;
+    return confirmed == true ? text : null;
   }
 
   List<Widget> _actions(BuildContext context, ShipmentModel s, CargoProvider cargo) {
@@ -51,7 +51,17 @@ class MyShipmentsScreen extends StatelessWidget {
     Widget mainButton(String key, VoidCallback onPressed) =>
         FilledButton(onPressed: cargo.isLoading ? null : onPressed, child: Text(l10n.translate(key)));
 
-    if (s.isDraft) return [mainButton('publishDraft', () => cargo.publishDraft(s.id))];
+    if (s.isDraft) {
+      return [
+        mainButton('publishDraft', () async {
+          final messenger = ScaffoldMessenger.of(context);
+          if (!await cargo.publishDraft(s.id)) return;
+          messenger.showSnackBar(SnackBar(
+            content: Text(l10n.translate(cargo.noVehicleMatches ? 'publishedNoMatch' : 'shipmentPublished')),
+          ));
+        }),
+      ];
+    }
     switch (s.status) {
       case ShipmentStatus.pending:
         return [
@@ -59,19 +69,19 @@ class MyShipmentsScreen extends StatelessWidget {
           button('cancelShipment', () async {
             final reason = await _ask(context, l10n.translate('cancelShipment'), l10n.translate('cancelReason'),
                 note: l10n.translate('cancelPendingConsequence'));
-            if (reason != null) await cargo.cancel(s.id, reason);
+            if (reason != null && reason.isNotEmpty) await cargo.cancel(s.id, reason);
           }),
         ];
       case ShipmentStatus.assigned:
         return [
           button('driverNoShow', () async {
             final reason = await _ask(context, l10n.translate('driverNoShow'), l10n.translate('noShowNote'));
-            await cargo.flagNoShow(s.id, reason: reason);
+            if (reason != null) await cargo.flagNoShow(s.id, reason: reason.isEmpty ? null : reason);
           }),
           button('cancelShipment', () async {
             final reason = await _ask(context, l10n.translate('cancelShipment'), l10n.translate('cancelReason'),
                 note: l10n.translate('cancelBookedConsequence'));
-            if (reason != null) await cargo.cancel(s.id, reason);
+            if (reason != null && reason.isNotEmpty) await cargo.cancel(s.id, reason);
           }),
         ];
       // Delivery confirmation, ratings, complaints and repeat bookings are scheduled for FYP 3

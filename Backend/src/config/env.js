@@ -26,4 +26,7 @@ if (!parsed.success) {
   throw new Error('Invalid environment configuration');
 }
 
+if (parsed.data.NODE_ENV === 'production' && Buffer.byteLength(parsed.data.JWT_SECRET) < 32) {
+  throw new Error('Use a random production JWT secret of at least 32 bytes');
+}
 module.exports = parsed.data;

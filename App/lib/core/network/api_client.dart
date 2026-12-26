@@ -84,19 +84,27 @@ class ApiClient {
         if (token != null) 'Authorization': 'Bearer $token',
       };
 
+  /// Lists the screens show whole. They are read 100 rows a request (the
+  /// server's maximum), and never in more than [_maxListPages] requests.
+  static const _wholeLists = ['/payments', '/notifications', '/shipments'];
+  static const _maxListPages = 50;
+
   Future<dynamic> _send(
     String method,
     String path, {
     Map<String, String>? query,
     Object? body,
   }) {
+    final whole = method == 'GET' && _wholeLists.contains(path) && query?['page'] == null;
+    if (whole) query = {'limit': '100', ...?query};
     final request = http.Request(method, _uri(path, query))
       ..headers.addAll(_headers(json: body != null));
     if (body != null) request.body = jsonEncode(body);
-    return _finish(() async => http.Response.fromStream(await _client.send(request)));
+    return _finish(() async => http.Response.fromStream(await _client.send(request)),
+        listPath: whole ? path : null, query: query);
   }
 
-  Future<dynamic> _finish(Future<http.Response> Function() call) async {
+  Future<dynamic> _finish(Future<http.Response> Function() call, {String? listPath, Map<String, String>? query}) async {
     final http.Response response;
     try {
       response = await call().timeout(AppConfig.requestTimeout);
@@ -110,6 +118,15 @@ class ApiClient {
 
     final decoded = _decode(response);
     if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (listPath != null && decoded is Map<String, dynamic> && decoded['pagination'] is Map) {
+        final pages = (decoded['pagination']['totalPages'] as num?)?.toInt() ?? 1;
+        final total = pages > _maxListPages ? _maxListPages : pages;
+        List<dynamic> items(dynamic data) => (listPath == '/notifications' ? data['notifications'] : data) as List<dynamic>;
+        for (var page = 2; page <= total; page++) {
+          final more = await get(listPath, query: {...?query, 'page': page.toString()});
+          items(decoded['data']).addAll(items(more));
+        }
+      }
       return decoded is Map<String, dynamic> && decoded.containsKey('data') ? decoded['data'] : decoded;
     }
 

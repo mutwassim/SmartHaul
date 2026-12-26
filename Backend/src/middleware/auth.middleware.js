@@ -1,7 +1,7 @@
 const prisma = require('../config/db');
 const { verifyToken, isTokenRevoked } = require('../utils/token');
 const { errorResponse } = require('../utils/response');
-const { ACCOUNT_STATUS } = require('../config/constants');
+const logger = require('../utils/logger');
 
 /**
  * Authentication Middleware
@@ -9,7 +9,10 @@ const { ACCOUNT_STATUS } = require('../config/constants');
  */
 async function authenticate(req, res, next) {
   try {
-    const authHeader = req.headers.authorization;
+    const cookie = req.headers['x-requested-with'] === 'SmartHaul'
+      ? req.headers.cookie?.split(/;\s*/).find(part => part.startsWith('sh_session='))?.slice('sh_session='.length)
+      : null;
+    const authHeader = req.headers.authorization || (cookie && 'Bearer ' + cookie);
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return errorResponse(res, 'AUTH_TOKEN_MISSING', 'Authentication token is required', 401);
     }
@@ -40,7 +43,7 @@ async function authenticate(req, res, next) {
         phone: true,
         email: true,
         accountStatus: true,
-        tokenVersion: true,
+        tokenVersion: true, emailVerifiedAt: true,
         serviceArea: true, // used by matching (FR-RM-4)
         preferredLanguage: true,
         driverFleetLink: {
@@ -56,6 +59,7 @@ async function authenticate(req, res, next) {
     }
 
     // A password reset or suspension ends every earlier session (SEC-4)
+    if (user.emailVerifiedAt === null) return errorResponse(res, "EMAIL_REQUIRED", "Verify your email at sign-in.", 401);
     if ((decoded.tv || 0) !== user.tokenVersion) {
       return errorResponse(res, 'AUTH_TOKEN_REVOKED', 'Session has been invalidated. Please log in again.', 401);
     }
@@ -65,6 +69,7 @@ async function authenticate(req, res, next) {
     req.token = token;
     next();
   } catch (error) {
+    logger.error(`Authentication check failed: ${error.message}`);
     return errorResponse(res, 'AUTH_INTERNAL_ERROR', 'Authentication failed', 500);
   }
 }

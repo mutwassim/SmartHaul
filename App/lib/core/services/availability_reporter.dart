@@ -4,7 +4,8 @@ import 'package:geolocator/geolocator.dart';
 
 import '../config/app_config.dart';
 import '../repositories/driver_repository.dart';
-import 'location_reporter.dart';
+
+enum LocationStartResult { started, serviceOff, permissionDenied }
 
 /// What DriverProvider needs from Accepting bids position sharing; tests supply a fake.
 abstract class AvailabilitySharing {

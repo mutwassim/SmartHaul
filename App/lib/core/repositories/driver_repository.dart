@@ -90,9 +90,6 @@ class DriverRepository {
   Future<void> syncOfflineStatuses(String tripId, List<Map<String, dynamic>> statusUpdates) =>
       _api.post('/driver/trips/$tripId/status/batch-sync', body: {'statusUpdates': statusUpdates});
 
-  Future<void> syncOfflinePositions(String tripId, List<Map<String, dynamic>> positions) =>
-      _api.post('/driver/trips/$tripId/positions/batch-sync', body: {'positions': positions});
-
   Future<void> uploadProofOfDelivery(String tripId, List<File> images, {String? note}) async {
     final files = [
       for (final image in images) await ApiClient.imagePart('podImages', image.path),
