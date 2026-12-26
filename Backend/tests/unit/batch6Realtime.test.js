@@ -41,7 +41,6 @@ const run = async (fn, req) => {
 const fakeWs = () => ({ readyState: 1, sent: [], send(m) { this.sent.push(JSON.parse(m)); } });
 const msg = (o) => JSON.stringify(o);
 const drv = { id: 'd1', role: 'DRIVER', name: 'Drv' };
-const owner = { id: 'o1', role: 'CARGO_OWNER', name: 'Own' };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -256,7 +255,7 @@ describe('C-53 verification queue', () => {
 describe('C-33 lists omit routePolyline', () => {
   test('the shipment list sources exclude it', () => {
     for (const f of ['modules/cargo-owner/cargoOwner.controller.js', 'modules/admin/admin.controller.js', 'modules/matching/matching.service.js']) {
-      expect(fs.readFileSync(path.join(__dirname, '../../src', f), 'utf8')).toMatch(/omit: \{ routePolyline: true \}/);
+      expect(fs.readFileSync(path.join(__dirname, '../../src', f), 'utf8')).toMatch(/omit: \{ routePolyline: true[ ,]/);
     }
   });
 });

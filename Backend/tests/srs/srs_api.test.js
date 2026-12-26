@@ -8,11 +8,11 @@
 // let the 5-failure account lockout (SEC-5) pass for the wrong reason, so they are bypassed here.
 jest.mock('../../src/middleware/rateLimiter.middleware', () => {
   const pass = (req, res, next) => next();
-  return { apiLimiter: pass, authLimiter: pass };
+  return { apiLimiter: pass, authLimiter: pass, registerLimiter: pass, mailLimiter: pass, profileLimiter: pass };
 });
 
 const {
-  ctx, app, prisma, request, PNG, API, auth, hoursAhead, register, uploadDoc, verify, giveVehicle, verifiedDriver,
+  ctx, app, prisma, request, PNG, API, auth, register, uploadDoc, giveVehicle, verifiedDriver,
   shipmentBody, newShipment, bid, accept, bookedJob, setStatus, deliver, confirm,
 } = require('./srsHelpers');
 

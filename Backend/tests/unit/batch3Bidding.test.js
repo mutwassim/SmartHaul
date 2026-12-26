@@ -1,6 +1,7 @@
 jest.setTimeout(30000);
 
 const mockPrisma = {
+  $queryRaw: jest.fn().mockResolvedValue([{ id: "s1" }]),
   shipment: { findUnique: jest.fn(), updateMany: jest.fn(), findFirst: jest.fn(), create: jest.fn() },
   bid: { findFirst: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
   vehicle: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
@@ -29,7 +30,7 @@ jest.mock('../../src/services/storage.service', () => ({
 
 const driverController = require('../../src/modules/driver/driver.controller');
 const cargoController = require('../../src/modules/cargo-owner/cargoOwner.controller');
-const { createWithReference, nextReference } = require('../../src/utils/reference');
+const { withReference, nextReference } = require('../../src/utils/reference');
 const { submitBidSchema } = require('../../src/modules/driver/driver.validation');
 const { acceptBidSchema } = require('../../src/modules/cargo-owner/cargoOwner.validation');
 const { computeRecommendationsForShipment } = require('../../src/modules/matching/matching.service');
@@ -55,6 +56,7 @@ const run = async (fn, req) => { const res = fakeRes(); const next = jest.fn(); 
 
 beforeEach(() => {
   jest.resetAllMocks();
+  mockPrisma.$queryRaw.mockResolvedValue([{ id: "s1" }]);
   mockPrisma.$transaction.mockImplementation(async (arg) => (typeof arg === 'function' ? arg(mockPrisma) : Promise.all(arg)));
   mockPrisma.shipment.findUnique.mockResolvedValue(shipment());
   mockPrisma.vehicle.findMany.mockResolvedValue([vehicle()]);
@@ -285,12 +287,12 @@ describe('publishShipment (C-32) and reference numbers (C-31)', () => {
         .mockRejectedValueOnce(Object.assign(new Error('dup'), { code: 'P2002', meta: { target: ['shipmentNumber'] } }))
         .mockImplementation(async ({ data }) => data),
     };
-    const out = await createWithReference(delegate, { field: 'shipmentNumber', prefix: 'SH-2026-', width: 5, data: { a: 1 } });
+    const out = await withReference(delegate, { field: 'shipmentNumber', prefix: 'SH-2026-', width: 5 }, (n) => delegate.create({ data: { shipmentNumber: n } }));
     expect(out.shipmentNumber).toBe('SH-2026-00011');
   });
 
   test('an unrelated unique violation is not swallowed', async () => {
     const delegate = { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockRejectedValue(Object.assign(new Error('x'), { code: 'P2002', meta: { target: ['other'] } })) };
-    await expect(createWithReference(delegate, { field: 'shipmentNumber', prefix: 'P-', width: 3, data: {} })).rejects.toThrow('x');
+    await expect(withReference(delegate, { field: 'shipmentNumber', prefix: 'P-', width: 3 }, (n) => delegate.create({ data: { shipmentNumber: n } }))).rejects.toThrow('x');
   });
 });

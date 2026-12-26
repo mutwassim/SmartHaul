@@ -35,10 +35,6 @@ export default function UsersManagementPage() {
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPhone, setAdminPhone] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
-  // Password reset token modal state (FR-SV-4)
-  const [resetUser, setResetUser] = useState<User | null>(null);
-  const [resetReason, setResetReason] = useState('');
-  const [resetToken, setResetToken] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -47,19 +43,7 @@ export default function UsersManagementPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [filtersReady, setFiltersReady] = useState(false);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setRoleFilter(params.get('role') || '');
-    setStatusFilter(params.get('status') || '');
-    setFiltersReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (filtersReady) fetchUsers();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtersReady, roleFilter, statusFilter]);
-
-  const fetchUsers = async () => {
+  const fetchUsers = React.useCallback(async () => {
     setLoadError(null);
     setIsLoading(true);
     try {
@@ -73,7 +57,24 @@ export default function UsersManagementPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [roleFilter, statusFilter]);
+
+  useEffect(() => {
+    const initial = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      setRoleFilter(params.get('role') || '');
+      setStatusFilter(params.get('status') || '');
+      setFiltersReady(true);
+    }, 0);
+    return () => window.clearTimeout(initial);
+  }, []);
+
+  useEffect(() => {
+    const initial = window.setTimeout(() => {
+      if (filtersReady) fetchUsers();
+    }, 0);
+    return () => window.clearTimeout(initial);
+  }, [filtersReady, fetchUsers]);
 
   const handleOpenStatusModal = (user: User) => {
     setSelectedUser(user);
@@ -102,25 +103,6 @@ export default function UsersManagementPage() {
       fetchUsers();
     } catch (err) {
       setFormError(friendlyError(err, 'Failed to update account status'));
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleIssueResetToken = async () => {
-    if (resetReason.trim().length < 3) {
-      setFormError('Record how the identity of the account owner was checked.');
-      return;
-    }
-    setIsProcessing(true);
-    setFormError(null);
-    try {
-      const res = await api.post<{ resetToken: string }>(`/admin/users/${resetUser?.id}/reset-token`, {
-        reason: resetReason,
-      });
-      setResetToken(res.resetToken);
-    } catch (err) {
-      setFormError(friendlyError(err, 'Failed to issue reset token'));
     } finally {
       setIsProcessing(false);
     }
@@ -207,17 +189,7 @@ export default function UsersManagementPage() {
             >
               {item.accountStatus === 'SUSPENDED' ? t('Reinstate') : t('Suspend')}
             </button>
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                setResetUser(item);
-                setResetReason('');
-                setResetToken(null);
-                setFormError(null);
-              }}
-            >
-              {t('Reset password')}
-            </button>
+
           </div>
         ),
     },
@@ -232,7 +204,7 @@ export default function UsersManagementPage() {
             {t('User account management')}
           </h1>
           <p className="page-sub">
-            {t('Suspend or reinstate accounts with a recorded reason, help people reset passwords, and add administrators.')}
+            {t('Suspend or reinstate accounts with a recorded reason, and add administrators.')}
           </p>
         </div>
 
@@ -305,7 +277,7 @@ export default function UsersManagementPage() {
               id="target-status"
               className="form-select"
               value={newStatus}
-              onChange={(e) => setNewStatus(e.target.value as any)}
+              onChange={(e) => setNewStatus(e.target.value as typeof newStatus)}
             >
               <option value="SUSPENDED">{t('Suspended (blocks bidding and trips)')}</option>
               <option value="VERIFIED">{t('Reinstated (verified or active)')}</option>
@@ -342,49 +314,6 @@ export default function UsersManagementPage() {
               {t('Confirm status change')}
             </button>
           </div>
-        </div>
-      </Modal>
-
-      {/* Password reset token (FR-SV-4) */}
-      <Modal
-        isOpen={resetUser !== null}
-        onClose={() => setResetUser(null)}
-        title={t('Reset password: {0}', [resetUser?.name || ''])}
-        maxWidth="500px"
-      >
-        <div className="form-stack">
-          {resetToken ? (
-            <>
-              <p>
-                {t('Give this single-use token to the account owner. It expires in 15 minutes and is not shown again.')}
-              </p>
-              <code style={{ padding: '16px', wordBreak: 'break-all', backgroundColor: 'var(--saffron-tint)', borderRadius: '16px', fontSize: '1.0625rem', fontWeight: 700 }}>
-                {resetToken}
-              </code>
-            </>
-          ) : (
-            <>
-              <label className="form-label" htmlFor="how-was-the-identity-of-the-acco">{t('How was the identity of the account owner checked? (recorded in the audit log)')}</label>
-              <textarea
-                id="how-was-the-identity-of-the-acco"
-                className="form-textarea"
-                rows={3}
-                value={resetReason}
-                onChange={(e) => setResetReason(e.target.value)}
-              />
-              {formError && (
-                <p className="field-error" role="alert">{t(formError)}</p>
-              )}
-              <div className="modal-actions">
-                <button type="button" className="btn btn-secondary" onClick={() => setResetUser(null)}>
-                  {t('Cancel')}
-                </button>
-                <button type="button" className="btn btn-primary" disabled={isProcessing} onClick={handleIssueResetToken}>
-                  {t('Issue token')}
-                </button>
-              </div>
-            </>
-          )}
         </div>
       </Modal>
 

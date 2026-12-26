@@ -11,6 +11,9 @@ class Validators {
   static bool isCnic(String value) => _cnic.hasMatch(value);
   static bool isEmail(String value) => _email.hasMatch(value);
 
+  /// The six digits of an emailed code.
+  static bool isEmailCode(String value) => RegExp(r'^\d{6}$').hasMatch(value.trim());
+
   /// Same rule as the server: 03XXXXXXXXX, 92XXXXXXXXXX, 00… or +… with 10 to 15 digits.
   static bool isPhone(String value) {
     var p = value.replaceAll(RegExp(r'[\s\-().]'), '');

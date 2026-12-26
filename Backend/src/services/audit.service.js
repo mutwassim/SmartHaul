@@ -14,9 +14,9 @@ async function logAdminAction({
   newState = null,
   reason = null,
   ipAddress = null,
-}) {
+}, client = prisma) {
   try {
-    const logEntry = await prisma.adminAuditLog.create({
+    const logEntry = await client.adminAuditLog.create({
       data: {
         adminId,
         action,
@@ -40,7 +40,7 @@ async function logAdminAction({
 
 /**
  * Records an authentication event
- * Requirement: FR-SV-13, FR-SV-13
+ * Requirement: FR-SV-13
  */
 async function logAuthEvent({
   userId = null,

@@ -20,6 +20,7 @@ import {
   MapPin,
   CreditCard,
   ClipboardList,
+  ListOrdered,
 } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
@@ -45,6 +46,7 @@ export const Sidebar: React.FC = () => {
     { label: t('dashboard'), href: '/admin', icon: LayoutDashboard },
     { label: t('verifications'), href: '/admin/verifications', icon: FileCheck },
     { label: t('shipments'), href: '/admin/shipments', icon: Package },
+    { label: t('matching'), href: '/admin/matching', icon: ListOrdered },
     { label: t('complaints'), href: '/admin/complaints', icon: AlertTriangle },
     { label: t('users'), href: '/admin/users', icon: Users },
     { label: t('audit_logs'), href: '/admin/audit-logs', icon: ScrollText },

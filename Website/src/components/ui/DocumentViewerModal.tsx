@@ -128,7 +128,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           </div>
           <div>
             <dt>{t('Uploaded')}</dt>
-            <dd>{new Date(document.createdAt).toLocaleDateString()}</dd>
+            <dd>{new Date((document as typeof document & { uploadedAt?: string }).uploadedAt ?? document.createdAt).toLocaleDateString()}</dd>
           </div>
         </dl>
       </div>

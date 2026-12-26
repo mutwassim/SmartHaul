@@ -37,6 +37,7 @@ async function main() {
 
     admin = await prisma.user.create({
       data: {
+        ...(process.env.NODE_ENV !== 'production' ? { emailVerifiedAt: new Date() } : {}),
         role: 'ADMIN',
         name: 'System Administrator',
         email: adminEmail,
@@ -67,6 +68,7 @@ async function main() {
 
     fleetOwner = await prisma.user.create({
       data: {
+        ...(process.env.NODE_ENV !== 'production' ? { emailVerifiedAt: new Date() } : {}),
         role: 'FLEET_OWNER',
         name: 'Tariq Mahmood',
         email: fleetEmail,
@@ -102,6 +104,7 @@ async function main() {
 
     driver = await prisma.user.create({
       data: {
+        ...(process.env.NODE_ENV !== 'production' ? { emailVerifiedAt: new Date() } : {}),
         role: 'DRIVER',
         name: 'Muhammad Aslam',
         email: driverEmail,
@@ -145,6 +148,7 @@ async function main() {
 
     shipper = await prisma.user.create({
       data: {
+        ...(process.env.NODE_ENV !== 'production' ? { emailVerifiedAt: new Date() } : {}),
         role: 'CARGO_OWNER',
         name: 'Bilal Siddiqui',
         email: shipperEmail,
@@ -174,9 +178,8 @@ async function main() {
     where: { registrationNumberHash: reg1Enc.hash },
   });
 
-  let vehicle1;
   if (!existingV1) {
-    vehicle1 = await prisma.vehicle.create({
+    await prisma.vehicle.create({
       data: {
         ownerId: fleetOwner.id,
         registrationNumberEncrypted: reg1Enc.encrypted,
@@ -192,8 +195,6 @@ async function main() {
       },
     });
     console.log('✅ Created Vehicle 1: Mazda Titan 3.5T');
-  } else {
-    vehicle1 = existingV1;
   }
 
   const reg2Enc = encryptAES('KHI-2023-8812');

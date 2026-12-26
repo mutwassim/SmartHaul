@@ -31,7 +31,7 @@ async function serveSignedFile(req, res, next) {
     }
 
     // Set cache headers
-    res.setHeader('Cache-Control', 'private, max-age=900');
+    res.setHeader('Cache-Control', 'private, no-store');
     return res.sendFile(filePath);
   } catch (error) {
     next(error);

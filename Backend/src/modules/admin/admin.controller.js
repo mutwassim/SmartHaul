@@ -1,8 +1,8 @@
 const bcrypt = require('bcryptjs');
-const crypto = require('crypto');
 const prisma = require('../../config/db');
+const { decrypt } = require('../../services/encryption.service');
+const { today } = require('../../utils/deliveryDate');
 const { logAdminAction } = require('../../services/audit.service');
-const { hashToken } = require('../../utils/token');
 const { generateSignedReadUrl } = require('../../services/storage.service');
 const { dispatchNotification } = require('../../services/fcm.service');
 const { recomputeForUsers } = require('../matching/matching.service');
@@ -90,11 +90,16 @@ async function getVerificationQueue(req, res, next) {
     const { page, limit, skip } = getPaginationParams(req.query);
     const pendingUsers = await prisma.user.findMany({
       where: {
-        accountStatus: ACCOUNT_STATUS.PENDING,
         role: { in: [ROLES.DRIVER, ROLES.FLEET_OWNER] },
+        OR: [
+          { accountStatus: ACCOUNT_STATUS.PENDING },
+          // A verified user who sent a replacement document, such as a renewed licence
+          { accountStatus: ACCOUNT_STATUS.VERIFIED, documents: { some: { verificationStatus: 'PENDING' } } },
+        ],
       },
       select: {
         id: true,
+        accountStatus: true,
         name: true,
         role: true,
         phone: true,
@@ -107,19 +112,13 @@ async function getVerificationQueue(req, res, next) {
     });
 
     // Submission time is the last document upload, not the registration time (C-53).
-    // Show applicants who have uploaded documents first, newest submission at the top.
     const withSubmission = pendingUsers.map((u) => ({
       ...u,
       submittedAt: u.documents.length
         ? new Date(Math.max(...u.documents.map((d) => d.createdAt.getTime())))
         : u.createdAt,
     }));
-    withSubmission.sort((a, b) => {
-      const aHasDocs = a.documents.length > 0 ? 1 : 0;
-      const bHasDocs = b.documents.length > 0 ? 1 : 0;
-      if (bHasDocs !== aHasDocs) return bHasDocs - aHasDocs;
-      return b.submittedAt - a.submittedAt;
-    });
+    withSubmission.sort((a, b) => a.submittedAt - b.submittedAt || a.id.localeCompare(b.id));
 
     const now = new Date();
     const queue = withSubmission.slice(skip, skip + limit).map((u) => {
@@ -128,6 +127,7 @@ async function getVerificationQueue(req, res, next) {
         id: u.id,
         name: u.name,
         role: u.role,
+        accountStatus: u.accountStatus,
         phone: u.phone,
         email: u.email,
         submittedAt: u.submittedAt,
@@ -185,6 +185,7 @@ async function getUserVerificationDocuments(req, res, next) {
           phone: user.phone,
           email: user.email,
           businessName: user.businessName,
+          cnicNumber: user.cnicEncrypted ? decrypt(user.cnicEncrypted, user.cnicIv, user.cnicTag) : null,
           accountStatus: user.accountStatus,
         },
         documents: docsWithSignedUrls,
@@ -218,15 +219,16 @@ async function processVerificationDecision(req, res, next) {
       return errorResponse(res, 'ROLE_NOT_VERIFIABLE', 'Only driver and fleet owner accounts are verified.', 400);
     }
 
-    // A decision is only valid on a request that is waiting for one
-    if (user.accountStatus !== ACCOUNT_STATUS.PENDING) {
-      return errorResponse(
-        res,
-        'NOT_PENDING_VERIFICATION',
-        `This account is ${user.accountStatus} and has no pending verification request.`,
-        409
-      );
-    }
+    // A decision is only valid on a request that is waiting for one. A verified user waits only
+    // while a replacement document is unreviewed (checked below).
+    const notPending = () => errorResponse(
+      res,
+      'NOT_PENDING_VERIFICATION',
+      `This account is ${user.accountStatus} and has no pending verification request.`,
+      409
+    );
+    const isRenewal = user.accountStatus === ACCOUNT_STATUS.VERIFIED;
+    if (user.accountStatus !== ACCOUNT_STATUS.PENDING && !isRenewal) return notPending();
 
     if (decision === 'REJECTED' && !rejectionReason) {
       return errorResponse(
@@ -237,24 +239,51 @@ async function processVerificationDecision(req, res, next) {
       );
     }
 
-    const pendingDocs = await prisma.verificationDocument.count({
-      where: { userId, verificationStatus: 'PENDING' },
+    const documents = await prisma.verificationDocument.findMany({
+      where: { userId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, documentType: true, expiryDate: true, verificationStatus: true },
     });
-    if (pendingDocs === 0) {
+    const pending = documents.filter(d => d.verificationStatus === 'PENDING');
+    if (!pending.length) {
+      if (isRenewal) return notPending();
       return errorResponse(res, 'NO_DOCUMENTS_TO_REVIEW', 'The user has no submitted documents to review.', 409);
     }
 
-    const newStatus = decision === 'APPROVED' ? ACCOUNT_STATUS.VERIFIED : ACCOUNT_STATUS.REJECTED;
+    // Newest first, so the first document of a type that was not rejected is the one in force
+    const current = new Map();
+    for (const doc of documents) {
+      if (doc.verificationStatus !== 'REJECTED' && !current.has(doc.documentType)) current.set(doc.documentType, doc);
+    }
+
+    if (decision === 'APPROVED') {
+      const required = ['CNIC_FRONT', 'CNIC_BACK', ...(user.role === ROLES.DRIVER
+        ? ['DRIVING_LICENCE', 'VEHICLE_REGISTRATION'] : ['BUSINESS_REGISTRATION'])];
+      const missing = required.filter(type => {
+        const doc = current.get(type);
+        return !doc || (doc.expiryDate && doc.expiryDate < new Date());
+      });
+      if (missing.length) return errorResponse(res, 'INCOMPLETE_DOCUMENTS', 'Missing or expired: ' + missing.join(', '), 409);
+    }
+
+    // A rejected replacement leaves the verified account on the document approved before
+    const newStatus = decision === 'APPROVED' || isRenewal ? ACCOUNT_STATUS.VERIFIED : ACCOUNT_STATUS.REJECTED;
+    const inForce = new Set([...current.values()].map((d) => d.id));
+    const decidedIds = decision === 'APPROVED' ? pending.filter((d) => inForce.has(d.id)).map((d) => d.id) : pending.map((d) => d.id);
+    // Older copies are retired on approval. Left approved, an old licence would expire and send the
+    // account back to Pending although its replacement is valid.
+    const replacedIds = decision === 'APPROVED'
+      ? documents.filter((d) => d.verificationStatus !== 'REJECTED' && !inForce.has(d.id)).map((d) => d.id)
+      : [];
 
     // Compare-and-set: two administrators deciding at once cannot both succeed
     const decided = await prisma.$transaction(async (tx) => {
       const moved = await tx.user.updateMany({
-        where: { id: userId, accountStatus: ACCOUNT_STATUS.PENDING },
+        where: { id: userId, accountStatus: user.accountStatus },
         data: { accountStatus: newStatus },
       });
       if (moved.count === 0) return false;
-      await tx.verificationDocument.updateMany({
-        where: { userId, verificationStatus: 'PENDING' },
+      const reviewed = await tx.verificationDocument.updateMany({
+        where: { userId, id: { in: decidedIds }, verificationStatus: 'PENDING' },
         data: {
           verificationStatus: decision,
           rejectionReason: decision === 'REJECTED' ? rejectionReason : null,
@@ -262,6 +291,24 @@ async function processVerificationDecision(req, res, next) {
           verifiedAt: new Date(),
         },
       });
+      // A renewal does not change the account status, so its documents decide which administrator was first
+      if (isRenewal && decidedIds.length && reviewed.count === 0) return false;
+      if (replacedIds.length) {
+        await tx.verificationDocument.updateMany({
+          where: { userId, id: { in: replacedIds } },
+          data: { verificationStatus: 'REJECTED', rejectionReason: 'Replaced by a newer document', verifiedByAdminId: req.user.id, verifiedAt: new Date() },
+        });
+      }
+      await logAdminAction({
+        adminId: req.user.id,
+        action: decision === 'APPROVED' ? 'APPROVE_VERIFICATION' : 'REJECT_VERIFICATION',
+        targetType: 'USER',
+        targetId: userId,
+        previousState: { accountStatus: user.accountStatus },
+        newState: { accountStatus: newStatus },
+        reason: rejectionReason || 'Documents verified and approved',
+        ipAddress: req.ip,
+      }, tx);
       return true;
     });
     if (!decided) {
@@ -270,28 +317,22 @@ async function processVerificationDecision(req, res, next) {
 
     await recomputeForUsers([userId]); // verification changes who is eligible (FR-RM-11)
 
-    // Record immutable admin audit log (BR-28, SEC-15)
-    await logAdminAction({
-      adminId: req.user.id,
-      action: decision === 'APPROVED' ? 'APPROVE_VERIFICATION' : 'REJECT_VERIFICATION',
-      targetType: 'USER',
-      targetId: userId,
-      previousState: { accountStatus: user.accountStatus },
-      newState: { accountStatus: newStatus },
-      reason: rejectionReason || 'Documents verified and approved',
-      ipAddress: req.ip,
-    });
-
     // Notify user of verification outcome (FR-NC-2)
     const noticeMessage =
-      decision === 'APPROVED'
+      isRenewal
+        ? decision === 'APPROVED'
+          ? 'Your new document was approved. Your account stays verified.'
+          : `Your new document was not accepted: ${rejectionReason}. Your account stays verified on the earlier document. Please upload a corrected one before it expires.`
+        : decision === 'APPROVED'
         ? 'Congratulations! Your account has been verified. You can now bid and participate on SmartHaul.'
         : `Verification unsuccessful: ${rejectionReason}. Please update your documents and resubmit.`;
 
     await dispatchNotification({
       recipientId: userId,
       type: 'VERIFICATION_OUTCOME',
-      title: decision === 'APPROVED' ? 'Account Verified' : 'Verification Rejected',
+      title: isRenewal
+        ? decision === 'APPROVED' ? 'Document Approved' : 'Document Rejected'
+        : decision === 'APPROVED' ? 'Account Verified' : 'Verification Rejected',
       message: noticeMessage,
     });
 
@@ -355,6 +396,16 @@ async function updateUserAccountStatus(req, res, next) {
           data: { status: BID_STATUS.WITHDRAWN },
         });
       }
+      await logAdminAction({
+        adminId: req.user.id,
+        action: status === ACCOUNT_STATUS.SUSPENDED ? 'SUSPEND_ACCOUNT' : 'REINSTATE_ACCOUNT',
+        targetType: 'USER',
+        targetId: userId,
+        previousState: { accountStatus: user.accountStatus },
+        newState: { accountStatus: targetStatus },
+        reason,
+        ipAddress: req.ip,
+      }, tx);
       return tx.user.update({
         where: { id: userId },
         data: {
@@ -367,18 +418,6 @@ async function updateUserAccountStatus(req, res, next) {
     });
 
     await recomputeForUsers([userId]); // suspension and reinstatement change who is eligible (FR-RM-11)
-
-    // Immutable audit log
-    await logAdminAction({
-      adminId: req.user.id,
-      action: status === ACCOUNT_STATUS.SUSPENDED ? 'SUSPEND_ACCOUNT' : 'REINSTATE_ACCOUNT',
-      targetType: 'USER',
-      targetId: userId,
-      previousState: { accountStatus: user.accountStatus },
-      newState: { accountStatus: targetStatus },
-      reason,
-      ipAddress: req.ip,
-    });
 
     // Notify user
     await dispatchNotification({
@@ -394,49 +433,6 @@ async function updateUserAccountStatus(req, res, next) {
   }
 }
 
-/**
- * Issue a one-time password reset token for a user who requested recovery.
- * Replaces returning the token to the requester (no SMS/email channel exists). Admin gives it to the verified owner.
- * Requirement: FR-SV-4, SEC-1
- */
-async function issuePasswordResetToken(req, res, next) {
-  try {
-    const { id: userId } = req.params;
-
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      return errorResponse(res, 'USER_NOT_FOUND', 'User not found', 404);
-    }
-
-    if (user.role === ROLES.ADMIN) {
-      return errorResponse(res, 'CANNOT_RESET_ADMIN', 'Administrator passwords cannot be reset via this endpoint', 400);
-    }
-
-    const resetToken = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 min expiry
-
-    // Only the hash is stored; earlier unused tokens for this user stop working
-    await prisma.$transaction([
-      prisma.passwordResetToken.updateMany({ where: { userId, isUsed: false }, data: { isUsed: true } }),
-      prisma.passwordResetToken.create({
-        data: { userId, token: hashToken(resetToken), expiresAt },
-      }),
-    ]);
-
-    await logAdminAction({
-      adminId: req.user.id,
-      action: 'ISSUE_PASSWORD_RESET_TOKEN',
-      targetType: 'USER',
-      targetId: userId,
-      reason: req.body.reason,
-      ipAddress: req.ip,
-    });
-
-    return successResponse(res, { resetToken, expiresAt }, 'Password reset token issued. Give it to the account owner.');
-  } catch (error) {
-    next(error);
-  }
-}
 
 /**
  * List platform users with role, status and search filters
@@ -594,7 +590,7 @@ async function getExceptionalShipments(req, res, next) {
     const shipments = await prisma.shipment.findMany({
       where: {
         OR: [
-          { status: { in: ACTIVE_SHIPMENT_STATUSES }, expectedDeliveryDate: { lt: now } },
+          { status: { in: ACTIVE_SHIPMENT_STATUSES }, expectedDeliveryDate: { lt: today() } },
           { status: SHIPMENT_STATUS.CANCELLED, updatedAt: { gte: since } },
           { complaints: { some: { status: { in: OPEN_COMPLAINT_STATUSES } } } },
           { paymentRecord: { isFrozen: true } },
@@ -618,7 +614,7 @@ async function getExceptionalShipments(req, res, next) {
 
     const withReasons = shipments.map((s) => {
       const reasons = [];
-      if (ACTIVE_SHIPMENT_STATUSES.includes(s.status) && s.expectedDeliveryDate < now) reasons.push('DELAYED');
+      if (ACTIVE_SHIPMENT_STATUSES.includes(s.status) && s.expectedDeliveryDate < today()) reasons.push('DELAYED');
       if (s.status === SHIPMENT_STATUS.CANCELLED) reasons.push('CANCELLED');
       if (s.complaints.some((c) => c.category !== COMPLAINT_CATEGORIES.PAYMENT_DISPUTE)) reasons.push('OPEN_COMPLAINT');
       if (s.complaints.some((c) => c.category === COMPLAINT_CATEGORIES.PAYMENT_DISPUTE) || (s.paymentRecord && s.paymentRecord.isFrozen)) {
@@ -689,7 +685,7 @@ async function listComplaints(req, res, next) {
 
 /**
  * Resolve complaint & payment dispute
- * Requirement: FR-AD-10, FR-AD-10, FR-AD-11, BR-23, BR-25, BR-28
+ * Requirement: FR-AD-10, FR-AD-11, BR-23, BR-25, BR-28
  */
 async function resolveComplaint(req, res, next) {
   try {
@@ -1065,13 +1061,55 @@ async function listAllShipments(req, res, next) {
   }
 }
 
+/**
+ * Stored matching result of one shipment, best first: who was recommended, the score and why
+ * Requirement: FR-RM-10
+ */
+async function getShipmentRecommendations(req, res, next) {
+  try {
+    const shipment = await prisma.shipment.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, shipmentNumber: true },
+    });
+    if (!shipment) return errorResponse(res, 'SHIPMENT_NOT_FOUND', 'Shipment not found', 404);
+
+    const rows = await prisma.recommendationLog.findMany({
+      where: { shipmentId: shipment.id },
+      orderBy: { matchScore: 'desc' },
+    });
+    const people = await prisma.user.findMany({
+      where: { id: { in: rows.map((row) => row.candidateId) } },
+      select: { id: true, name: true, role: true, businessName: true },
+    });
+    const personById = new Map(people.map((person) => [person.id, person]));
+
+    return successResponse(
+      res,
+      {
+        shipment,
+        recommendations: rows.map((row) => ({
+          id: row.id,
+          candidate: personById.get(row.candidateId) || null,
+          matchType: row.isSharedLoad ? 'SHARED_LOAD' : row.isReturnLoad ? 'RETURN_LOAD' : 'ELIGIBLE',
+          score: row.matchScore,
+          reasons: row.matchReasons,
+          computedAt: row.computedAt,
+        })),
+      },
+      'Recommendations retrieved'
+    );
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
+  getShipmentRecommendations,
   provisionAdmin,
   getVerificationQueue,
   getUserVerificationDocuments,
   processVerificationDecision,
   updateUserAccountStatus,
-  issuePasswordResetToken,
   listUsers,
   listAllShipments,
   getExceptionalShipments,

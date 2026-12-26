@@ -40,7 +40,6 @@ class AuthProvider extends AsyncNotifier {
   void Function()? onSignedOut;
 
   UserRole get role => user?.role ?? selectedRole;
-  /// Session token, for the live tracking connection.
   String? get token => _api.token;
   bool get isSignedIn => status == AuthStatus.signedIn;
 
@@ -77,6 +76,17 @@ class AuthProvider extends AsyncNotifier {
         user = await _auth.updateProfile(changes);
       });
 
+  /// Emails a code to the new address. The server answers a change without a code
+  /// by sending one, so that answer is the success here (FR-CO-1).
+  Future<bool> requestEmailChangeCode(String email, String password) => run(() async {
+        try {
+          user = await _auth.updateProfile({'email': email.trim(), 'currentPassword': password});
+        } on ApiException catch (exception) {
+          if (exception.code != 'EMAIL_CODE_REQUIRED') rethrow;
+          codeWaitSeconds = AuthRepository.codeWait(exception.details);
+        }
+      });
+
   /// Re-fetches the signed-in user so server-side changes (such as admin
   /// verification approval) take effect without restarting the app.
   Future<void> refreshProfile() async {
@@ -89,17 +99,32 @@ class AuthProvider extends AsyncNotifier {
     }
   }
 
-  Future<bool> login(String identifier, String password) => run(() async {
-        final session = await _auth.login(
-          identifier: identifier.trim(),
-          password: password,
-          role: selectedRole,
-          deviceToken: _push?.token,
-        );
+  /// Seconds until another email code can be sent, from the last request.
+  int codeWaitSeconds = AuthRepository.defaultCodeWait;
+
+  Future<bool> requestCode(String email) => run(() async {
+        codeWaitSeconds = await _auth.requestCode(email, selectedRole);
+      });
+
+  Future<bool> login(String identifier, String password, [String? emailCode]) => run(() async {
+        final AuthSession session;
+        try {
+          session = await _auth.login(
+            identifier: identifier.trim(),
+            emailCode: emailCode,
+            password: password,
+            role: selectedRole,
+            deviceToken: _push?.token,
+          );
+        } on ApiException catch (exception) {
+          if (exception.code == 'EMAIL_CODE_REQUIRED') codeWaitSeconds = AuthRepository.codeWait(exception.details);
+          rethrow;
+        }
         await _start(session);
       });
 
   Future<bool> register({
+    String? emailCode,
     required String name,
     required String phone,
     required String email,
@@ -111,6 +136,7 @@ class AuthProvider extends AsyncNotifier {
   }) =>
       run(() async {
         final session = await _auth.register(
+          emailCode: emailCode,
           role: selectedRole,
           name: name.trim(),
           phone: phone.trim(),
@@ -125,18 +151,41 @@ class AuthProvider extends AsyncNotifier {
       });
 
   Future<bool> requestRecovery(String identifier) =>
-      run(() => _auth.requestPasswordRecovery(identifier.trim(), selectedRole));
+      run(() async {
+        codeWaitSeconds = await _auth.requestPasswordRecovery(identifier.trim(), selectedRole);
+      });
 
-  Future<bool> resetPassword(String token, String newPassword) =>
-      run(() => _auth.resetPassword(token.trim(), newPassword));
+  Future<bool> resetPassword(String token, String newPassword, String identifier) =>
+      run(() => _auth.resetPassword(token.trim(), newPassword, identifier.trim(), selectedRole));
 
   Future<void> logout() async {
     try {
-      await _auth.logout();
+      await _auth.logout(_push?.token);
     } on ApiException {
       // The session ends on this device either way.
     }
     await _end();
+  }
+
+  DateTime _lastRefresh = DateTime.now();
+
+  Future<void> recordActivity() async {
+    final previous = _api.token;
+    final activeUser = user;
+    if (!isSignedIn || previous == null || activeUser == null ||
+        DateTime.now().difference(_lastRefresh) < const Duration(minutes: 5)) {
+      return;
+    }
+    _lastRefresh = DateTime.now();
+    try {
+      final response = await _api.post('/auth/refresh');
+      if (_api.token != previous || !isSignedIn) return;
+      final refreshed = response['token'] as String;
+      _api.token = refreshed;
+      await _store.saveSession(refreshed, activeUser.role.name);
+    } on ApiException {
+      // The API client handles revocation. Keep the valid token on transient failures.
+    }
   }
 
   Future<void> _start(AuthSession session) async {

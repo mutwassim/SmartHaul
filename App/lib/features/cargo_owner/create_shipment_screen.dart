@@ -37,8 +37,10 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
   VehicleSpec _vehicle = FreightCatalog.vehicles[2];
   String? _cargo;
   DateTime? _deliveryDate;
+  bool _checkDate = false;
 
   /// Pickup taken from the phone's position, the map or a previous place instead of the city's centre (FR-CO-2).
+  bool _pickupFromMap = false;
   double? _gpsLat;
   double? _gpsLng;
 
@@ -158,6 +160,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
         }
       }
       if (pickup) {
+        _pickupFromMap = true;
         _gpsLat = picked.lat;
         _gpsLng = picked.lng;
       } else {
@@ -187,6 +190,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
       final geocoded = await ReverseGeocoder.lookup(position.latitude, position.longitude);
       if (!mounted) return;
       setState(() {
+        _pickupFromMap = false;
         _gpsLat = position.latitude;
         _gpsLng = position.longitude;
         if (geocoded != null) {
@@ -221,6 +225,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
 
   Future<void> _submit({required bool publish}) async {
     final l10n = AppLocalizations.of(context);
+    setState(() => _checkDate = true);
     if (!_formKey.currentState!.validate()) return;
     if (_deliveryDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.translate('chooseDeliveryDate'))));
@@ -230,7 +235,11 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final ok = await cargo.create(_build(), publish: publish);
     if (!mounted || !ok) return;
-    messenger.showSnackBar(SnackBar(content: Text(l10n.translate(publish ? 'shipmentPublished' : 'draftSaved'))));
+    messenger.showSnackBar(SnackBar(content: Text(l10n.translate(!publish
+        ? 'draftSaved'
+        : cargo.noVehicleMatches
+            ? 'publishedNoMatch'
+            : 'shipmentPublished'))));
     Navigator.of(context).pop();
   }
 
@@ -264,15 +273,15 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                       OutlinedButton.icon(
                         icon: _locating
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                            : Icon(_gpsLat == null ? Icons.my_location : Icons.check_circle),
+                            : Icon(_gpsLat == null || _pickupFromMap ? Icons.my_location : Icons.check_circle),
                         label: Text(l10n.translate(_locating
                             ? 'findingAddress'
-                            : (_gpsLat == null ? 'useMyLocation' : 'locationFilled'))),
+                            : (_gpsLat == null || _pickupFromMap ? 'useMyLocation' : 'locationFilled'))),
                         onPressed: _locating ? null : _useCurrentLocation,
                       ),
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.map_outlined),
-                        label: Text(l10n.translate('chooseOnMap')),
+                        icon: Icon(_gpsLat != null && _pickupFromMap ? Icons.check_circle : Icons.map_outlined),
+                        label: Text(l10n.translate(_gpsLat != null && _pickupFromMap ? 'placeChosen' : 'chooseOnMap')),
                         onPressed: () => _choosePlace(pickup: true),
                       ),
                     ]),
@@ -357,6 +366,8 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                         : _deliveryDate!.toIso8601String().substring(0, 10)),
                     onPressed: _pickDate,
                   ),
+                  if (_checkDate && _deliveryDate == null)
+                    Text(l10n.translate('chooseDeliveryDate'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.alt_route_rounded),

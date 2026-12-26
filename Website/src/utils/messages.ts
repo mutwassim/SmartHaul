@@ -30,6 +30,26 @@ export function humanise(code: string | null | undefined): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+// The matching engine stores its reasons as English sentences; the numbers in them move into {0}, {1}…
+const MATCH_REASONS: [RegExp, string][] = [
+  [/^Rated capacity \(([\d.]+)t\) satisfies cargo weight \(([\d.]+)t\)$/, 'Carries up to {0} t; this load is {1} t'],
+  [/^Exact vehicle type match$/, 'Exactly the vehicle type requested'],
+  [/^Service area covers shipment corridor$/, 'Works in the area of this shipment'],
+  [/^Shared load: ([\d.]+)t spare, route similarity ([\d.]+), detour ([\d.]+)km$/, 'Shared load: {0} t spare, route similarity {1}, detour {2} km'],
+  [/^Return-load match: completing previous delivery within ([\d.]+)km$/, 'Return load: its last delivery ends within {0} km'],
+  [/^Proximity: about ([\d.]+)km from its current position to pickup$/, 'About {0} km from its current position to the pickup'],
+  [/^Proximity: about ([\d.]+)km from its next free point to pickup$/, 'About {0} km from where it is next free to the pickup'],
+];
+
+/** One stored matching reason in the current language (FR-RM-10). An unknown sentence is shown as it is. */
+export function matchReason(reason: string, t: (key: string, values?: string[]) => string): string {
+  for (const [pattern, text] of MATCH_REASONS) {
+    const found = pattern.exec(reason);
+    if (found) return t(text, found.slice(1));
+  }
+  return reason;
+}
+
 const GENERIC = new Set(['', 'HTTP_ERROR', 'Unauthorized', 'Forbidden', 'Not Found', 'Internal Server Error', 'Bad Request', 'An unexpected error occurred']);
 
 /**

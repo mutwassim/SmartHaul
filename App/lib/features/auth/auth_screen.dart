@@ -11,6 +11,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
 import 'recovery_screen.dart';
+import 'resend_code.dart';
 
 /// Sign in and registration for the role chosen on the welcome screen.
 class AuthScreen extends StatefulWidget {
@@ -22,7 +23,7 @@ class AuthScreen extends StatefulWidget {
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> {
+class _AuthScreenState extends State<AuthScreen> with ResendCooldown<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
   final _identifier = TextEditingController();
   final _password = TextEditingController();
@@ -31,15 +32,67 @@ class _AuthScreenState extends State<AuthScreen> {
   final _email = TextEditingController();
   final _cnic = TextEditingController();
   final _businessName = TextEditingController();
+  final _code = TextEditingController();
+  bool _codeSent = false;
+
+  /// The address or account the current code was sent for.
+  String _codeFor = '';
   bool _registering = false;
   bool _hidePassword = true;
 
   @override
   void dispose() {
-    for (final controller in [_identifier, _password, _name, _phone, _email, _cnic, _businessName]) {
+    for (final controller in [_code, _identifier, _password, _name, _phone, _email, _cnic, _businessName]) {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _email.addListener(_forgetCodeOnChange);
+    _identifier.addListener(_forgetCodeOnChange);
+  }
+
+  /// A code belongs to one account, so changing the address starts over.
+  void _forgetCodeOnChange() {
+    if (!_codeSent || _codeFor == (_registering ? _email : _identifier).text) return;
+    setState(_forgetCode);
+  }
+
+  void _forgetCode() {
+    _code.clear();
+    _codeSent = false;
+    resetCooldown();
+  }
+
+  void _codeWasSent(String account) {
+    if (!mounted) return;
+    setState(() {
+      _code.clear();
+      _codeFor = account;
+      _codeSent = true;
+    });
+    startCooldown(context.read<AuthProvider>().codeWaitSeconds);
+  }
+
+  /// Asks for another code. The one already sent stays usable if this fails.
+  Future<void> _resend() async {
+    final auth = context.read<AuthProvider>();
+    if (_registering) {
+      final email = _email.text;
+      if (await auth.requestCode(email)) _codeWasSent(email);
+    } else {
+      await _signIn(null);
+    }
+  }
+
+  Future<void> _signIn(String? code) async {
+    final auth = context.read<AuthProvider>();
+    final identifier = _identifier.text;
+    final ok = await auth.login(identifier, _password.text, code);
+    if (!ok && auth.errorCode == 'EMAIL_CODE_REQUIRED') _codeWasSent(identifier);
   }
 
   Future<void> _submit() async {
@@ -48,7 +101,13 @@ class _AuthScreenState extends State<AuthScreen> {
     final auth = context.read<AuthProvider>();
     final language = context.read<AppStateProvider>().languageCode;
     if (_registering) {
+      if (!_codeSent) {
+        final email = _email.text;
+        if (await auth.requestCode(email)) _codeWasSent(email);
+        return;
+      }
       await auth.register(
+        emailCode: _code.text.trim(),
         name: _name.text,
         phone: _phone.text,
         email: _email.text,
@@ -58,7 +117,7 @@ class _AuthScreenState extends State<AuthScreen> {
         businessName: auth.selectedRole == UserRole.cargoOwner ? _businessName.text : null,
       );
     } else {
-      await auth.login(_identifier.text, _password.text);
+      await _signIn(_codeSent ? _code.text.trim() : null);
     }
     // On success the root shell swaps this screen for the signed-in app.
   }
@@ -66,7 +125,10 @@ class _AuthScreenState extends State<AuthScreen> {
   void _setMode(bool registering) {
     if (_registering == registering) return;
     context.read<AuthProvider>().clearError();
-    setState(() => _registering = registering);
+    setState(() {
+      _forgetCode();
+      _registering = registering;
+    });
   }
 
   String? _required(String? value, AppLocalizations l10n) =>
@@ -168,6 +230,14 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                     const SizedBox(height: 8),
+                    if (_codeSent) ...[
+                      _field(_code, l10n.translate('resetToken'),
+                          icon: Icons.key_rounded,
+                          keyboard: TextInputType.number,
+                          autofill: AutofillHints.oneTimeCode,
+                          validator: (v) => Validators.isEmailCode(v ?? '') ? null : l10n.translate('invalidCode')),
+                      ResendCodeButton(secondsLeft: secondsLeft, onPressed: auth.isLoading ? null : _resend),
+                    ],
                     if (auth.error != null) ErrorBanner(message: auth.error!),
                     FilledButton(
                       style: FilledButton.styleFrom(
@@ -178,7 +248,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       onPressed: auth.isLoading ? null : _submit,
                       child: auth.isLoading
                           ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                          : Text(_registering ? l10n.translate('createAccount') : l10n.translate('signIn')),
+                          : Text(_registering && !_codeSent ? l10n.translate('sendRecovery') : _registering ? l10n.translate('createAccount') : l10n.translate('signIn')),
                     ),
                     const SizedBox(height: 12),
                     TextButton(

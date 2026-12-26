@@ -7,7 +7,7 @@ const { getPaginationParams, buildPaginationMeta } = require('../../utils/pagina
 const { isBidExpired, bidCutoff } = require('../../utils/bids');
 const { successResponse, errorResponse } = require('../../utils/response');
 const { refreshApproximateRoute } = require('../../services/routeRefresh.service');
-const { createWithReference } = require('../../utils/reference');
+const { dateOnly, today } = require('../../utils/deliveryDate');
 const {
   VEHICLE_TYPES,
   SHIPMENT_STATUS,
@@ -17,6 +17,32 @@ const {
   ROLES,
   LIMITS,
 } = require('../../config/constants');
+
+// Keep the numeric high-water mark even after deletions or six-digit rollover.
+// Initialise lazily so imported and seeded shipment numbers are included.
+async function createNumberedShipment({ prefix, width, data }) {
+  return prisma.$transaction(async tx => {
+    const rows = await tx.$queryRaw`
+      INSERT INTO "ShipmentSequence" ("prefix", "lastValue")
+      VALUES (${prefix}, COALESCE(
+        (SELECT MAX(split_part("shipmentNumber", '-', 3)::bigint)
+          FROM "Shipment" WHERE "shipmentNumber" ~ ${'^' + prefix + '[0-9]+$'}), 0) + 1)
+      ON CONFLICT ("prefix") DO UPDATE SET "lastValue" =
+        GREATEST("ShipmentSequence"."lastValue" + 1, EXCLUDED."lastValue")
+      RETURNING "lastValue"`;
+    const shipmentNumber = prefix + String(rows[0].lastValue).padStart(width, '0');
+    return tx.shipment.create({ data: { ...data, shipmentNumber } });
+  });
+}
+
+/**
+ * Matches a newly open shipment and returns how many carriers fit it now. 0 lets the app tell the owner
+ * that no vehicle currently matches (FR-RM-6); null means matching could not run, so nothing is claimed.
+ */
+async function countMatches(shipmentId) {
+  const ranked = await computeRecommendationsForShipment(shipmentId);
+  return ranked ? ranked.length : null;
+}
 
 /**
  * Preview route distance, duration and polyline before publishing
@@ -85,8 +111,7 @@ async function createShipment(req, res, next) {
     // Compute route distance & duration
     const routeData = await getRoute(pickupLat, pickupLng, dropoffLat, dropoffLng);
 
-    const shipment = await createWithReference(prisma.shipment, {
-      field: 'shipmentNumber',
+    const shipment = await createNumberedShipment({
       prefix: `SH-${new Date().getFullYear()}-`,
       width: 5,
       data: {
@@ -105,7 +130,7 @@ async function createShipment(req, res, next) {
         cargoWeight,
         cargoDimensions: cargoDimensions || null,
         requiredVehicleType,
-        expectedDeliveryDate: new Date(expectedDeliveryDate),
+        expectedDeliveryDate: dateOnly(expectedDeliveryDate),
         distanceKm: routeData.distanceKm,
         durationMinutes: routeData.durationMinutes,
         routePolyline: routeData.polyline,
@@ -116,11 +141,9 @@ async function createShipment(req, res, next) {
     });
 
     // Match the new request against eligible vehicles, including return and shared loads (FR-RM-11)
-    if (!shipment.isDraft) {
-      await computeRecommendationsForShipment(shipment.id);
-    }
+    const matchedCarriers = shipment.isDraft ? null : await countMatches(shipment.id);
 
-    return successResponse(res, shipment, 'Shipment request created successfully', 201);
+    return successResponse(res, { ...shipment, matchedCarriers }, 'Shipment request created successfully', 201);
   } catch (error) {
     next(error);
   }
@@ -141,7 +164,7 @@ async function publishShipment(req, res, next) {
     if (!existing.isDraft || existing.status !== SHIPMENT_STATUS.PENDING) {
       return errorResponse(res, 'NOT_A_DRAFT', 'Only a saved draft can be published.', 409);
     }
-    if (new Date(existing.expectedDeliveryDate) < new Date(new Date().setHours(0, 0, 0, 0))) {
+    if (dateOnly(existing.expectedDeliveryDate) < today()) {
       return errorResponse(
         res,
         'DELIVERY_DATE_PASSED',
@@ -158,9 +181,9 @@ async function publishShipment(req, res, next) {
       return errorResponse(res, 'NOT_A_DRAFT', 'Only a saved draft can be published.', 409);
     }
 
-    await computeRecommendationsForShipment(id);
+    const matchedCarriers = await countMatches(id);
     const shipment = await prisma.shipment.findUnique({ where: { id } });
-    return successResponse(res, shipment, 'Shipment published');
+    return successResponse(res, { ...shipment, matchedCarriers }, 'Shipment published');
   } catch (error) {
     next(error);
   }
@@ -265,7 +288,6 @@ async function getShipmentById(req, res, next) {
               select: {
                 id: true,
                 name: true,
-                phone: true,
                 role: true,
                 avgRating: true,
                 totalRatings: true, // "No ratings yet" when zero (FR-CO-6)
@@ -278,9 +300,10 @@ async function getShipmentById(req, res, next) {
         trip: {
           include: {
             driver: {
+              // A trip exists only after booking, when the parties need to reach each other
               select: { id: true, name: true, phone: true, avgRating: true },
             },
-            vehicle: true,
+            vehicle: { select: { id: true, vehicleType: true, ratedCapacity: true } },
             statusLogs: {
               orderBy: { timestamp: 'asc' },
             },
@@ -341,7 +364,7 @@ async function getShipmentById(req, res, next) {
 
 /**
  * Accept a bid (ATOMIC TRANSACTION)
- * Requirement: FR-CO-7, FR-CO-7, FR-CO-7, BR-10, BR-11, BR-23, REL-4, REL-5
+ * Requirement: FR-CO-7, BR-10, BR-11, BR-23, REL-4, REL-5
  */
 async function acceptBid(req, res, next) {
   try {
@@ -446,6 +469,13 @@ async function acceptBid(req, res, next) {
 
       // 6. Create immutable PaymentRecord initialized to PENDING (BR-23, FR-PM-1)
       const isFleet = bid.bidder.role === ROLES.FLEET_OWNER;
+      if (isFleet && bid.vehicleId) {
+        const offered = await tx.$queryRaw`
+          SELECT id FROM "Vehicle" WHERE id = ${bid.vehicleId} AND "ownerId" = ${bid.bidderId}
+            AND "availabilityStatus" = 'AVAILABLE' AND "ratedCapacity" >= ${shipment.cargoWeight}
+          FOR UPDATE`;
+        if (!offered.length) throw { code: 'VEHICLE_UNAVAILABLE', status: 409, message: 'The offered fleet vehicle is no longer available.' };
+      }
       const paymentRecord = await tx.paymentRecord.create({
         data: {
           shipmentId,
@@ -673,7 +703,7 @@ async function flagNoShow(req, res, next) {
           throw { code: 'STATUS_CHANGED', status: 409, message: 'The shipment status changed. Refresh and try again.' };
         }
 
-        await tx.paymentRecord.delete({ where: { id: payment.id } });
+        await tx.paymentRecord.delete({ where: { id: payment.id, status: PAYMENT_STATUS.PENDING, amountReceived: 0, isFrozen: false } });
         await tx.bid.updateMany({
           where: { shipmentId, status: BID_STATUS.ACCEPTED },
           data: { status: BID_STATUS.WITHDRAWN },
@@ -683,9 +713,14 @@ async function flagNoShow(req, res, next) {
           await tx.trip.delete({ where: { id: shipment.trip.id } });
         }
 
-        await tx.driverPenalty.create({
-          data: { userId: targetId, shipmentId, flaggedById: req.user.id, reason },
-        });
+        // One penalty per party and shipment. If the same party was booked again and failed again, the
+        // shipment is still released, or the owner would be stuck with a booking that cannot be ended.
+        const flaggedBefore = await tx.driverPenalty.findFirst({ where: { userId: targetId, shipmentId }, select: { id: true } });
+        if (!flaggedBefore) {
+          await tx.driverPenalty.create({
+            data: { userId: targetId, shipmentId, flaggedById: req.user.id, reason },
+          });
+        }
         const penaltiesThisMonth = await tx.driverPenalty.count({
           where: { userId: targetId, status: 'ACTIVE', createdAt: { gte: monthStart } },
         });
@@ -712,6 +747,7 @@ async function flagNoShow(req, res, next) {
         return { penaltiesThisMonth, suspended };
       });
     } catch (error) {
+      if (error.code === 'P2025') return errorResponse(res, 'PAYMENT_CHANGED', 'Payment changed. Refresh before retrying.', 409);
       if (error.code === 'P2002') {
         return errorResponse(res, 'ALREADY_FLAGGED', 'This booking has already been flagged as a no-show.', 409);
       }
@@ -719,9 +755,9 @@ async function flagNoShow(req, res, next) {
       throw error;
     }
 
-    // Vehicle released, account possibly suspended, shipment open again: re-evaluate, without notifying (FR-RM-11)
+    // Vehicle released, account possibly suspended, shipment open again: re-evaluate (FR-RM-11)
     await recomputeForUsers([targetId, shipment.trip && shipment.trip.driverId]);
-    await computeRecommendationsForShipment(shipmentId, { notify: false });
+    await computeRecommendationsForShipment(shipmentId, { reopened: true });
 
     const number = shipment.shipmentNumber;
     await dispatchNotification({
@@ -891,8 +927,7 @@ async function repeatShipment(req, res, next) {
       return errorResponse(res, 'NOT_FOUND', 'Original shipment not found', 404);
     }
 
-    const newShipment = await createWithReference(prisma.shipment, {
-      field: 'shipmentNumber',
+    const newShipment = await createNumberedShipment({
       prefix: `SH-${new Date().getFullYear()}-`,
       width: 5,
       data: {
@@ -922,9 +957,9 @@ async function repeatShipment(req, res, next) {
     });
 
     // Same matching step as a newly created request (FR-RM-11)
-    await computeRecommendationsForShipment(newShipment.id);
+    const matchedCarriers = await countMatches(newShipment.id);
 
-    return successResponse(res, newShipment, 'Repeated shipment created successfully', 201);
+    return successResponse(res, { ...newShipment, matchedCarriers }, 'Repeated shipment created successfully', 201);
   } catch (error) {
     next(error);
   }

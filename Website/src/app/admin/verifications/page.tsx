@@ -20,10 +20,13 @@ interface VerificationQueueItem {
   phone: string;
   email: string;
   submittedAt: string;
+  accountStatus: string;
   elapsedWaitingHours: number;
   documentsCount: number;
   hasVehicles: boolean;
 }
+
+type ReviewUser = Pick<VerificationQueueItem, "id" | "name" | "role" | "email" | "phone" | "accountStatus"> & { cnicNumber?: string; businessName?: string };
 
 export default function VerificationsPage() {
   const { t } = useLanguage();
@@ -31,7 +34,7 @@ export default function VerificationsPage() {
   const [queue, setQueue] = useState<VerificationQueueItem[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedUser, setSelectedUser] = useState<any | null>(null);
+  const [selectedUser, setSelectedUser] = useState<ReviewUser | null>(null);
   const [userDocs, setUserDocs] = useState<VerificationDocument[]>([]);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [inspectingDoc, setInspectingDoc] = useState<VerificationDocument | null>(null);
@@ -39,10 +42,6 @@ export default function VerificationsPage() {
   const [rejectionReason, setRejectionReason] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchQueue();
-  }, []);
 
   const fetchQueue = async () => {
     setLoadError(null);
@@ -56,11 +55,18 @@ export default function VerificationsPage() {
     }
   };
 
+  useEffect(() => {
+    const initial = window.setTimeout(() => {
+      fetchQueue();
+    }, 0);
+    return () => window.clearTimeout(initial);
+  }, []);
+
   const handleOpenReview = async (item: VerificationQueueItem) => {
     try {
       setActionError(null);
       setRejectionReason('');
-      const data = await api.get<{ user: any; documents: VerificationDocument[] }>(
+      const data = await api.get<{ user: ReviewUser; documents: VerificationDocument[] }>(
         `/admin/verification/${item.id}/documents`
       );
       setSelectedUser(data.user);
@@ -72,6 +78,7 @@ export default function VerificationsPage() {
   };
 
   const handleDecision = async (decision: 'APPROVED' | 'REJECTED') => {
+    if (!selectedUser) return;
     if (decision === 'REJECTED' && !rejectionReason.trim()) {
       setActionError('Write a rejection reason so the applicant knows what to fix.');
       return;
@@ -197,10 +204,18 @@ export default function VerificationsPage() {
                 <dd>{selectedUser.email}</dd>
               </div>
               <div>
+                <dt>{t('CNIC')}</dt>
+                <dd className="num">{selectedUser.cnicNumber || t('Not provided')}</dd>
+              </div>
+              <div>
                 <dt>{t('Business name')}</dt>
                 <dd>{selectedUser.businessName || t('Individual owner')}</dd>
               </div>
             </dl>
+
+            {selectedUser.accountStatus === 'VERIFIED' && (
+              <p className="form-hint">{t('This account is already verified. Your decision covers only the new document.')}</p>
+            )}
 
             {/* Document Gallery (UI-23) */}
             <section>
@@ -251,7 +266,7 @@ export default function VerificationsPage() {
                 onClick={() => handleDecision('REJECTED')}
               >
                 <XCircle size={16} />
-                <span>{t('Reject application')}</span>
+                <span>{t(selectedUser.accountStatus === 'VERIFIED' ? 'Reject document' : 'Reject application')}</span>
               </button>
 
               <button
@@ -261,7 +276,7 @@ export default function VerificationsPage() {
                 onClick={() => handleDecision('APPROVED')}
               >
                 <CheckCircle size={16} />
-                <span>{t('Approve account')}</span>
+                <span>{t(selectedUser.accountStatus === 'VERIFIED' ? 'Approve document' : 'Approve account')}</span>
               </button>
             </div>
           </div>

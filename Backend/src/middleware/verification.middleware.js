@@ -3,7 +3,7 @@ const { ACCOUNT_STATUS, ROLES } = require('../config/constants');
 
 /**
  * Verification & Status Gate Middleware
- * Requirement: BR-3, BR-13, FR-DR-1, FR-FO-1, FR-SV-7, FR-SV-7
+ * Requirement: BR-3, BR-13, FR-DR-1, FR-FO-1, FR-SV-7
  */
 function requireVerifiedAccount(req, res, next) {
   if (!req.user) {

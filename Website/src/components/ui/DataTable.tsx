@@ -26,7 +26,7 @@ export interface DataTableProps<T> {
   emptyImage?: string;
 }
 
-export function DataTable<T extends Record<string, any>>({
+export function DataTable<T extends object>({
   title,
   columns,
   data,
@@ -70,8 +70,8 @@ export function DataTable<T extends Record<string, any>>({
     const col = columns[sortIndex];
     if (!col) return 0;
 
-    let valA: any = null;
-    let valB: any = null;
+    let valA: unknown = null;
+    let valB: unknown = null;
 
     if (typeof col.accessor === 'string') {
       valA = a[col.accessor];
@@ -92,7 +92,8 @@ export function DataTable<T extends Record<string, any>>({
 
   // Pagination
   const totalPages = Math.ceil(sortedData.length / pageSize) || 1;
-  const paginatedData = sortedData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const page = Math.min(currentPage, totalPages); // the list can shrink while a later page is open
+  const paginatedData = sortedData.slice((page - 1) * pageSize, page * pageSize);
 
   const handleSort = (idx: number) => {
     if (sortIndex === idx) {
@@ -276,22 +277,22 @@ export function DataTable<T extends Record<string, any>>({
           <button
             type="button"
             className="btn btn-secondary"
-            disabled={currentPage === 1}
-            onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+            disabled={page === 1}
+            onClick={() => setCurrentPage(Math.max(page - 1, 1))}
           >
             <ChevronLeft size={18} aria-hidden="true" className="flip-rtl" />
             <span>{t('Previous')}</span>
           </button>
 
           <span style={{ fontSize: '0.9375rem', color: 'var(--text-body)' }}>
-            {t('Page')}{' '}{currentPage}{' '}{t('of')}{' '}{totalPages}
+            {t('Page')}{' '}{page}{' '}{t('of')}{' '}{totalPages}
           </span>
 
           <button
             type="button"
             className="btn btn-secondary"
-            disabled={currentPage === totalPages}
-            onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+            disabled={page === totalPages}
+            onClick={() => setCurrentPage(Math.min(page + 1, totalPages))}
           >
             <span>{t('Next')}</span>
             <ChevronRight className="flip-rtl" size={18} aria-hidden="true" />

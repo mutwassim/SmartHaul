@@ -2,14 +2,22 @@ const express = require('express');
 const router = express.Router();
 const authController = require('./auth.controller');
 const { validateRequest } = require('../../middleware/validate.middleware');
-const { authLimiter, registerLimiter } = require('../../middleware/rateLimiter.middleware');
+const { authLimiter, registerLimiter, mailLimiter } = require('../../middleware/rateLimiter.middleware');
 const { authenticate } = require('../../middleware/auth.middleware');
 const {
+  registrationCodeSchema,
   registerSchema,
   loginSchema,
   passwordRecoveryRequestSchema,
   passwordResetSchema,
 } = require('./auth.validation');
+
+router.post(
+  '/email-code',
+  mailLimiter,
+  validateRequest({ body: registrationCodeSchema }),
+  authController.requestRegistrationCode
+);
 
 router.post(
   '/register',
@@ -39,7 +47,7 @@ router.post(
 
 router.post(
   '/password-recovery/request',
-  authLimiter,
+  mailLimiter,
   validateRequest({ body: passwordRecoveryRequestSchema }),
   authController.requestPasswordRecovery
 );

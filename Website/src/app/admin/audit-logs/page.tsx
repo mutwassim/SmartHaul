@@ -33,6 +33,7 @@ const AUTH_ACTIONS = [
 
 export default function AuditLogsPage() {
   const { t } = useLanguage();
+  const [action, setAction] = useState('');
   const [logs, setLogs] = useState<AdminAuditLog[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -45,16 +46,7 @@ export default function AuditLogsPage() {
   const [authFrom, setAuthFrom] = useState('');
   const [authTo, setAuthTo] = useState('');
 
-  useEffect(() => {
-    fetchLogs();
-  }, []);
-
-  useEffect(() => {
-    if (view === 'auth') fetchAuthLogs();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, authAction, authRole, authFrom, authTo]);
-
-  const fetchAuthLogs = async () => {
+  const fetchAuthLogs = React.useCallback(async () => {
     setAuthLoading(true);
     setAuthError(null);
     try {
@@ -70,7 +62,7 @@ export default function AuditLogsPage() {
     } finally {
       setAuthLoading(false);
     }
-  };
+  }, [authAction, authRole, authFrom, authTo]);
 
   const authColumns: Column<AuthLogEntry>[] = [
     {
@@ -129,6 +121,20 @@ export default function AuditLogsPage() {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    const initial = window.setTimeout(() => {
+      fetchLogs();
+    }, 0);
+    return () => window.clearTimeout(initial);
+  }, []);
+
+  useEffect(() => {
+    const initial = window.setTimeout(() => {
+      if (view === 'auth') fetchAuthLogs();
+    }, 0);
+    return () => window.clearTimeout(initial);
+  }, [view, fetchAuthLogs]);
 
   const columns: Column<AdminAuditLog>[] = [
     {
@@ -204,15 +210,24 @@ export default function AuditLogsPage() {
       </div>
 
       {view === 'admin' ? (
-        <DataTable
+        <>
+        <label className="field">{t('Action')}
+          <select className="form-select" value={action} onChange={e => setAction(e.target.value)}>
+            <option value="">{t('All')}</option>
+            {[...new Set(logs.map(row => row.action))].sort().map(value =>
+              <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
+          </select>
+        </label>
+        <DataTable key={action}
           columns={columns}
-          data={logs}
+          data={action ? logs.filter(row => row.action === action) : logs}
           keyExtractor={(item) => item.id}
           searchPlaceholder={t('Search by action or administrator')}
           isLoading={isLoading}
           emptyMessage={t('No administrator actions recorded yet.')}
           emptyImage="/images/empty-history.png"
         />
+        </>
       ) : (
         <>
           <div className="toolbar">

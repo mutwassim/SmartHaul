@@ -24,7 +24,7 @@ class AuditLedgerWalletScreen extends StatelessWidget {
   Future<void> _record(BuildContext context, PaymentRecordModel record) async {
     final l10n = AppLocalizations.of(context);
     final provider = context.read<PaymentProvider>();
-    final amount = TextEditingController(text: record.balance.toStringAsFixed(0));
+    final amount = TextEditingController(text: record.balance.toStringAsFixed(2));
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -42,7 +42,11 @@ class AuditLedgerWalletScreen extends StatelessWidget {
     );
     final received = double.tryParse(amount.text);
     disposeLater([amount]);
-    if (confirmed != true || received == null || received <= 0) return;
+    if (confirmed != true || !context.mounted) return;
+    if (received == null || !received.isFinite || received <= 0 || received > record.balance) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("${l10n.translate('balance')} 0 < PKR <= ${record.balance.toStringAsFixed(2)}")));
+      return;
+    }
     // The amount typed is this payment; the provider adds it to what was already received (FR-PM-2)
     await provider.recordReceived(record, received);
   }

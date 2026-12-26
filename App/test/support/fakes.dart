@@ -69,7 +69,7 @@ Future<({AppServices services, FakeApi api, FakeLocation location, FakeAvailabil
   Map<String, Object> prefs = const {},
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
-  final store = SessionStore(await SharedPreferences.getInstance());
+  final store = SessionStore(await SharedPreferences.getInstance(), initialToken: prefs['auth_token'] as String?);
   final api = FakeApi()
     ..on('GET /notifications', (_, __) => {'notifications': [], 'unreadCount': 0})
     ..on('GET /driver/fleet-invitations', (_, __) => [])

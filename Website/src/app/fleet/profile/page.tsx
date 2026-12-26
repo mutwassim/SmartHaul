@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
-import { api } from '../../../services/api';
+import { api, assetUrl } from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { ErrorBanner, SuccessBanner } from '../../../components/ui/States';
@@ -22,6 +22,7 @@ export default function FleetProfilePage() {
   const { user, refreshProfile } = useAuth();
 
   const [name, setName] = useState(user?.name || '');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [phone, setPhone] = useState(user?.phone || '');
   const [businessName, setBusinessName] = useState(user?.businessName || '');
   const [businessAddress, setBusinessAddress] = useState(user?.businessAddress || '');
@@ -29,7 +30,7 @@ export default function FleetProfilePage() {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const [documents, setDocuments] = useState<VerificationDocument[]>([]);
+  const [documents, setDocuments] = useState<(VerificationDocument & {viewUrl?: string})[]>([]);
   const [documentType, setDocumentType] = useState(DOCUMENT_TYPES[0].value);
   const [expiryDate, setExpiryDate] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -44,7 +45,10 @@ export default function FleetProfilePage() {
   };
 
   useEffect(() => {
-    loadDocuments();
+    const initial = window.setTimeout(() => {
+      loadDocuments();
+    }, 0);
+    return () => window.clearTimeout(initial);
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -54,7 +58,7 @@ export default function FleetProfilePage() {
     try {
       await api.put('/users/me', {
         name,
-        phone,
+        phone, currentPassword,
         businessName,
         businessAddress,
         serviceArea: serviceArea
@@ -62,6 +66,7 @@ export default function FleetProfilePage() {
           .map((a) => a.trim())
           .filter(Boolean),
       });
+      setCurrentPassword('');
       await refreshProfile();
       setMessage({ ok: true, text: 'Profile saved.' });
     } catch (err) {
@@ -83,6 +88,8 @@ export default function FleetProfilePage() {
       if (expiryDate) form.append('expiryDate', expiryDate);
       await api.upload('/users/me/documents', form);
       setFile(null);
+      const picker = document.getElementById('file') as HTMLInputElement | null;
+      if (picker) picker.value = '';
       setExpiryDate('');
       await loadDocuments();
       setMessage({ ok: true, text: 'Document uploaded for verification.' });
@@ -92,7 +99,6 @@ export default function FleetProfilePage() {
       setIsUploading(false);
     }
   };
-
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '860px' }}>
@@ -125,6 +131,10 @@ export default function FleetProfilePage() {
           <label className="form-label" htmlFor="contact-number">{t('Contact number')}</label>
           <input
             id="contact-number" className="form-input" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+          {phone !== user?.phone && <label>{t('Current password')}
+            <input className="form-input" type="password" autoComplete="current-password" value={currentPassword}
+              onChange={e => setCurrentPassword(e.target.value)} required />
+          </label>}
         </div>
         <div>
           <label className="form-label" htmlFor="fleet-business-name">{t('Fleet or business name')}</label>
@@ -160,6 +170,7 @@ export default function FleetProfilePage() {
               <li key={d.id} className="row-item">
                 <span>
                   <strong>{t(humanise(d.documentType))}</strong>
+                  {d.viewUrl && <a className="cell-sub" href={assetUrl(d.viewUrl)} target="_blank" rel="noreferrer">{t('View document')}</a>}
                   {d.verificationStatus === 'REJECTED' && d.rejectionReason && (
                     <span className="cell-sub" style={{ color: 'var(--error)' }}>{d.rejectionReason}</span>
                   )}

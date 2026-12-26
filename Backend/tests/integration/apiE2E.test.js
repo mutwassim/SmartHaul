@@ -9,13 +9,22 @@ jest.setTimeout(30000);
 const PNG_BYTES = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('test-image')]);
 
 // An administrator can only decide on a request that has documents (FR-AD-3, FR-AD-4)
+// A new driver has Accepting bids off and cannot bid until it is switched on (FR-DR-19)
+async function acceptBids(token) {
+  const res = await request(app).put('/api/v1/driver/availability').set('Authorization', `Bearer ${token}`).send({ accepting: true });
+  expect(res.status).toBe(200);
+}
+
 async function submitDocument(token) {
+  for (const type of ['CNIC_FRONT', 'CNIC_BACK', 'DRIVING_LICENCE', 'VEHICLE_REGISTRATION']) {
   const res = await request(app)
     .post('/api/v1/users/me/documents')
     .set('Authorization', `Bearer ${token}`)
-    .field('documentType', 'CNIC_FRONT')
+    .field('documentType', type)
+    .field(type === 'DRIVING_LICENCE' ? { expiryDate: '2099-01-01' } : {})
     .attach('document', PNG_BYTES, 'cnic.png');
   expect(res.status).toBe(201);
+  }
 }
 
 describe('SmartHaul Core E2E & Business Rule Integration Tests', () => {
@@ -83,7 +92,7 @@ describe('SmartHaul Core E2E & Business Rule Integration Tests', () => {
   });
 
   test('POST /api/v1/auth/register should register a Cargo Owner as ACTIVE (BR-1)', async () => {
-    const res = await request(app).post('/api/v1/auth/register').send({
+    const res = await require('../mailFixture').register(app, {
       role: 'CARGO_OWNER',
       name: 'Ahmad Khan Cargo',
       email: 'testcargo@haul.pk',
@@ -102,7 +111,7 @@ describe('SmartHaul Core E2E & Business Rule Integration Tests', () => {
   });
 
   test('POST /api/v1/auth/register should register a Driver as PENDING verification (BR-1)', async () => {
-    const res = await request(app).post('/api/v1/auth/register').send({
+    const res = await require('../mailFixture').register(app, {
       role: 'DRIVER',
       name: 'Tariq Mehmood Driver',
       email: 'testdriver@haul.pk',
@@ -160,6 +169,7 @@ describe('SmartHaul Core E2E & Business Rule Integration Tests', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.accountStatus).toBe('VERIFIED');
+    await acceptBids(driverToken);
   });
 
   test('POST /api/v1/shipments/preview-route should compute distance and duration (FR-CO-4, SI-2.1)', async () => {
@@ -263,7 +273,7 @@ describe('SmartHaul Core E2E & Business Rule Integration Tests', () => {
   // ---- Backend defect fixes: concurrent booking, loser notices, lifecycle, recovery ----
 
   async function registerVerifiedDriver(email, phone, cnic) {
-    const reg = await request(app).post('/api/v1/auth/register').send({
+    const reg = await require('../mailFixture').register(app, {
       role: 'DRIVER',
       name: `Driver ${email}`,
       email,
@@ -276,6 +286,7 @@ describe('SmartHaul Core E2E & Business Rule Integration Tests', () => {
       .post(`/api/v1/admin/verification/${reg.body.data.user.id}/decision`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ decision: 'APPROVED' });
+    await acceptBids(reg.body.data.token);
     return { token: reg.body.data.token, id: reg.body.data.user.id };
   }
 
@@ -448,7 +459,7 @@ describe('SmartHaul Core E2E & Business Rule Integration Tests', () => {
   });
 
   describe('Password recovery and admin user directory (DEF-01, DEF-21)', () => {
-    test('recovery request never returns a token; admin issues one that works once', async () => {
+    test('recovery request never returns a token; verified mailbox receives a single-use code', async () => {
       const request1 = await request(app).post('/api/v1/auth/password-recovery/request').send({
         identifier: 'testcargo@haul.pk',
         role: 'CARGO_OWNER',
@@ -462,21 +473,15 @@ describe('SmartHaul Core E2E & Business Rule Integration Tests', () => {
       });
       expect(unknown.body.message).toBe(request1.body.message);
 
-      const issued = await request(app)
-        .post(`/api/v1/admin/users/${cargoUser.id}/reset-token`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ reason: 'Identity confirmed by phone call' });
-      expect(issued.status).toBe(200);
-      expect(typeof issued.body.data.resetToken).toBe('string');
-
+      const token = await require('../mailFixture').codeFor('testcargo@haul.pk', 'Password reset');
       const reset = await request(app).post('/api/v1/auth/password-recovery/reset').send({
-        token: issued.body.data.resetToken,
+        token, identifier: 'testcargo@haul.pk', role: 'CARGO_OWNER',
         newPassword: 'CargoPass@2027!',
       });
       expect(reset.status).toBe(200);
 
       const reuse = await request(app).post('/api/v1/auth/password-recovery/reset').send({
-        token: issued.body.data.resetToken,
+        token, identifier: 'testcargo@haul.pk', role: 'CARGO_OWNER',
         newPassword: 'CargoPass@2028!',
       });
       expect(reuse.status).not.toBe(200);

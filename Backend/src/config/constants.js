@@ -140,6 +140,7 @@ module.exports = {
     ADMIN_INACTIVITY_TIMEOUT_MS: 30 * 60 * 1000, // 30 minutes (SEC-3)
     USER_INACTIVITY_TIMEOUT_MS: 12 * 60 * 60 * 1000, // 12 hours (SEC-3)
     ABSOLUTE_SESSION_LIFETIME_DAYS: 30, // 30 days (SEC-3)
+    REFRESH_GRACE_MS: 30 * 1000, // how long a refreshed token still works, for requests in progress
     MAX_FAILED_LOGIN_ATTEMPTS: 5, // SEC-5
     LOCKOUT_DURATION_MS: 30 * 60 * 1000, // 30 minutes (SEC-5)
     FAILED_ATTEMPTS_WINDOW_MS: 15 * 60 * 1000, // 15 minutes (SEC-5)

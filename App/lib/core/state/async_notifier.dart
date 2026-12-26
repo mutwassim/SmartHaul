@@ -8,6 +8,7 @@ abstract class AsyncNotifier extends ChangeNotifier {
   bool _isLoading = false;
   bool _disposed = false;
   String? _error;
+  String? errorCode;
 
   bool get isLoading => _isLoading;
 
@@ -18,12 +19,14 @@ abstract class AsyncNotifier extends ChangeNotifier {
   Future<bool> run(Future<void> Function() action) async {
     _isLoading = true;
     _error = null;
+    errorCode = null;
     notifyListeners();
     try {
       await action();
       return true;
     } on ApiException catch (exception) {
       _error = exception.message;
+      errorCode = exception.code;
       return false;
     } finally {
       _isLoading = false;

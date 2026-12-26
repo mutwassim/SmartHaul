@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const { VEHICLE_TYPES, CARGO_TYPES } = require('../../config/constants');
+const { dateOnly, today } = require('../../utils/deliveryDate');
 
 const vehicleTypeEnum = z.enum(Object.keys(VEHICLE_TYPES));
 
@@ -28,10 +29,13 @@ const createShipmentSchema = z.object({
   cargoDimensions: z.string().optional(),
   requiredVehicleType: vehicleTypeEnum,
   expectedDeliveryDate: z.string().refine(
-    (dateStr) => new Date(dateStr) >= new Date(new Date().setHours(0, 0, 0, 0)),
+    (dateStr) => Number.isFinite(Date.parse(dateStr)) && dateOnly(dateStr) >= today(),
     'Expected delivery date cannot be in the past (BR-6)'
   ),
   isDraft: z.boolean().default(false),
+}).refine((s) => s.pickupLat !== s.dropoffLat || s.pickupLng !== s.dropoffLng, {
+  message: 'Pickup and drop-off must be different places',
+  path: ['dropoffAddress'],
 });
 
 const acceptBidSchema = z.object({

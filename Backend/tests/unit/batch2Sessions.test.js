@@ -4,7 +4,7 @@ process.env.UPLOAD_DIR = require('fs').mkdtempSync(require('path').join(require(
 const mockPrisma = {
   user: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn(), create: jest.fn() },
   revokedToken: { upsert: jest.fn(), findUnique: jest.fn(), deleteMany: jest.fn() },
-  verificationDocument: { count: jest.fn(), updateMany: jest.fn(), create: jest.fn() },
+  verificationDocument: { findMany: jest.fn(), count: jest.fn(), updateMany: jest.fn(), create: jest.fn() },
   bid: { updateMany: jest.fn() },
   passwordResetToken: { findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn(), create: jest.fn() },
   $transaction: jest.fn(),
@@ -156,30 +156,41 @@ describe('C-23 failed logins are counted in a window, atomically', () => {
 });
 
 describe('C-27 password reset', () => {
-  test('the stored token is a hash, and a reset ends every session', async () => {
-    mockPrisma.passwordResetToken.findUnique.mockResolvedValue({
-      id: 'r1', userId: 'u1', isUsed: false, expiresAt: new Date(Date.now() + 60000), user: { email: 'a@x.com' },
-    });
+  test('a verified email challenge is consumed with session revocation', async () => {
+    const mail = require('../../src/services/email.service');
+    const consume = jest.spyOn(mail, 'consume').mockResolvedValueOnce(true).mockResolvedValue(false);
+    const send = jest.spyOn(mail, 'send').mockResolvedValue();
+    const user = { id: 'u1', tokenVersion: 2, email: 'a@x.com', emailVerifiedAt: new Date() };
+    mockPrisma.user.findFirst.mockResolvedValue(user);
+    mockPrisma.user.updateMany.mockResolvedValue({ count: 1 });
+    const request = { body: { identifier: user.email, role: 'DRIVER', token: '123456', newPassword: 'Str0ng#Pass' } };
     const res = fakeRes();
-    await authController.resetPassword({ body: { token: 'plain-token', newPassword: 'Str0ng#Pass' }, ip: '::1', headers: {} }, res, jest.fn());
-    expect(mockPrisma.passwordResetToken.findUnique.mock.calls[0][0].where.token).toBe(hashToken('plain-token'));
-    expect(mockPrisma.user.update.mock.calls[0][0].data.tokenVersion).toEqual({ increment: 1 });
+    await authController.resetPassword(request, res, jest.fn());
+    expect(consume).toHaveBeenCalledWith(mockPrisma, 'Password reset', user, '123456');
+    expect(mockPrisma.user.updateMany.mock.calls[0][0].data.tokenVersion).toEqual({ increment: 1 });
+    await authController.resetPassword(request, res, jest.fn());
+    expect(res.statusCode).toBe(400);
+    expect(mockPrisma.user.updateMany).toHaveBeenCalledTimes(1);
+    send.mockRestore();
+    consume.mockRestore();
   });
 
-  test('issuing a token stores only its hash and voids older tokens', async () => {
-    mockPrisma.user.findUnique.mockResolvedValue({ id: 'u2', role: 'DRIVER' });
+  test('legacy administrator-issued tokens cannot be exchanged without mailbox proof', async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(null);
     const res = fakeRes();
-    await adminController.issuePasswordResetToken({ params: { id: 'u2' }, body: { reason: 'identity checked' }, user: { id: 'a1' }, ip: '::1' }, res, jest.fn());
-    const issued = res.body.data.resetToken;
-    expect(mockPrisma.passwordResetToken.create.mock.calls[0][0].data.token).toBe(hashToken(issued));
-    expect(mockPrisma.passwordResetToken.updateMany.mock.calls[0][0].data).toEqual({ isUsed: true });
+    await authController.resetPassword({ body: { token: 'legacy-token' } }, res, jest.fn());
+    expect(res.statusCode).toBe(400);
+    expect(mockPrisma.user.updateMany).not.toHaveBeenCalled();
   });
 });
 
 describe('C-15 administrator verification decisions are validated', () => {
   const run = async (user, body = { decision: 'APPROVED' }, docs = 1) => {
     mockPrisma.user.findUnique.mockResolvedValue(user);
-    mockPrisma.verificationDocument.count.mockResolvedValue(docs);
+    mockPrisma.verificationDocument.findMany.mockResolvedValue(docs ?
+      ['CNIC_FRONT', 'CNIC_BACK', 'DRIVING_LICENCE', 'VEHICLE_REGISTRATION'].map(documentType => ({
+        id: documentType, documentType, verificationStatus: 'PENDING',
+      })) : []);
     const res = fakeRes();
     await adminController.processVerificationDecision({ params: { id: 'u1' }, body, user: { id: 'a1' }, ip: '::1' }, res, jest.fn());
     return res;
@@ -242,6 +253,8 @@ describe('C-46 document upload validation', () => {
     expect(uploadDocumentSchema.safeParse({ documentType: 'DRIVING_LICENCE', expiryDate: 'not-a-date' }).success).toBe(false);
     expect(uploadDocumentSchema.safeParse({ documentType: 'DRIVING_LICENCE', expiryDate: '2001-01-01' }).success).toBe(false);
     expect(uploadDocumentSchema.safeParse({ documentType: 'DRIVING_LICENCE', expiryDate: '2099-01-01' }).success).toBe(true);
+    expect(uploadDocumentSchema.safeParse({ documentType: 'DRIVING_LICENCE' }).success).toBe(false);
+    expect(uploadDocumentSchema.safeParse({ documentType: 'CNIC_FRONT' }).success).toBe(true);
   });
 });
 

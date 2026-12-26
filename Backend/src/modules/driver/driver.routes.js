@@ -6,7 +6,7 @@ const fleetController = require('../fleet/fleet.controller');
 const { addVehicleSchema, updateVehicleSchema } = require('../fleet/fleet.validation');
 const { authenticate } = require('../../middleware/auth.middleware');
 const { requireRole } = require('../../middleware/rbac.middleware');
-const { requireVerifiedAccount } = require('../../middleware/verification.middleware');
+const { requireVerifiedAccount, blockSuspended } = require('../../middleware/verification.middleware');
 const { validateRequest } = require('../../middleware/validate.middleware');
 const { ROLES, LIMITS } = require('../../config/constants');
 const {
@@ -66,7 +66,8 @@ router.put(
   driverController.updateBid
 );
 
-router.delete('/bids/:id', canBid, driverController.withdrawBid);
+// Withdrawing stays possible while an account waits for review
+router.delete('/bids/:id', canBid, blockSuspended, driverController.withdrawBid);
 
 // No-show penalties apply to whoever won the booking, driver or fleet owner
 router.get('/penalties', canBid, driverController.listMyPenalties);
@@ -116,6 +117,6 @@ router.get('/earnings', driverController.getEarningsSummary);
 // Fleet invitations: a driver joins a fleet only by accepting (C-10)
 router.get('/fleet-invitations', driverController.listFleetInvitations);
 router.post('/fleet-invitations/:id/accept', requireVerifiedAccount, driverController.acceptFleetInvitation);
-router.post('/fleet-invitations/:id/decline', driverController.declineFleetInvitation);
+router.post('/fleet-invitations/:id/decline', blockSuspended, driverController.declineFleetInvitation);
 
 module.exports = router;

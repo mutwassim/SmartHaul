@@ -4,7 +4,7 @@
  */
 jest.mock('../../src/middleware/rateLimiter.middleware', () => {
   const pass = (req, res, next) => next();
-  return { apiLimiter: pass, authLimiter: pass };
+  return { apiLimiter: pass, authLimiter: pass, registerLimiter: pass, mailLimiter: pass, profileLimiter: pass };
 });
 
 const { ctx, app, prisma, request, API, auth, register, newShipment, bookedJob, deliver, confirm, verify, giveVehicle, verifiedDriver } = require('./srsHelpers');
@@ -30,7 +30,7 @@ afterAll(async () => {
 describe('MOD-4 Admin Web Application', () => {
   const adminGet = (path) => request(app).get(`${API}${path}`).set(auth(ctx.adminToken));
   const decide = (id, body) => request(app).post(`${API}/admin/complaints/${id}/resolve`).set(auth(ctx.adminToken)).send(body);
-  const complain = (job, extra = {}) =>
+  const complain = (job) =>
     request(app).post(`${API}/complaints`).set(auth(job.owner.token))
       .field('shipmentId', job.shipmentId).field('category', 'DELAY').field('description', 'Truck arrived a day late')
       .attach('attachments', PNG, 'evidence.png');
@@ -198,7 +198,7 @@ describe('MOD-5 Recommendation and Matching', () => {
     expect((await setAccepting(driver, true)).status).toBe(200);
     expect(await rowFor(id, driver.id)).not.toBeNull();
     const notes = await prisma.notification.count({ where: { recipientId: driver.id, relatedShipmentId: id, type: 'NEW_MATCHING_SHIPMENT' } });
-    expect(notes).toBe(0); // re-evaluation does not notify (FR-NC-3)
+    expect(notes).toBe(0); // the driver flipped the switch while looking at the list, so no message
 
     expect((await setAccepting(driver, false)).status).toBe(200);
     expect(await rowFor(id, driver.id)).toBeNull();
@@ -346,12 +346,16 @@ describe('M1 and M2 completion', () => {
     const owner = await register('CARGO_OWNER', 'co1');
     const other = await register('CARGO_OWNER', 'co1b');
     const email = `srs_co1_new_${Date.now()}@haul.pk`;
-    const ok = await request(app).put(`${API}/users/me`).set(auth(owner.token)).send({ email: email.toUpperCase(), businessAddress: 'Plot 4, Sundar Estate, Lahore' });
+    const currentPassword = owner.body.password;
+    const { codeFor } = require('../mailFixture');
+    await request(app).put(`${API}/users/me`).set(auth(owner.token)).send({ email, currentPassword }).expect(403);
+    const emailCode = await codeFor(email, 'Change email');
+    const ok = await request(app).put(`${API}/users/me`).set(auth(owner.token)).send({ currentPassword, emailCode, email: email.toUpperCase(), businessAddress: 'Plot 4, Sundar Estate, Lahore' });
     expect(ok.status).toBe(200);
     const me = await request(app).get(`${API}/users/me`).set(auth(owner.token));
     expect(me.body.data.email).toBe(email);
     expect(me.body.data.businessAddress).toBe('Plot 4, Sundar Estate, Lahore');
-    const dup = await request(app).put(`${API}/users/me`).set(auth(owner.token)).send({ email: other.body.email });
+    const dup = await request(app).put(`${API}/users/me`).set(auth(owner.token)).send({ currentPassword, email: other.body.email });
     expect(dup.status).toBe(409);
     expect(dup.body.error.code).toBe('EMAIL_ALREADY_EXISTS');
     expect((await request(app).put(`${API}/users/me`).set(auth(owner.token)).send({ email: 'not-an-email' })).status).toBe(422);

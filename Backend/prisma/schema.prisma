@@ -175,6 +175,7 @@ enum AuthAction {
 // -----------------------------------------------------------------------------
 
 model User {
+  emailVerifiedAt DateTime?
   id                 String            @id @default(uuid())
   role               UserRole
   name               String
@@ -762,4 +763,17 @@ model RecommendationLog {
   computedAt   DateTime @default(now())
 
   @@index([shipmentId])
+}
+
+model EmailChallenge {
+  key String @id
+  digest String
+  expires DateTime
+  retryAt DateTime
+  remaining Int
+}
+
+model ShipmentSequence {
+  prefix String @id
+  lastValue BigInt
 }

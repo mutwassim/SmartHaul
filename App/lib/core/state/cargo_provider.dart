@@ -1,5 +1,6 @@
 import '../constants/app_constants.dart';
 import '../models/shipment_model.dart';
+import '../network/api_exception.dart';
 import '../repositories/feedback_repository.dart';
 import '../repositories/shipment_repository.dart';
 import 'async_notifier.dart';
@@ -26,6 +27,9 @@ class CargoProvider extends AsyncNotifier {
 
   /// Shipment whose bids are open on the comparison screen.
   ShipmentModel? selected;
+
+  /// True when the shipment just published fits no available vehicle yet (FR-RM-6).
+  bool noVehicleMatches = false;
 
   /// Route estimate shown while the owner fills the create form (FR-CO-3).
   RoutePreview? routePreview;
@@ -118,17 +122,31 @@ class CargoProvider extends AsyncNotifier {
   }
 
   Future<bool> create(NewShipment shipment, {required bool publish}) => run(() async {
-        await _shipments.create(shipment, publish: publish);
+        noVehicleMatches = false;
+        final matched = await _shipments.create(shipment, publish: publish);
+        noVehicleMatches = matched == 0;
         shipments = await _shipments.listMine();
       });
 
   Future<bool> publishDraft(String id) => run(() async {
-        await _shipments.publish(id);
+        noVehicleMatches = false;
+        noVehicleMatches = await _shipments.publish(id) == 0;
         shipments = await _shipments.listMine();
       });
 
+  /// When the server refuses, the bids are loaded again so the owner sees the new fare, or that the
+  /// bid is gone, next to the reason (FR-CO-7).
   Future<bool> acceptBid(ShipmentModel shipment, String bidId, double expectedFare) => run(() async {
-        await _shipments.acceptBid(shipment.id, bidId, expectedFare);
+        try {
+          await _shipments.acceptBid(shipment.id, bidId, expectedFare);
+        } on ApiException {
+          try {
+            selected = await _shipments.getById(shipment.id);
+          } on ApiException {
+            // Keep the reason of the refusal, which matters more than the failed reload.
+          }
+          rethrow;
+        }
         selected = await _shipments.getById(shipment.id);
         shipments = await _shipments.listMine();
       });
@@ -178,6 +196,7 @@ class CargoProvider extends AsyncNotifier {
   void reset() {
     shipments = const [];
     selected = null;
+    noVehicleMatches = false;
     routePreview = null;
     bidderRatings = const [];
     historyFilter = HistoryFilter.all;

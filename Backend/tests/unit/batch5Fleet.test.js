@@ -26,7 +26,7 @@ jest.mock('../../src/services/storage.service', () => ({
   generateSignedReadUrl: jest.fn(),
   getAbsolutePath: jest.fn(),
 }));
-jest.mock('../../src/utils/reference', () => ({ nextReference: jest.fn(), createWithReference: jest.fn() }));
+jest.mock('../../src/utils/reference', () => ({ withReference: jest.fn() }));
 
 const fs = require('fs');
 const path = require('path');
@@ -39,7 +39,7 @@ const fleet = require('../../src/modules/fleet/fleet.controller');
 const driver = require('../../src/modules/driver/driver.controller');
 const storage = require('../../src/services/storage.service');
 const { dispatchNotification } = require('../../src/services/fcm.service');
-const { nextReference } = require('../../src/utils/reference');
+const { withReference } = require('../../src/utils/reference');
 
 function fakeRes() {
   const res = { statusCode: 200, body: null };
@@ -67,7 +67,8 @@ const record = (o = {}) => ({
 
 beforeEach(() => {
   jest.resetAllMocks();
-  nextReference.mockResolvedValue('CMP-2026-0001');
+  mockPrisma.$queryRaw = jest.fn().mockResolvedValue([{ id: "s1" }]);
+  withReference.mockImplementation((delegate, options, save) => save('CMP-2026-0001'));
   storage.uploadComplaintAttachment.mockResolvedValue('complaints/x/a.jpg');
   storage.getAbsolutePath.mockImplementation((k) => `/tmp/none/${k}`);
   mockPrisma.$transaction.mockImplementation(async (arg) => (typeof arg === 'function' ? arg(mockPrisma) : Promise.all(arg)));

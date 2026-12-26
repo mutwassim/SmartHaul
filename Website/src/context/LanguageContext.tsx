@@ -21,6 +21,7 @@ const translations: Record<Language, Record<string, string>> = {
     dashboard: 'Dashboard',
     verifications: 'Verifications',
     shipments: 'Shipments',
+    matching: 'Matching',
     complaints: 'Complaints',
     users: 'Users',
     audit_logs: 'Audit logs',
@@ -70,6 +71,7 @@ const translations: Record<Language, Record<string, string>> = {
     dashboard: 'ڈیش بورڈ',
     verifications: 'تصدیقی درخواستیں',
     shipments: 'کھیپ / ترسیلات',
+    matching: 'مماثلت',
     complaints: 'شکایات و تنازعات',
     users: 'صارفین',
     audit_logs: 'آڈٹ لاگز',
@@ -125,12 +127,15 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [language, setLanguageState] = useState<Language>('EN');
 
   useEffect(() => {
-    const saved = localStorage.getItem('smarthaul_lang') as Language;
-    if (saved && (saved === 'EN' || saved === 'UR')) {
-      setLanguageState(saved);
-      document.documentElement.dir = saved === 'UR' ? 'rtl' : 'ltr';
-      document.documentElement.lang = saved.toLowerCase();
-    }
+    const initial = window.setTimeout(() => {
+      const saved = localStorage.getItem('smarthaul_lang') as Language;
+      if (saved && (saved === 'EN' || saved === 'UR')) {
+        setLanguageState(saved);
+        document.documentElement.dir = saved === 'UR' ? 'rtl' : 'ltr';
+        document.documentElement.lang = saved.toLowerCase();
+      }
+    }, 0);
+    return () => window.clearTimeout(initial);
   }, []);
 
   const setLanguage = (lang: Language) => {

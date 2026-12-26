@@ -83,6 +83,54 @@ void main() {
       expect(t.api.calls, contains('POST /shipments/s1/accept-bid'));
     });
 
+    test('a changed fare is refused and the new fare is loaded with the reason (FR-CO-7)', () async {
+      final t = await buildServices();
+      var fare = 90000.0;
+      t.api
+        ..on('GET /shipments/s1', (_, __) => shipmentJson(bids: [bidJson(fare: fare)]))
+        ..on('POST /shipments/s1/accept-bid',
+            (_, __) => throw const ApiException('BID_CHANGED', 'The bid was revised after you viewed it.', 409));
+      final cargo = t.services.cargo;
+      await cargo.open('s1');
+      fare = 95000;
+
+      expect(await cargo.acceptBid(cargo.selected!, 'b1', 90000), isFalse);
+      expect(cargo.selected!.bids.single.amount, 95000);
+      expect(cargo.error, 'The bid was revised after you viewed it.');
+    });
+
+    test('the refusal is still shown when the bids cannot be reloaded', () async {
+      final t = await buildServices();
+      t.api
+        ..on('GET /shipments/s1', (_, __) => shipmentJson(bids: [bidJson()]))
+        ..on('POST /shipments/s1/accept-bid', (_, __) => throw const ApiException('BID_EXPIRED', 'This bid expired.', 409));
+      final cargo = t.services.cargo;
+      await cargo.open('s1');
+      t.api.on('GET /shipments/s1', (_, __) => throw const ApiException('OFFLINE', 'No connection.', 0));
+
+      expect(await cargo.acceptBid(cargo.selected!, 'b1', 90000), isFalse);
+      expect(cargo.error, 'This bid expired.');
+      expect(cargo.errorCode, 'BID_EXPIRED');
+    });
+
+    test('publishing tells the owner only when nobody matches (FR-RM-6)', () async {
+      final t = await buildServices();
+      int? matched = 0;
+      t.api
+        ..on('GET /shipments', (_, __) => [shipmentJson()])
+        ..on('POST /shipments/s1/publish', (_, __) => {...shipmentJson(), 'matchedCarriers': matched});
+      final cargo = t.services.cargo;
+
+      expect(await cargo.publishDraft('s1'), isTrue);
+      expect(cargo.noVehicleMatches, isTrue);
+      matched = 3;
+      await cargo.publishDraft('s1');
+      expect(cargo.noVehicleMatches, isFalse);
+      matched = null; // matching could not run, so nothing is claimed
+      await cargo.publishDraft('s1');
+      expect(cargo.noVehicleMatches, isFalse);
+    });
+
     test('a refused action keeps the server message', () async {
       final t = await buildServices();
       t.api.on('POST /shipments/s1/confirm-delivery', (_, __) => throw const ApiException('INVALID_STATE', 'Not delivered yet.', 409));

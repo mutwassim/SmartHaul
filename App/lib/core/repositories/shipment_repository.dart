@@ -48,7 +48,7 @@ class NewShipment {
         'cargoType': cargoType,
         'cargoWeight': cargoWeight,
         'requiredVehicleType': requiredVehicleType,
-        'expectedDeliveryDate': expectedDeliveryDate.toUtc().toIso8601String(),
+        'expectedDeliveryDate': DateTime.utc(expectedDeliveryDate.year, expectedDeliveryDate.month, expectedDeliveryDate.day).toIso8601String(),
         if (cargoDimensions != null && cargoDimensions!.isNotEmpty) 'cargoDimensions': cargoDimensions,
         if (pickupContactName != null && pickupContactName!.isNotEmpty) 'pickupContactName': pickupContactName,
         if (pickupContactPhone != null && pickupContactPhone!.isNotEmpty) 'pickupContactPhone': pickupContactPhone,
@@ -105,12 +105,16 @@ class ShipmentRepository {
   }
 
   /// Creates the shipment; with [publish] it is also published as Pending (FR-CO-5).
-  Future<ShipmentModel> create(NewShipment shipment, {required bool publish}) async {
+  /// Returns how many carriers fit it now; null for a draft or when that is not known (FR-RM-6).
+  Future<int?> create(NewShipment shipment, {required bool publish}) async {
     final created = asMap(await _api.post('/shipments', body: shipment.toJson(isDraft: !publish)));
-    return ShipmentModel.fromJson(created);
+    return _matchedCarriers(created);
   }
 
-  Future<void> publish(String id) => _api.post('/shipments/$id/publish');
+  /// Publishes a draft and returns how many carriers fit it now (FR-RM-6).
+  Future<int?> publish(String id) async => _matchedCarriers(asMap(await _api.post('/shipments/$id/publish')));
+
+  static int? _matchedCarriers(Map<String, dynamic> shipment) => (shipment['matchedCarriers'] as num?)?.toInt();
 
   /// [expectedFare] is the fare the owner saw; the server refuses if the bid changed (FR-CO-7).
   Future<void> acceptBid(String shipmentId, String bidId, double expectedFare) =>

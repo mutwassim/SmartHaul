@@ -81,7 +81,7 @@ async function listVehicles(req, res, next) {
 
 /**
  * Register a new vehicle to fleet
- * Requirement: FR-FO-3, FR-FO-3, BR-30, SEC-7, CON-12
+ * Requirement: FR-FO-3, BR-30, SEC-7, CON-12
  */
 async function addVehicle(req, res, next) {
   try {
@@ -492,7 +492,7 @@ async function listBookedShipments(req, res, next) {
 
 /**
  * Assign specific Driver + Vehicle to booked shipment
- * Requirement: FR-FO-11, FR-FO-11, BR-12, BR-13, BR-4
+ * Requirement: FR-FO-11, BR-12, BR-13, BR-4
  */
 async function assignTripResources(req, res, next) {
   try {

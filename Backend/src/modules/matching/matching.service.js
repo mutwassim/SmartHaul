@@ -8,6 +8,8 @@ const {
   ROLES,
 } = require('../../config/constants');
 const logger = require('../../utils/logger');
+const { bidCutoff } = require('../../utils/bids');
+const { today, deadline } = require('../../utils/deliveryDate');
 const { dispatchNotification } = require('../../services/fcm.service');
 
 // Shipment states in which a vehicle is committed to a route (BR-33)
@@ -96,8 +98,8 @@ function evaluateSharedLoadEligibility({ vehicle, activeShipments, candidate, no
     straightKm({ lat: candidate.pickupLat, lng: candidate.pickupLng }, { lat: candidate.dropoffLat, lng: candidate.dropoffLng });
   const candidateEta = now.getTime() + hoursFor(candidateKm) * 3600 * 1000;
 
-  if (committedEta > new Date(committed.expectedDeliveryDate).getTime()) return null;
-  if (candidateEta > new Date(candidate.expectedDeliveryDate).getTime()) return null;
+  if (committedEta > deadline(committed.expectedDeliveryDate).getTime()) return null;
+  if (candidateEta > deadline(candidate.expectedDeliveryDate).getTime()) return null;
 
   return {
     remainingCapacity,
@@ -392,11 +394,58 @@ function rankCandidates(shipment, { candidates, activeByVehicle, latestTripByVeh
 }
 
 /**
+ * Tells candidates who became eligible after publication, once per shipment (FR-RM-11).
+ * matches = [{ candidateId, shipment, matchScore, isReturnLoad }]. Each candidate gets one message however
+ * many shipments they now match: it names the best one and counts the rest. Shipments whose delivery date
+ * has passed are left out, because the matched list does not show them either.
+ */
+async function notifyNewMatches(matches) {
+  const current = matches.filter((m) => m.shipment.expectedDeliveryDate >= today());
+  if (current.length === 0) return;
+
+  const told = await prisma.notification.findMany({
+    where: {
+      type: 'NEW_MATCHING_SHIPMENT',
+      recipientId: { in: [...new Set(current.map((m) => m.candidateId))] },
+      relatedShipmentId: { in: [...new Set(current.map((m) => m.shipment.id))] },
+    },
+    select: { recipientId: true, relatedShipmentId: true },
+  });
+  const alreadyTold = new Set(told.map((n) => `${n.recipientId}|${n.relatedShipmentId}`));
+
+  const byCandidate = new Map();
+  for (const match of current) {
+    if (alreadyTold.has(`${match.candidateId}|${match.shipment.id}`)) continue;
+    if (!byCandidate.has(match.candidateId)) byCandidate.set(match.candidateId, []);
+    byCandidate.get(match.candidateId).push(match);
+  }
+
+  await Promise.allSettled(
+    [...byCandidate].map(([recipientId, found]) => {
+      const best = found.reduce((a, b) => (b.matchScore > a.matchScore ? b : a));
+      const others = found.length - 1;
+      return dispatchNotification({
+        recipientId,
+        type: 'NEW_MATCHING_SHIPMENT',
+        title: 'New Matching Shipment',
+        message: matchMessage(best.shipment, best.isReturnLoad) + (others ? ` ${others} more in your matched list.` : ''),
+        relatedShipmentId: best.shipment.id,
+      });
+    })
+  );
+}
+
+const matchMessage = (shipment, isReturnLoad) =>
+  `${shipment.shipmentNumber}: ${shipment.pickupAddress} to ${shipment.dropoffAddress}, ${shipment.cargoWeight}t.${isReturnLoad ? ' Return load for you.' : ''}`;
+
+/**
  * Computes recommendations for a shipment, stores them, and notifies the best candidates
  * Requirement: MOD-5, FR-RM-1 to FR-RM-10, FR-NC-3
- * notify: false when re-evaluating after a change (FR-RM-11); only publication notifies (FR-NC-3).
+ * reopened: true when a booked shipment is open again; only candidates who were not matched to it
+ * before are told (FR-RM-11), instead of the top candidates at publication (FR-NC-3).
+ * Returns the ranked candidates, or null when matching failed, so "nobody matches" is never claimed by mistake.
  */
-async function computeRecommendationsForShipment(shipmentId, { notify = true } = {}) {
+async function computeRecommendationsForShipment(shipmentId, { reopened = false } = {}) {
   try {
     const shipment = await prisma.shipment.findUnique({
       where: { id: shipmentId },
@@ -410,6 +459,9 @@ async function computeRecommendationsForShipment(shipmentId, { notify = true } =
 
     // Persist the latest run for the feed and for audit (FR-RM-10)
     const kept = ranked.slice(0, 50);
+    const before = reopened
+      ? await prisma.recommendationLog.findMany({ where: { shipmentId }, select: { candidateId: true } })
+      : [];
     await prisma.$transaction([
       prisma.recommendationLog.deleteMany({ where: { shipmentId } }),
       prisma.recommendationLog.createMany({
@@ -425,14 +477,21 @@ async function computeRecommendationsForShipment(shipmentId, { notify = true } =
       }),
     ]);
 
+    if (reopened) {
+      const known = new Set(before.map((row) => row.candidateId));
+      const fresh = kept.filter((rec) => !rec.isSharedLoad && !known.has(rec.candidateId));
+      await notifyNewMatches(fresh.slice(0, LIMITS.NOTIFY_TOP_CANDIDATES).map((rec) => ({ ...rec, shipment })));
+      return ranked;
+    }
+
     // Tell the best-ranked candidates when the shipment is published (FR-NC-3)
     await Promise.allSettled(
-      (notify ? kept.slice(0, LIMITS.NOTIFY_TOP_CANDIDATES) : []).map((rec) =>
+      kept.slice(0, LIMITS.NOTIFY_TOP_CANDIDATES).map((rec) =>
         dispatchNotification({
           recipientId: rec.candidateId,
           type: 'NEW_MATCHING_SHIPMENT',
           title: 'New Matching Shipment',
-          message: `${shipment.shipmentNumber}: ${shipment.pickupAddress} to ${shipment.dropoffAddress}, ${shipment.cargoWeight}t.${rec.isReturnLoad ? ' Return load for you.' : ''}`,
+          message: matchMessage(shipment, rec.isReturnLoad),
           relatedShipmentId: shipmentId,
         })
       )
@@ -441,17 +500,18 @@ async function computeRecommendationsForShipment(shipmentId, { notify = true } =
     return ranked;
   } catch (error) {
     logger.error('Error computing recommendations:', error);
-    return [];
+    return null;
   }
 }
 
 /**
  * Re-evaluates the given users against every open shipment after a change to their eligibility: availability,
  * a vehicle added or changed, a booking made or finished, verification or suspension (FR-RM-11).
- * Only these users' recommendation rows are replaced; nobody is notified again (FR-NC-3 is for publication).
+ * Only these users' recommendation rows are replaced. A user who had no row for a shipment and now has one is
+ * newly eligible and is told once; notify: false is for a change the user made while looking at the list.
  * Never throws: a failure is logged and the request that caused it still succeeds.
  */
-async function recomputeForUsers(userIds) {
+async function recomputeForUsers(userIds, { notify = true } = {}) {
   const ids = [...new Set((userIds || []).filter(Boolean))];
   if (ids.length === 0) return 0;
   try {
@@ -462,12 +522,19 @@ async function recomputeForUsers(userIds) {
     const context = await loadCandidates(affected);
     const open = await prisma.shipment.findMany({
       where: { status: 'PENDING', isDraft: false },
-      omit: { routePolyline: true },
+      omit: { routePolyline: true, pickupContactPhone: true, dropoffContactPhone: true, pickupContactName: true, dropoffContactName: true },
     });
 
+    const theirRows = { candidateId: { in: affected }, shipmentId: { in: open.map((s) => s.id) } };
+    const before = await prisma.recommendationLog.findMany({ where: theirRows, select: { candidateId: true, shipmentId: true } });
+    const known = new Set(before.map((row) => `${row.candidateId}|${row.shipmentId}`));
+
     const rows = [];
+    const fresh = [];
     for (const shipment of open) {
       for (const rec of rankCandidates(shipment, context)) {
+        // Shared-load suggestions are experimental, so they appear in the list but raise no message
+        if (!rec.isSharedLoad && !known.has(`${rec.candidateId}|${shipment.id}`)) fresh.push({ ...rec, shipment });
         rows.push({
           shipmentId: shipment.id,
           candidateId: rec.candidateId,
@@ -481,11 +548,10 @@ async function recomputeForUsers(userIds) {
     }
 
     await prisma.$transaction([
-      prisma.recommendationLog.deleteMany({
-        where: { candidateId: { in: affected }, shipmentId: { in: open.map((s) => s.id) } },
-      }),
+      prisma.recommendationLog.deleteMany({ where: theirRows }),
       prisma.recommendationLog.createMany({ data: rows }),
     ]);
+    if (notify) await notifyNewMatches(fresh);
     return rows.length;
   } catch (error) {
     logger.error('Error re-evaluating recommendations:', error);
@@ -519,18 +585,20 @@ async function getMatchedShipmentsForUser(user) {
       where: {
         status: 'PENDING',
         isDraft: false,
+        expectedDeliveryDate: { gte: today() },
         OR: [
           { id: { in: [...recByShipment.keys()] } },
           ...(vehicles.length ? [{ cargoWeight: { lte: maxCapacity } }] : []),
         ],
       },
-      omit: { routePolyline: true }, // C-33
+      // C-33; pickup and drop-off contacts are for the booked carrier only
+      omit: { routePolyline: true, pickupContactPhone: true, dropoffContactPhone: true, pickupContactName: true, dropoffContactName: true },
       include: {
         cargoOwner: {
           select: { id: true, name: true, avgRating: true },
         },
         bids: {
-          where: { bidderId: user.id },
+          where: { bidderId: user.id, status: 'ACTIVE', createdAt: { gt: bidCutoff() } },
           select: { id: true, proposedFare: true, status: true },
         },
       },
@@ -590,7 +658,7 @@ async function getMatchedShipmentsForUser(user) {
       .slice(0, 100);
   } catch (error) {
     logger.error('Error fetching matched shipments for user:', error);
-    return [];
+    throw error;
   }
 }
 

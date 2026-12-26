@@ -8,9 +8,10 @@ import '../../core/state/auth_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
+import 'resend_code.dart';
 
 /// Password recovery: request a reset token, then set a new password.
-/// The token reaches the user from SmartHaul support, so both steps live here.
+/// The code reaches the verified mailbox, so both steps live here.
 class RecoveryScreen extends StatefulWidget {
   const RecoveryScreen({super.key});
 
@@ -18,37 +19,50 @@ class RecoveryScreen extends StatefulWidget {
   State<RecoveryScreen> createState() => _RecoveryScreenState();
 }
 
-class _RecoveryScreenState extends State<RecoveryScreen> {
+class _RecoveryScreenState extends State<RecoveryScreen> with ResendCooldown<RecoveryScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _identifier = TextEditingController();
   final _token = TextEditingController();
+  final _confirmation = TextEditingController();
   final _password = TextEditingController();
   bool _requested = false;
   bool _hidePassword = true;
-  String? _message;
 
   @override
   void dispose() {
     _identifier.dispose();
     _token.dispose();
+    _confirmation.dispose();
     _password.dispose();
     super.dispose();
   }
 
   Future<void> _request() async {
+    if (!_requested && !_formKey.currentState!.validate()) return;
     final auth = context.read<AuthProvider>();
     final ok = await auth.requestRecovery(_identifier.text);
-    if (ok && mounted) setState(() => _requested = true);
+    if (!ok || !mounted) return;
+    setState(() => _requested = true);
+    startCooldown(auth.codeWaitSeconds);
+  }
+
+  /// Back to step 1, for a mistyped email or phone number.
+  void _changeAccount() {
+    context.read<AuthProvider>().clearError();
+    setState(() {
+      _requested = false;
+      _token.clear();
+      _password.clear();
+      _confirmation.clear();
+      resetCooldown();
+    });
   }
 
   Future<void> _reset() async {
+    if (!_formKey.currentState!.validate()) return;
     final l10n = AppLocalizations.of(context);
-    if (!Validators.isPassword(_password.text)) {
-      setState(() => _message = l10n.translate('passwordRule'));
-      return;
-    }
-    setState(() => _message = null);
     final auth = context.read<AuthProvider>();
-    final ok = await auth.resetPassword(_token.text, _password.text);
+    final ok = await auth.resetPassword(_token.text, _password.text, _identifier.text);
     if (ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.translate('passwordResetDone'))));
       Navigator.of(context).pop();
@@ -59,8 +73,6 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final auth = context.watch<AuthProvider>();
-    // A password-rule problem belongs under the password field; server errors go in the banner.
-    final passwordProblem = _message;
     final serverError = auth.error;
 
     return Scaffold(
@@ -70,9 +82,12 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
         title: Text(l10n.translate('forgotPassword')),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          children: [
+        child: Form(
+          key: _formKey,
+          // Not a lazy list: every field must stay built so the form can check all of them
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _Steps(
               current: _requested ? 2 : 1,
               first: l10n.translate('recoveryStepRequest'),
@@ -100,44 +115,65 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
             ),
             const SizedBox(height: 20),
             if (!_requested)
-              TextField(
+              TextFormField(
+                key: const Key('recoveryIdentifier'),
                 controller: _identifier,
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const [AutofillHints.username],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                validator: (v) => (v ?? '').trim().isEmpty ? l10n.translate('fieldRequired') : null,
                 decoration: InputDecoration(
                   labelText: l10n.translate('emailOrPhone'),
                   prefixIcon: const Icon(Icons.person_outline_rounded),
                 ),
               )
             else ...[
-              TextField(
+              ResendCodeButton(secondsLeft: secondsLeft, onPressed: auth.isLoading ? null : _request),
+              TextButton(
+                onPressed: auth.isLoading ? null : _changeAccount,
+                child: Text(l10n.translate('useOtherAccount')),
+              ),
+              TextFormField(
                 controller: _token,
+                keyboardType: TextInputType.number,
                 autofillHints: const [AutofillHints.oneTimeCode],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                validator: (v) => Validators.isEmailCode(v ?? '') ? null : l10n.translate('invalidCode'),
                 decoration: InputDecoration(
                   labelText: l10n.translate('resetToken'),
                   prefixIcon: const Icon(Icons.key_rounded),
                 ),
               ),
               const SizedBox(height: 14),
-              TextField(
+              TextFormField(
                 controller: _password,
                 obscureText: _hidePassword,
                 autofillHints: const [AutofillHints.newPassword],
-                onChanged: (_) {
-                  if (_message != null) setState(() => _message = null);
-                },
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                validator: (v) => Validators.isPassword(v ?? '') ? null : l10n.translate('passwordRule'),
                 decoration: InputDecoration(
                   labelText: l10n.translate('newPassword'),
                   prefixIcon: const Icon(Icons.lock_outline_rounded),
-                  helperText: passwordProblem == null ? l10n.translate('passwordRule') : null,
+                  helperText: l10n.translate('passwordRule'),
                   helperMaxLines: 2,
-                  errorText: passwordProblem,
                   errorMaxLines: 3,
                   suffixIcon: IconButton(
                     tooltip: _hidePassword ? l10n.translate('showPassword') : l10n.translate('hidePassword'),
                     icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                     onPressed: () => setState(() => _hidePassword = !_hidePassword),
                   ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _confirmation,
+                obscureText: _hidePassword,
+                autofillHints: const [AutofillHints.newPassword],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                validator: (v) => v == _password.text ? null : l10n.translate('passwordMismatch'),
+                decoration: InputDecoration(
+                  labelText: l10n.translate('confirmPassword'),
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
                 ),
               ),
             ],
@@ -154,7 +190,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
                   : Text(_requested ? l10n.translate('resetPassword') : l10n.translate('sendRecovery')),
             ),
-          ],
+          ])),
         ),
       ),
     );

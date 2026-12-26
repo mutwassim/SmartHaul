@@ -145,6 +145,7 @@ export interface Shipment {
   routePolyline?: string | null;
   isDistanceApproximate: boolean;
   status: ShipmentStatus;
+  isDraft?: boolean;
   bids?: Bid[];
   trip?: Trip | null;
   paymentRecord?: PaymentRecord | null;
@@ -153,6 +154,16 @@ export interface Shipment {
   recommendation?: { score: number; reasons: string[]; isReturnLoad: boolean; isSharedLoad: boolean; deadheadKm?: number | null } | null;
   completedAt?: string | null;
   createdAt: string;
+}
+
+/** One stored matching result, as administrators see it (FR-RM-10). */
+export interface MatchResult {
+  id: string;
+  candidate: { id: string; name: string; role: string; businessName?: string | null } | null;
+  matchType: 'ELIGIBLE' | 'RETURN_LOAD' | 'SHARED_LOAD';
+  score: number;
+  reasons: string[];
+  computedAt: string;
 }
 
 export interface Bid {
@@ -251,8 +262,8 @@ export interface AdminAuditLog {
   action: string;
   targetType: string;
   targetId: string;
-  previousState?: any;
-  newState?: any;
+  previousState?: unknown;
+  newState?: unknown;
   reason?: string | null;
   ipAddress?: string | null;
   timestamp: string;

@@ -5,11 +5,11 @@
  */
 jest.mock('../../src/middleware/rateLimiter.middleware', () => {
   const pass = (req, res, next) => next();
-  return { apiLimiter: pass, authLimiter: pass };
+  return { apiLimiter: pass, authLimiter: pass, registerLimiter: pass, mailLimiter: pass, profileLimiter: pass };
 });
 
 const {
-  ctx, app, prisma, request, API, auth, hoursAhead, register, uploadDoc, verify, giveVehicle, verifiedDriver,
+  ctx, app, prisma, request, API, auth, register, verify, giveVehicle, verifiedDriver,
   newShipment, bid, accept, bookedJob, setStatus, deliver, confirm, rnd,
 } = require('./srsHelpers');
 const { runDocumentExpiryCheck } = require('../../src/jobs/documentExpiry.job');

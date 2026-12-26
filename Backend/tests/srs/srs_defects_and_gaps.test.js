@@ -1,26 +1,13 @@
 const request = require('supertest');
 const app = require('../../src/app');
 const prisma = require('../../src/config/db');
-const { ROLES, SHIPMENT_STATUS } = require('../../src/config/constants');
-const matchingService = require('../../src/modules/matching/matching.service');
 
 describe('SRS Section 6.8 Known Gaps & Specific Defects Verification', () => {
-  let adminToken;
-  let driverToken;
   let fleetToken;
-  let testShipmentId;
 
   beforeAll(async () => {
-    // 1. Authenticate Admin
-    const adminRes = await request(app).post('/api/v1/auth/login').send({
-      identifier: 'admin@smarthaul.pk',
-      password: 'SmartHaul@Admin2026!',
-      role: 'ADMIN',
-    });
-    adminToken = adminRes.body.data ? adminRes.body.data.token : null;
-
     // 2. Register/Login a Driver
-    const driverRes = await request(app).post('/api/v1/auth/register').send({
+    await require('../mailFixture').register(app, {
       role: 'DRIVER',
       name: 'Audit Driver',
       email: 'audit_driver@haul.pk',
@@ -28,10 +15,9 @@ describe('SRS Section 6.8 Known Gaps & Specific Defects Verification', () => {
       password: 'DriverPass@2026!',
       cnicNumber: '37405-1111222-3',
     });
-    driverToken = driverRes.body.data ? driverRes.body.data.token : null;
 
     // 3. Register/Login a Fleet Owner
-    const fleetRes = await request(app).post('/api/v1/auth/register').send({
+    const fleetRes = await require('../mailFixture').register(app, {
       role: 'FLEET_OWNER',
       name: 'Audit Fleet Logistics',
       email: 'audit_fleet@haul.pk',
@@ -110,7 +96,7 @@ describe('SRS Section 6.8 Known Gaps & Specific Defects Verification', () => {
 
   // DEF-19: a lockout that has expired must not re-lock the account on the first wrong password
   test('DEF-19: expired lockout restarts the failed-login count', async () => {
-    const reg = await request(app).post('/api/v1/auth/register').send({
+    const reg = await require('../mailFixture').register(app, {
       role: 'CARGO_OWNER',
       name: 'Audit Lockout',
       email: 'audit_lockout@haul.pk',

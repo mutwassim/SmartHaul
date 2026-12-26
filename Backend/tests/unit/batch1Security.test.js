@@ -35,6 +35,8 @@ describe('C-02 upload file name cannot escape the uploads folder', () => {
   test('getAbsolutePath rejects keys that resolve outside the uploads root', () => {
     expect(() => storage.getAbsolutePath('../../etc/passwd')).toThrow('Invalid storage key');
     expect(() => storage.getAbsolutePath('verifications/../../x')).toThrow();
+    expect(() => storage.getAbsolutePath('')).toThrow('Invalid storage key'); // the folder itself is not a file
+    expect(() => storage.getAbsolutePath('.')).toThrow('Invalid storage key');
   });
 });
 

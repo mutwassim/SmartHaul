@@ -2,8 +2,8 @@
 openapi: 3.0.3
 info:
   title: SmartHaul API Specification
-  description: Digital Freight Logistics Platform API Backend conforming to SRS v1.0 (Revised)
-  version: 1.0.0
+  description: Digital Freight Logistics Platform API Backend conforming to SRS v1.3
+  version: 1.3.0
 servers:
   - url: http://localhost:5000/api/v1
     description: Local Development Server
@@ -16,6 +16,58 @@ paths:
         '200':
           description: API is operational
 
+  /auth/email-code:
+    post:
+      summary: Send a six-digit registration code to the mailbox
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role]
+              properties:
+                email: { type: string, format: email }
+                role: { type: string, enum: [CARGO_OWNER, DRIVER, FLEET_OWNER] }
+      responses:
+        '200': { description: 'Code sent, or already sent within the resend wait. data has sent and retryAfterSeconds.' }
+        '503': { description: Email service unavailable }
+
+  /auth/password-recovery/request:
+    post:
+      summary: Email a password reset code to the account's registered address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, role]
+              properties:
+                identifier: { type: string, description: Email or phone number }
+                role: { type: string, enum: [CARGO_OWNER, DRIVER, FLEET_OWNER, ADMIN] }
+      responses:
+        '200': { description: Neutral acknowledgement for known and unknown accounts }
+
+  /auth/password-recovery/reset:
+    post:
+      summary: Exchange one email code for a new password and end existing sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, role, token, newPassword]
+              properties:
+                identifier: { type: string }
+                role: { type: string, enum: [CARGO_OWNER, DRIVER, FLEET_OWNER, ADMIN] }
+                token: { type: string, pattern: '^[0-9]{6}$' }
+                newPassword: { type: string, format: password }
+      responses:
+        '200': { description: Password changed }
+        '400': { description: Invalid or expired code }
+
   /auth/register:
     post:
       summary: Self-register as Cargo Owner, Driver, or Fleet Owner (FR-SV-1)
@@ -26,7 +78,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [role, name, phone, email, password]
+              required: [role, name, phone, email, password, emailCode]
               properties:
                 role:
                   type: string
@@ -42,6 +94,7 @@ paths:
                 password:
                   type: string
                   example: "StrongPass@2026"
+                emailCode: { type: string, pattern: '^[0-9]{6}$' }
                 cnicNumber:
                   type: string
                   example: "37405-1234567-1"
@@ -69,6 +122,7 @@ paths:
               type: object
               required: [identifier, password, role]
               properties:
+                emailCode: { type: string, description: Required after EMAIL_CODE_REQUIRED }
                 identifier:
                   type: string
                   example: "cargo@smarthaul.pk"
@@ -85,7 +139,7 @@ paths:
         '401':
           description: Invalid credentials
         '423':
-          description: Account locked due to repeated failed logins (SEC-5)
+          description: Account locked due to repeated failed logins, whether or not the password is right (SEC-5)
 
   /shipments/preview-route:
     post:
@@ -183,6 +237,20 @@ paths:
         '201':
           description: POD uploaded
 
+  /admin/shipments/{id}/recommendations:
+    get:
+      summary: Stored matching result of a shipment, best first, with score and reasons (FR-RM-10)
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Recommended carriers with match type, score, reasons and time computed }
+        '404': { description: Shipment not found }
+
   /admin/verification-queue:
     get:
       summary: Pending driver & fleet document verification queue (FR-AD-5)
@@ -200,6 +268,1199 @@ paths:
       responses:
         '200':
           description: Verification decision processed
+
+  /auth/logout:
+    post:
+      summary: 'Sign out (FR-SV-2)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: '{message}' }
+        '401': { description: Not signed in }
+
+  /auth/refresh:
+    post:
+      summary: 'Issue a new token for an active session (SEC-3)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: '{token}' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+
+  /users/me:
+    get:
+      summary: 'Read the signed-in user''s profile (FR-CO-1, FR-DR-2, FR-FO-2)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'profile' }
+        '401': { description: Not signed in }
+    put:
+      summary: 'Update the profile (FR-CO-1, FR-DR-2, FR-FO-2)'
+      description: 'Access: Signed-in. Input: name, phone, email, preferredLanguage, businessName, businessAddress, serviceArea; currentPassword when phone or email changes; emailCode when email changes.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                phone: { type: string }
+                email: { type: string }
+                preferredLanguage: { type: string }
+                businessName: { type: string }
+                businessAddress: { type: string }
+                serviceArea: { type: array, items: { type: string } }
+                currentPassword: { type: string }
+                emailCode: { type: string }
+      responses:
+        '200': { description: 'updated user' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '409': { description: Conflict }
+        '422': { description: Validation failed }
+
+  /users/me/documents:
+    post:
+      summary: 'Upload a verification document (FR-SV-8, FR-SV-10)'
+      description: 'Access: Signed-in. Input: Multipart: file (JPEG or PNG), documentType (CNIC_FRONT, CNIC_BACK, DRIVING_LICENCE, VEHICLE_REGISTRATION or BUSINESS_REGISTRATION), expiryDate (a future date; required for DRIVING_LICENCE).'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+                documentType: { type: string }
+                expiryDate: { type: string }
+      responses:
+        '201': { description: 'document record' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '422': { description: Validation failed }
+    get:
+      summary: 'List own documents and their verification status (FR-SV-8)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list with verification status' }
+        '401': { description: Not signed in }
+
+  /users/me/saved-locations:
+    get:
+      summary: 'List saved locations (FR-CO-1)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+    post:
+      summary: 'Save a pickup or drop-off location (FR-CO-1)'
+      description: 'Access: Signed-in. Input: label, address, latitude, longitude, isDefault.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label: { type: string }
+                address: { type: string }
+                latitude: { type: number }
+                longitude: { type: number }
+                isDefault: { type: boolean }
+      responses:
+        '201': { description: 'saved location' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '422': { description: Validation failed }
+
+  /users/me/saved-locations/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: 'Delete a saved location (FR-CO-1)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'Done' }
+        '401': { description: Not signed in }
+        '404': { description: Not found }
+
+  /shipments/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: 'Read one shipment with its bids, trip, proof and payment record (FR-CO-6, FR-CO-9, FR-CO-11)'
+      description: 'Access: Owner, assigned carrier, administrator.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: '{shipment, bids, trip, proofOfDelivery, paymentRecord}' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /shipments/{id}/confirm-delivery:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Confirm delivery and complete the shipment (FR-CO-12, FR-NC-8)'
+      description: 'Access: Cargo owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'status COMPLETED' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /shipments/{id}/cancel:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: 'Cancel a shipment (FR-CO-8)'
+      description: 'Access: Cargo owner. Input: reason.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        '200': { description: 'status CANCELLED' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+        '422': { description: Validation failed }
+
+  /shipments/{id}/no-show:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Flag a no-show against the booked driver or fleet owner; reopens the shipment (FR-CO-8)'
+      description: 'Access: Cargo owner. Input: reason (optional).'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        '200': { description: 'penaltiesThisMonth, accountSuspended' }
+        '401': { description: Not signed in }
+        '404': { description: Not found }
+        '409': { description: Conflict }
+        '422': { description: Validation failed }
+
+  /shipments/{id}/repeat:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Repeat a previous shipment (FR-CO-2)'
+      description: 'Access: Cargo owner. Input: expectedDeliveryDate.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expectedDeliveryDate: { type: string }
+      responses:
+        '201': { description: 'new shipment with matchedCarriers' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /shipments/{id}/publish:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Publish a saved draft shipment so drivers can bid (FR-CO-5)'
+      description: 'Access: Cargo owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'shipment with matchedCarriers' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+        '409': { description: Conflict }
+
+  /driver/matched-shipments/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: 'Read one matched shipment before bidding (FR-DR-5)'
+      description: 'Access: Driver, fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'shipment with the driver''s own bid' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /driver/bids/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: 'Revise a bid (FR-DR-7)'
+      description: 'Access: Driver, fleet owner. Input: proposedFare, estimatedDeliveryTime.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                proposedFare: { type: number }
+                estimatedDeliveryTime: { type: string }
+      responses:
+        '200': { description: 'bid' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+        '422': { description: Validation failed }
+    delete:
+      summary: 'Withdraw a bid (FR-DR-7)'
+      description: 'Access: Driver, fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'status WITHDRAWN' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /driver/active-trip:
+    get:
+      summary: 'Read the driver''s active trip (FR-DR-8)'
+      description: 'Access: Driver.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: '{trip, shipment, statusLogs, isInterrupted}' }
+        '401': { description: Not signed in }
+
+  /driver/trips/{id}/status/batch-sync:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Synchronise status changes queued offline (FR-DR-11)'
+      description: 'Access: Driver. Input: statusUpdates: list of 1 to 20 {status, timestamp, note}.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                statusUpdates: { type: array, items: { type: object } }
+      responses:
+        '200': { description: '{synchronizedCount, currentStatus}' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '422': { description: Validation failed }
+
+  /driver/trips/{id}/positions/batch-sync:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Synchronise location reports queued offline (FR-RT-12)'
+      description: 'Access: Driver. Input: positions: list of {latitude, longitude, accuracy, timestamp}.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                positions: { type: array, items: { type: object } }
+      responses:
+        '200': { description: '{ingestedPositionsCount}' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '422': { description: Validation failed }
+
+  /driver/earnings:
+    get:
+      summary: 'Read earnings and payment status (FR-DR-16)'
+      description: 'Access: Driver. Input: from, to (optional).'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+      responses:
+        '200': { description: '{totalEarned, amountReceived, pendingBalance, completedTrips}' }
+        '401': { description: Not signed in }
+
+  /driver/fleet-invitations:
+    get:
+      summary: 'List fleet invitations waiting for the driver (FR-FO-7)'
+      description: 'Access: Driver.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+
+  /driver/fleet-invitations/{id}/accept:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Accept a fleet invitation and join the fleet (FR-FO-7)'
+      description: 'Access: Driver.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'Done' }
+        '401': { description: Not signed in }
+        '404': { description: Not found }
+
+  /driver/fleet-invitations/{id}/decline:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Decline a fleet invitation (FR-FO-7)'
+      description: 'Access: Driver.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'Done' }
+        '401': { description: Not signed in }
+        '404': { description: Not found }
+
+  /driver/penalties:
+    get:
+      summary: 'List the caller''s no-show penalties and this month''s active count (FR-CO-8)'
+      description: 'Access: Driver, Fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'activeThisMonth, limit, penalties' }
+        '401': { description: Not signed in }
+
+  /driver/availability:
+    put:
+      summary: 'Turn the Accepting bids switch on or off. Switching off deletes the stored position (FR-DR-19, FR-RM-4)'
+      description: 'Access: Driver. Input: accepting (true or false).'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accepting: { type: boolean }
+      responses:
+        '200': { description: '{isAcceptingBids}' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '422': { description: Validation failed }
+
+  /driver/location:
+    post:
+      summary: 'Share the driver''s latest position for matching while Accepting bids is on. Only the latest position is kept (FR-DR-19, FR-RM-5)'
+      description: 'Access: Driver. Input: latitude, longitude.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                latitude: { type: number }
+                longitude: { type: number }
+      responses:
+        '200': { description: '{recordedAt}' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '409': { description: Conflict }
+        '422': { description: Validation failed }
+
+  /driver/vehicles:
+    get:
+      summary: 'List the owner-driver''s own vehicles (FR-DR-2)'
+      description: 'Access: Driver.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+    post:
+      summary: 'Register a vehicle (owner-driver) (FR-DR-2)'
+      description: 'Access: Verified driver. Input: registrationNumber, vehicleType, ratedCapacity, model, year, defaultDriverId.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                registrationNumber: { type: string }
+                vehicleType: { type: string }
+                ratedCapacity: { type: number }
+                model: { type: string }
+                year: { type: number }
+                defaultDriverId: { type: string }
+      responses:
+        '201': { description: 'vehicle' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '409': { description: Conflict }
+        '422': { description: Validation failed }
+
+  /driver/vehicles/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: 'Update an owner-driver''s vehicle (FR-DR-2)'
+      description: 'Access: Verified driver. Input: model, year, availabilityStatus, defaultDriverId.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                model: { type: string }
+                year: { type: number }
+                availabilityStatus: { type: string }
+                defaultDriverId: { type: string }
+      responses:
+        '200': { description: 'vehicle' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+        '422': { description: Validation failed }
+    delete:
+      summary: 'Remove an owner-driver''s vehicle (made Inactive if it has carried or bid on a shipment) (FR-DR-2)'
+      description: 'Access: Verified driver.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'Done' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /fleet/vehicles:
+    get:
+      summary: 'List fleet vehicles (FR-FO-3 to FR-FO-5)'
+      description: 'Access: Fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+    post:
+      summary: 'Register a vehicle (FR-FO-3 to FR-FO-5)'
+      description: 'Access: Fleet owner. Input: registrationNumber, vehicleType, ratedCapacity, model, year, defaultDriverId.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                registrationNumber: { type: string }
+                vehicleType: { type: string }
+                ratedCapacity: { type: number }
+                model: { type: string }
+                year: { type: number }
+                defaultDriverId: { type: string }
+      responses:
+        '201': { description: 'vehicle' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '409': { description: Conflict }
+        '422': { description: Validation failed }
+
+  /fleet/vehicles/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: 'Update a vehicle (FR-FO-3 to FR-FO-5)'
+      description: 'Access: Fleet owner. Input: model, year, availabilityStatus, defaultDriverId (vehicle type, capacity and registration number are fixed at registration).'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                model: { type: string }
+                year: { type: number }
+                availabilityStatus: { type: string }
+                defaultDriverId: { type: string }
+      responses:
+        '200': { description: 'vehicle' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '404': { description: Not found }
+        '422': { description: Validation failed }
+    delete:
+      summary: 'Remove a vehicle (FR-FO-3 to FR-FO-5)'
+      description: 'Access: Fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'Done' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '404': { description: Not found }
+
+  /fleet/drivers:
+    get:
+      summary: 'List fleet drivers (FR-FO-6 to FR-FO-8)'
+      description: 'Access: Fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+    post:
+      summary: 'Invite a driver to the fleet; the driver joins on accepting (FR-FO-6 to FR-FO-8)'
+      description: 'Access: Fleet owner. Input: driverId or phone (one is required).'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                driverId: { type: string }
+                phone: { type: string }
+      responses:
+        '201': { description: 'link' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '409': { description: Conflict }
+        '422': { description: Validation failed }
+
+  /fleet/drivers/available:
+    get:
+      summary: 'List drivers available for assignment (FR-FO-6 to FR-FO-8)'
+      description: 'Access: Fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+
+  /fleet/bookings:
+    get:
+      summary: 'List won bookings that wait for a driver and vehicle (FR-FO-11)'
+      description: 'Access: Fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+
+  /fleet/drivers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: 'Remove a driver from the fleet (FR-FO-6 to FR-FO-8)'
+      description: 'Access: Fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'Done' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '404': { description: Not found }
+
+  /fleet/assign:
+    post:
+      summary: 'Assign a driver and vehicle to a booking (FR-FO-11)'
+      description: 'Access: Fleet owner. Input: shipmentId, driverId, vehicleId.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shipmentId: { type: string }
+                driverId: { type: string }
+                vehicleId: { type: string }
+      responses:
+        '201': { description: 'trip' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '409': { description: Conflict }
+        '422': { description: Validation failed }
+
+  /fleet/live-map:
+    get:
+      summary: 'Read active trips with last positions for the live map (FR-FO-12)'
+      description: 'Access: Fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list of active trips with last position' }
+        '401': { description: Not signed in }
+
+  /fleet/reports/driver-performance:
+    get:
+      summary: 'Report driver performance (FR-FO-15)'
+      description: 'Access: Fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+
+  /fleet/reports/vehicle-utilization:
+    get:
+      summary: 'Report vehicle utilisation (FR-FO-16, FR-AR-6)'
+      description: 'Access: Fleet owner.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+
+  /admin/provision-account:
+    post:
+      summary: 'Create an administrator account (FR-AD-1)'
+      description: 'Access: Administrator. Input: name, email, phone, password.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                email: { type: string }
+                phone: { type: string }
+                password: { type: string }
+      responses:
+        '201': { description: 'administrator' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '409': { description: Conflict }
+        '422': { description: Validation failed }
+
+  /admin/verification/{id}/documents:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: 'Read an applicant''s documents (FR-AD-3)'
+      description: 'Access: Administrator.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'documents with signed links' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /admin/users/{id}/status:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Suspend or reinstate an account (FR-AD-5, FR-AD-13)'
+      description: 'Access: Administrator. Input: status (VERIFIED, ACTIVE or SUSPENDED), reason.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string }
+                reason: { type: string }
+      responses:
+        '200': { description: 'Done' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+        '422': { description: Validation failed }
+
+  /admin/users:
+    get:
+      summary: 'List users with filters (FR-AD-5)'
+      description: 'Access: Administrator. Input: role, accountStatus, search, page, limit.'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: role, in: query, schema: { type: string } }
+        - { name: accountStatus, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: number } }
+        - { name: limit, in: query, schema: { type: number } }
+      responses:
+        '200': { description: '{users, pagination}' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+
+  /admin/shipments:
+    get:
+      summary: 'List all shipments (FR-AD-6, FR-AD-7)'
+      description: 'Access: Administrator. Input: status, search, pickup, dropoff, party, from, to, page, limit.'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: pickup, in: query, schema: { type: string } }
+        - { name: dropoff, in: query, schema: { type: string } }
+        - { name: party, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: number } }
+        - { name: limit, in: query, schema: { type: number } }
+      responses:
+        '200': { description: '{shipments, pagination}' }
+        '401': { description: Not signed in }
+
+  /admin/shipments/exceptional:
+    get:
+      summary: 'List exceptional shipments (FR-AD-8)'
+      description: 'Access: Administrator. Input: cancelledWithin (optional), unit (optional).'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: cancelledWithin, in: query, schema: { type: string } }
+        - { name: unit, in: query, schema: { type: string } }
+      responses:
+        '200': { description: '{interruptedTracking, unconfirmedDeliveries, disputedShipments}' }
+        '401': { description: Not signed in }
+
+  /admin/complaints:
+    get:
+      summary: 'List complaints (FR-AD-9)'
+      description: 'Access: Administrator. Input: status, category, page, limit.'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: number } }
+        - { name: limit, in: query, schema: { type: number } }
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+
+  /admin/complaints/{id}/resolve:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Record a decision on a complaint (FR-AD-10, FR-NC-10)'
+      description: 'Access: Administrator. Input: decision (RESOLVED or REJECTED), adminRemarks; optional adjustedFare, adjustedPaymentStatus, waivePenalty.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision: { type: string }
+                adminRemarks: { type: string }
+                adjustedFare: { type: number }
+                adjustedPaymentStatus: { type: string }
+                waivePenalty: { type: boolean }
+      responses:
+        '200': { description: 'complaint' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+        '422': { description: Validation failed }
+
+  /admin/audit-logs:
+    get:
+      summary: 'Read the administrative audit log (FR-AD-13)'
+      description: 'Access: Administrator. Input: targetType, adminId, page, limit.'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: targetType, in: query, schema: { type: string } }
+        - { name: adminId, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: number } }
+        - { name: limit, in: query, schema: { type: number } }
+      responses:
+        '200': { description: '{auditLogs, pagination}' }
+        '401': { description: Not signed in }
+
+  /admin/auth-logs:
+    get:
+      summary: 'Read the sign-in log (FR-SV-13)'
+      description: 'Access: Administrator. Input: action, role, search, from, to, page, limit.'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: action, in: query, schema: { type: string } }
+        - { name: role, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: number } }
+        - { name: limit, in: query, schema: { type: number } }
+      responses:
+        '200': { description: 'list with pagination' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+
+  /admin/announcements:
+    post:
+      summary: 'Send a platform announcement (FR-AD-14)'
+      description: 'Access: Administrator. Input: title, message, targetRole.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                message: { type: string }
+                targetRole: { type: string }
+      responses:
+        '201': { description: '{announcementId, dispatchedCount}' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '422': { description: Validation failed }
+
+  /payments:
+    get:
+      summary: 'List payment records and totals (FR-PM-5, FR-CO-14, FR-DR-16, FR-FO-14)'
+      description: 'Access: Signed-in. Input: status, page, limit.'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: number } }
+        - { name: limit, in: query, schema: { type: number } }
+      responses:
+        '200': { description: 'list of payment records with pagination' }
+        '401': { description: Not signed in }
+
+  /payments/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: 'Read one payment record with its history (FR-PM-3, FR-PM-7)'
+      description: 'Access: Parties, administrator.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: '{paymentRecord, shipment, statusLogs}' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /payments/{id}/status:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Update a payment status (FR-PM-2, FR-PM-4, FR-NC-9)'
+      description: 'Access: Signed-in. Input: status (PARTIAL or PAID), amountReceived, note.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string }
+                amountReceived: { type: number }
+                note: { type: string }
+      responses:
+        '200': { description: '{message}' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+        '422': { description: Validation failed }
+
+  /payments/{id}/dispute:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: 'Raise a payment dispute and freeze the record (FR-PM-6, FR-AD-11)'
+      description: 'Access: Signed-in. Input: description.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description: { type: string }
+      responses:
+        '200': { description: '{isFrozen true}' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+        '422': { description: Validation failed }
+
+  /complaints:
+    post:
+      summary: 'Submit a complaint (FR-CO-16, FR-DR-18, FR-FO-17)'
+      description: 'Access: Signed-in. Input: shipmentId, category, description; multipart attachments (optional).'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                shipmentId: { type: string }
+                category: { type: string }
+                description: { type: string }
+                attachments: { type: array, maxItems: 3, items: { type: string, format: binary } }
+      responses:
+        '201': { description: '{complaintNumber, status PENDING}' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+    get:
+      summary: 'List own complaints (FR-CO-17)'
+      description: 'Access: Signed-in. Input: page, limit.'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: number } }
+        - { name: limit, in: query, schema: { type: number } }
+      responses:
+        '200': { description: 'own complaints' }
+        '401': { description: Not signed in }
+
+  /complaints/{id}/withdraw:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: 'Withdraw a complaint (FR-CO-17)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'status WITHDRAWN' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /ratings:
+    post:
+      summary: 'Rate the other party after delivery (FR-CO-15, FR-DR-17)'
+      description: 'Access: Signed-in. Input: shipmentId, score (1 to 5), review.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shipmentId: { type: string }
+                score: { type: number }
+                review: { type: string }
+      responses:
+        '201': { description: 'rating' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+
+  /ratings/user/{userId}:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: 'Read a user''s rating summary (FR-CO-15, FR-DR-17)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: '{avgRating, totalRatings, ratings}' }
+        '401': { description: Not signed in }
+        '404': { description: Not found }
+
+  /messages/shipment/{shipmentId}:
+    parameters:
+      - { name: shipmentId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: 'Read a shipment''s messages (FR-NC-11, FR-NC-12)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+    post:
+      summary: 'Send a message on a shipment (FR-NC-11, FR-NC-12)'
+      description: 'Access: Signed-in. Input: content.'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content: { type: string }
+      responses:
+        '201': { description: 'message' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /notifications:
+    get:
+      summary: 'List notifications (FR-NC-13)'
+      description: 'Access: Signed-in. Input: page, limit.'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: number } }
+        - { name: limit, in: query, schema: { type: number } }
+      responses:
+        '200': { description: 'list' }
+        '401': { description: Not signed in }
+
+  /notifications/{id}/read:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: 'Mark one notification read (FR-NC-13)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'Done' }
+        '401': { description: Not signed in }
+        '404': { description: Not found }
+
+  /notifications/read-all:
+    put:
+      summary: 'Mark all notifications read (FR-NC-13)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: '{updatedCount}' }
+        '401': { description: Not signed in }
+
+  /notifications/device-token:
+    post:
+      summary: 'Register a device for push messages (FR-NC-14)'
+      description: 'Access: Signed-in. Input: token, platform (ANDROID, IOS, WEB).'
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token: { type: string }
+                platform: { type: string }
+      responses:
+        '200': { description: 'Done' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+
+  /tracking/shipment/{shipmentId}:
+    parameters:
+      - { name: shipmentId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: 'Read the live position and estimated arrival of a shipment (FR-CO-10, FR-RT-6, FR-RT-7)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: '{tripId, shipmentStatus, currentPosition, estimatedArrivalMinutes, remainingDistanceKm}' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /tracking/trip/{tripId}/history:
+    parameters:
+      - { name: tripId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: 'Read the route history of a trip (FR-RT-9)'
+      description: 'Access: Signed-in.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: 'list of positions' }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
+
+  /analytics/platform-summary:
+    get:
+      summary: 'Read platform totals (FR-AD-12, FR-AR-2)'
+      description: 'Access: Administrator.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: '{usersByRole, shipmentsByStatus, totalGMV, activeDisputes}' }
+        '401': { description: Not signed in }
+
+  /analytics/verifications:
+    get:
+      summary: 'Read verification statistics (FR-AR-1)'
+      description: 'Access: Administrator.'
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: '{pendingCount, approvedCount, rejectedCount, avgReviewHours}' }
+        '401': { description: Not signed in }
+
+  /analytics/payments:
+    get:
+      summary: 'Read payment totals by status for a period (FR-PM-8, FR-AR-7)'
+      description: 'Access: Administrator. Input: Optional period of booking dates.'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 'payment totals by status' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+
+  /analytics/route-demand:
+    get:
+      summary: 'Read route demand and average fares (FR-AR-3, FR-AR-4)'
+      description: 'Access: Administrator, fleet owner. Input: from, to (optional).'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 'list of {corridor, count, avgFare}' }
+        '401': { description: Not signed in }
+
+  /analytics/empty-running:
+    get:
+      summary: 'Read the empty-running report (FR-AR-6)'
+      description: 'Access: Administrator, fleet owner. Input: from, to (optional).'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+      responses:
+        '200': { description: '{returnLoadsMatched, estimatedFuelSavedKm, emptyTripReductionPct}' }
+        '401': { description: Not signed in }
+
+  /analytics/export:
+    get:
+      summary: 'Export a report (FR-AR-5)'
+      description: 'Access: Administrator. Input: reportType (shipments).'
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: reportType, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 'file stream' }
+        '400': { description: Request not allowed }
+        '401': { description: Not signed in }
+        '403': { description: Not permitted }
+
+  /storage/file:
+    get:
+      summary: 'Serve a stored image through a signed link (FR-SV-10, FR-AD-3)'
+      description: 'Access: Signed link. Input: key, expires, sig.'
+      parameters:
+        - { name: key, in: query, schema: { type: string } }
+        - { name: expires, in: query, schema: { type: number } }
+        - { name: sig, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 'image stream' }
+        '400': { description: Request not allowed }
+        '403': { description: Not permitted }
+        '404': { description: Not found }
 
 components:
   securitySchemes:

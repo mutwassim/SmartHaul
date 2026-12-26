@@ -63,12 +63,22 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       firstDate: now.add(const Duration(days: 1)),
       lastDate: now.add(const Duration(days: 365 * 20)),
     );
-    if (date != null) setState(() => _expiry = date);
+    if (date != null) {
+      setState(() {
+        _expiry = date;
+        _problem = null;
+      });
+    }
   }
 
   Future<void> _upload(String type, ImageSource source) async {
     final l10n = AppLocalizations.of(context);
     final docs = context.read<DocumentProvider>();
+    // The server asks for it too: verification ends when a licence expires (FR-SV-12)
+    if (type == 'DRIVING_LICENCE' && _expiry == null) {
+      setState(() => _problem = l10n.translate('licenceExpiryRequired'));
+      return;
+    }
     final picked = await _picker.pickImage(source: source, maxWidth: 2000, imageQuality: 85);
     if (picked == null) return;
     final bytes = await picked.readAsBytes();
@@ -147,7 +157,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 OutlinedButton.icon(
                   icon: const Icon(Icons.event_rounded),
                   label: Text(_expiry == null
-                      ? l10n.translate('setExpiry')
+                      ? l10n.translate(type == 'DRIVING_LICENCE' ? 'setLicenceExpiry' : 'setExpiry')
                       : '${l10n.translate('expiresOn')}: ${_date(_expiry!)}'),
                   onPressed: docs.isLoading ? null : _pickExpiry,
                 ),

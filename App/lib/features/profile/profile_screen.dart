@@ -14,6 +14,7 @@ import '../../core/state/auth_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_typography.dart';
+import '../auth/resend_code.dart';
 
 /// View and update the signed-in user's details: cargo owners their contact
 /// and business details (FR-CO-1), drivers their contact number and service
@@ -25,8 +26,10 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends State<ProfileScreen> with ResendCooldown<ProfileScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  final _code = TextEditingController();
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _email = TextEditingController();
@@ -46,12 +49,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _businessAddress.text = user.businessAddress ?? '';
       _serviceArea.text = user.serviceArea.join(', ');
     }
+    _phone.addListener(() => setState(() {}));
+    _email.addListener(_emailEdited);
     WidgetsBinding.instance.addPostFrameCallback((_) => context.read<AuthProvider>().refreshProfile());
+  }
+
+  bool _codeSent = false;
+
+  /// The address the current code was sent to.
+  String _codeFor = '';
+
+  /// Letter case does not make another address.
+  bool _emailChanged(UserModel? user) => _email.text.trim().toLowerCase() != (user?.email ?? '').toLowerCase();
+  bool _phoneChanged(UserModel? user) => _phone.text.trim() != user?.phone;
+
+  /// A code belongs to one address, so changing the address starts over.
+  void _emailEdited() {
+    setState(() {
+      if (_codeSent && _codeFor != _email.text.trim()) _forgetCode();
+    });
+  }
+
+  void _forgetCode() {
+    _code.clear();
+    _codeSent = false;
+    resetCooldown();
+  }
+
+  Future<void> _sendCode() async {
+    final auth = context.read<AuthProvider>();
+    final email = _email.text.trim();
+    if (!await auth.requestEmailChangeCode(email, _password.text) || !mounted) return;
+    setState(() {
+      _code.clear();
+      _codeFor = email;
+      _codeSent = true;
+    });
+    startCooldown(auth.codeWaitSeconds);
   }
 
   @override
   void dispose() {
-    for (final controller in [_name, _phone, _email, _businessName, _businessAddress, _serviceArea]) {
+    for (final controller in [_password, _code, _name, _phone, _email, _businessName, _businessAddress, _serviceArea]) {
       controller.dispose();
     }
     super.dispose();
@@ -68,18 +107,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final user = auth.user;
     if (user == null) return;
+    if (_emailChanged(user) && !_codeSent) return _sendCode();
     final isCargoOwner = user.role == UserRole.cargoOwner;
 
     final changes = <String, dynamic>{
       if (_name.text.trim() != user.fullName) 'name': _name.text.trim(),
-      if (_phone.text.trim() != user.phone) 'phone': _phone.text.trim(),
-      if (_email.text.trim().toLowerCase() != (user.email ?? '')) 'email': _email.text.trim(),
+      if (_phoneChanged(user)) 'phone': _phone.text.trim(),
+      if (_emailChanged(user)) 'email': _email.text.trim(),
       if (isCargoOwner) 'businessName': _businessName.text.trim(),
       if (isCargoOwner) 'businessAddress': _businessAddress.text.trim(),
       if (user.role == UserRole.driver) 'serviceArea': parseAreas(_serviceArea.text),
     };
+    if (changes.containsKey('email') || changes.containsKey('phone')) changes['currentPassword'] = _password.text;
+    if (changes.containsKey('email')) changes['emailCode'] = _code.text.trim();
     final ok = await auth.updateProfile(changes);
     if (!mounted || !ok) return;
+    _password.clear();
+    setState(_forgetCode);
     messenger.showSnackBar(SnackBar(content: Text(l10n.translate('profileSaved'))));
   }
 
@@ -147,6 +191,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ]),
                 ]),
+                if (_phoneChanged(user) || _emailChanged(user))
+                  SectionCard(title: l10n.translate('confirmContactChange'), children: [
+                    _field(_password, l10n.translate('password'),
+                        obscure: true,
+                        validator: (v) => (v ?? '').isEmpty ? l10n.translate('fieldRequired') : null),
+                    if (_emailChanged(user) && !_codeSent)
+                      OutlinedButton(
+                        onPressed: auth.isLoading ? null : _save,
+                        child: Text(l10n.translate('sendRecovery')),
+                      ),
+                    if (_emailChanged(user) && _codeSent) ...[
+                      _field(_code, l10n.translate('resetToken'),
+                          keyboard: TextInputType.number,
+                          validator: (v) => Validators.isEmailCode(v ?? '') ? null : l10n.translate('invalidCode')),
+                      ResendCodeButton(secondsLeft: secondsLeft, onPressed: auth.isLoading ? null : _sendCode),
+                    ],
+                  ]),
               ],
             ),
           ),
@@ -167,6 +228,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String? helper,
     int lines = 1,
     TextInputType? keyboard,
+    bool obscure = false,
     String? Function(String?)? validator,
   }) =>
       Padding(
@@ -174,6 +236,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: TextFormField(
           controller: controller,
           keyboardType: keyboard,
+          obscureText: obscure,
           maxLines: lines,
           decoration: InputDecoration(labelText: label, helperText: helper, helperMaxLines: 3),
           validator: validator,

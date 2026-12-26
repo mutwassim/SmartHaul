@@ -18,9 +18,7 @@ const updateUserStatusSchema = z.object({
   reason: z.string().min(3, 'Reason is required for status change (BR-28)'),
 });
 
-const issueResetTokenSchema = z.object({
-  reason: z.string().min(3, 'Reason is required (identity check performed)'),
-});
+
 
 const resolveComplaintSchema = z.object({
   // UNDER_REVIEW takes a Pending complaint up; RESOLVED and REJECTED close it (FR-AD-10)
@@ -44,7 +42,6 @@ module.exports = {
   provisionAdminSchema,
   verificationDecisionSchema,
   updateUserStatusSchema,
-  issueResetTokenSchema,
   resolveComplaintSchema,
   broadcastAnnouncementSchema,
 };

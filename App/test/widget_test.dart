@@ -48,6 +48,38 @@ void main() {
     expect(find.text('Lahore → Islamabad'), findsWidgets);
   });
 
+  testWidgets('cancel and dismissal never report a booked driver', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final t = await buildServices();
+    t.api
+      ..on('POST /auth/login', (_, __) => {'token': 'tok', 'user': userJson()})
+      ..on('GET /shipments', (_, __) => [shipmentJson(status: 'BOOKED')]);
+    await tester.pumpWidget(SmartHaulApp(services: t.services));
+    await tester.pumpAndSettle();
+    await _signIn(tester, driver: false);
+    t.services.appState.setNavIndex(1);
+    await tester.pumpAndSettle();
+    for (final cancel in [true, false]) {
+      final action = find.text('Driver did not arrive');
+      await tester.ensureVisible(action);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      if (cancel) {
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      } else {
+        await tester.tapAt(const Offset(4, 4));
+      }
+      await tester.pumpAndSettle();
+      // Let the dialog controller dispose after its exit animation.
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(t.api.calls.where((c) => c.contains('no-show')), isEmpty);
+    }
+  });
+
   testWidgets('wrong password shows the server message and stays on sign in', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;

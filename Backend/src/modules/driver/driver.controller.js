@@ -1,12 +1,13 @@
 const prisma = require('../../config/db');
 const { isBidExpired } = require('../../utils/bids');
+const { deadline } = require('../../utils/deliveryDate');
 const {
   getMatchedShipmentsForUser,
   isCargoCompatibleWithVehicle,
   recomputeForUsers,
   computeRecommendationsForShipment,
 } = require('../matching/matching.service');
-const { uploadProofOfDelivery, generateSignedReadUrl } = require('../../services/storage.service');
+const { uploadProofOfDelivery } = require('../../services/storage.service');
 const { dispatchNotification } = require('../../services/fcm.service');
 const { successResponse, errorResponse } = require('../../utils/response');
 const { refreshApproximateRoute } = require('../../services/routeRefresh.service');
@@ -15,7 +16,6 @@ const {
   BID_STATUS,
   SHIPMENT_STATUS,
   VALID_STATUS_TRANSITIONS,
-  ACCOUNT_STATUS,
   LIMITS,
   ROLES,
 } = require('../../config/constants');
@@ -71,6 +71,10 @@ async function getMatchedShipmentDetail(req, res, next) {
     if (!shipment) return errorResponse(res, 'SHIPMENT_NOT_FOUND', 'Shipment not found', 404);
 
     const routed = await refreshApproximateRoute(shipment);
+    delete routed.pickupContactPhone;
+    delete routed.dropoffContactPhone;
+    delete routed.pickupContactName;
+    delete routed.dropoffContactName;
     return successResponse(
       res,
       { ...routed, myBid: myBid || null, recommendation: matched ? matched.recommendation : null },
@@ -81,21 +85,27 @@ async function getMatchedShipmentDetail(req, res, next) {
   }
 }
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-// A bid may promise delivery up to the end of the shipment's expected delivery day (UTC)
+
 function deliveryDeadline(shipment) {
-  const d = new Date(shipment.expectedDeliveryDate);
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + MS_PER_DAY);
+  return deadline(shipment.expectedDeliveryDate);
 }
 
 /**
  * Submit bid on open shipment
- * Requirement: FR-DR-6, FR-DR-6, BR-3, BR-7, BR-9
+ * Requirement: FR-DR-6, BR-3, BR-7, BR-9
  */
 async function submitBid(req, res, next) {
   try {
     const { shipmentId, proposedFare, estimatedDeliveryTime, vehicleId } = req.body;
+
+    // A driver who switched Accepting bids off neither sees loads nor bids on them (FR-DR-19)
+    if (req.user.role === ROLES.DRIVER) {
+      const me = await prisma.user.findUnique({ where: { id: req.user.id }, select: { isAcceptingBids: true } });
+      if (me && me.isAcceptingBids === false) {
+        return errorResponse(res, 'NOT_ACCEPTING_BIDS', 'Accepting bids is switched off. Switch it on to bid on loads.', 409);
+      }
+    }
 
     // 1. Shipment must be open: PENDING and published, not a draft (BR-9, FR-CO-7)
     const shipment = await prisma.shipment.findUnique({
@@ -163,17 +173,22 @@ async function submitBid(req, res, next) {
 
     let bid;
     try {
-      bid = await prisma.bid.create({
-        data: {
-          shipmentId,
-          bidderId: req.user.id,
-          vehicleId: vehicle.id,
-          offeredVehicleType: vehicle.vehicleType,
-          proposedFare,
-          estimatedDeliveryTime: eta,
-          status: BID_STATUS.ACTIVE,
-        },
+      bid = await prisma.$transaction(async tx => {
+        const open = await tx.$queryRaw`SELECT id FROM "Shipment" WHERE id = ${shipmentId} AND status = 'PENDING' AND NOT "isDraft" FOR UPDATE`;
+        if (!open.length) return null;
+        return tx.bid.create({
+          data: {
+            shipmentId,
+            bidderId: req.user.id,
+            vehicleId: vehicle.id,
+            offeredVehicleType: vehicle.vehicleType,
+            proposedFare,
+            estimatedDeliveryTime: eta,
+            status: BID_STATUS.ACTIVE,
+          },
+        });
       });
+      if (!bid) return errorResponse(res, 'SHIPMENT_NOT_OPEN', 'Shipment is no longer open.', 409);
     } catch (error) {
       if (error.code === 'P2002') return duplicate();
       throw error;
@@ -257,6 +272,13 @@ async function updateBid(req, res, next) {
     }
 
     const updatedBid = await prisma.bid.findUnique({ where: { id: bidId } });
+    await dispatchNotification({
+      recipientId: bid.shipment.cargoOwnerId,
+      type: 'NEW_BID_RECEIVED',
+      title: 'Bid revised',
+      message: 'A bid was revised for shipment ' + bid.shipment.shipmentNumber,
+      relatedShipmentId: bid.shipment.id,
+    });
     return successResponse(res, updatedBid, 'Bid revised successfully');
   } catch (error) {
     next(error);
@@ -390,9 +412,9 @@ async function reopenAfterDriverCancel(trip, driver, reason) {
     throw error;
   }
 
-  // The vehicle is free and the shipment is open again: re-evaluate both, without notifying (FR-RM-11)
+  // The vehicle is free and the shipment is open again: re-evaluate both (FR-RM-11)
   await recomputeForUsers([trip.driverId, trip.fleetOwnerId]);
-  await computeRecommendationsForShipment(trip.shipmentId, { notify: false });
+  await computeRecommendationsForShipment(trip.shipmentId, { reopened: true });
 
   const number = trip.shipment.shipmentNumber;
   await dispatchNotification({
@@ -436,7 +458,7 @@ async function lastStatusLogTime(tripId) {
 
 /**
  * Advance trip status along lifecycle
- * Requirement: FR-DR-9, FR-DR-10, FR-DR-9, BR-14, BR-15, BR-16
+ * Requirement: FR-DR-9, FR-DR-10, BR-14, BR-15, BR-16
  */
 async function updateTripStatus(req, res, next) {
   try {
@@ -601,15 +623,6 @@ async function uploadPOD(req, res, next) {
         res,
         'TOO_MANY_IMAGES',
         `Maximum ${LIMITS.MAX_POD_IMAGES} Proof of Delivery images allowed in total; ${alreadyUploaded} already uploaded (BR-18)`,
-        400
-      );
-    }
-
-    if (req.files.length > LIMITS.MAX_POD_IMAGES) {
-      return errorResponse(
-        res,
-        'TOO_MANY_IMAGES',
-        `Maximum ${LIMITS.MAX_POD_IMAGES} Proof of Delivery images allowed (BR-18)`,
         400
       );
     }
@@ -994,7 +1007,8 @@ async function setAvailability(req, res, next) {
       ? { isAcceptingBids: true }
       : { isAcceptingBids: false, lastLat: null, lastLng: null, lastLocationAt: null };
     await prisma.user.update({ where: { id: req.user.id }, data });
-    await recomputeForUsers([req.user.id]); // the driver joins or leaves the matched lists (FR-RM-11)
+    // The driver joins or leaves the matched lists (FR-RM-11). They are looking at that list, so no message.
+    await recomputeForUsers([req.user.id], { notify: false });
     return successResponse(res, { isAcceptingBids: accepting }, accepting ? 'Accepting bids' : 'Not accepting bids');
   } catch (error) {
     next(error);
