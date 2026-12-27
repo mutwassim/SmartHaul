@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../common/utils/validators.dart';
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/fit_text.dart';
 import '../../common/widgets/section_card.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
 import '../../common/widgets/status_pill.dart';
@@ -238,7 +239,7 @@ class _ProfileScreenState extends State<ProfileScreen> with ResendCooldown<Profi
           keyboardType: keyboard,
           obscureText: obscure,
           maxLines: lines,
-          decoration: InputDecoration(labelText: label, helperText: helper, helperMaxLines: 3),
+          decoration: InputDecoration(label: FitText(label), helperText: helper, helperMaxLines: 3),
           validator: validator,
         ),
       );
@@ -326,11 +327,13 @@ class _LanguageOption extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                label,
-                style: urdu
-                    ? AppTypography.urduLabel(color: AppColors.ink, fontSize: 16)
-                    : AppTypography.labelLarge(color: AppColors.ink),
+              Flexible(
+                child: FitText(
+                  label,
+                  style: urdu
+                      ? AppTypography.urduLabel(color: AppColors.ink, fontSize: 16)
+                      : AppTypography.labelLarge(color: AppColors.ink),
+                ),
               ),
               if (selected) ...[
                 const SizedBox(width: 6),

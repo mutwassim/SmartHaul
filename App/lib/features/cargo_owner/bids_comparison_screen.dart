@@ -178,12 +178,14 @@ class _BidCard extends StatelessWidget {
             : null,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // The fare moves below the name when both do not fit side by side
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, runSpacing: 8, children: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               InkWell(
                 onTap: onShowRatings,
-                child: Row(children: [
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Flexible(
                     child: Text(
                       bid.bidderName,
@@ -200,24 +202,24 @@ class _BidCard extends StatelessWidget {
               Text(l10n.translate(bid.isFleet ? 'bidderFleet' : 'bidderDriver'), style: AppTypography.labelSmall()),
               if (bid.bidderCompany.isNotEmpty) Text(bid.bidderCompany, style: AppTypography.bodySmall()),
             ]),
-          ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(
-              money(bid.amount),
-              style: AppTypography.headlineSmall(color: AppColors.ink).copyWith(
-                fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                money(bid.amount),
+                style: AppTypography.headlineSmall(color: AppColors.ink).copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
-            ),
-            if (bid.isLowestBid)
-              Container(
-                margin: const EdgeInsets.only(top: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: AppColors.saffron, borderRadius: AppShapes.roundedPill),
-                child: Text(l10n.translate('lowestOffer'), style: AppTypography.labelSmall(color: AppColors.ink)),
-              ),
+              if (bid.isLowestBid)
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: AppColors.saffron, borderRadius: AppShapes.roundedPill),
+                  child: Text(l10n.translate('lowestOffer'), style: AppTypography.labelSmall(color: AppColors.ink)),
+                ),
+            ]),
           ]),
-        ]),
+        ),
         const SizedBox(height: 12),
         Wrap(spacing: 16, runSpacing: 4, children: [
           _Fact(Icons.star, bid.bidderRatingCount == 0 ? l10n.translate('noRatingsYet') : bid.bidderRating.toStringAsFixed(1)),
@@ -298,6 +300,6 @@ class _Fact extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 16, color: AppColors.textSecondary),
         const SizedBox(width: 4),
-        Text(text, style: AppTypography.labelSmall()),
+        Flexible(child: Text(text, style: AppTypography.labelSmall())),
       ]);
 }

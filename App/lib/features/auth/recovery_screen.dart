@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../common/utils/validators.dart';
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/fit_text.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/state/auth_provider.dart';
 import '../../core/theme/app_colors.dart';
@@ -123,7 +124,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> with ResendCooldown<Rec
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: (v) => (v ?? '').trim().isEmpty ? l10n.translate('fieldRequired') : null,
                 decoration: InputDecoration(
-                  labelText: l10n.translate('emailOrPhone'),
+                  label: FitText(l10n.translate('emailOrPhone')),
                   prefixIcon: const Icon(Icons.person_outline_rounded),
                 ),
               )
@@ -140,7 +141,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> with ResendCooldown<Rec
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: (v) => Validators.isEmailCode(v ?? '') ? null : l10n.translate('invalidCode'),
                 decoration: InputDecoration(
-                  labelText: l10n.translate('resetToken'),
+                  label: FitText(l10n.translate('resetToken')),
                   prefixIcon: const Icon(Icons.key_rounded),
                 ),
               ),
@@ -152,7 +153,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> with ResendCooldown<Rec
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: (v) => Validators.isPassword(v ?? '') ? null : l10n.translate('passwordRule'),
                 decoration: InputDecoration(
-                  labelText: l10n.translate('newPassword'),
+                  label: FitText(l10n.translate('newPassword')),
                   prefixIcon: const Icon(Icons.lock_outline_rounded),
                   helperText: l10n.translate('passwordRule'),
                   helperMaxLines: 2,
@@ -172,7 +173,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> with ResendCooldown<Rec
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: (v) => v == _password.text ? null : l10n.translate('passwordMismatch'),
                 decoration: InputDecoration(
-                  labelText: l10n.translate('confirmPassword'),
+                  label: FitText(l10n.translate('confirmPassword')),
                   prefixIcon: const Icon(Icons.lock_outline_rounded),
                 ),
               ),
@@ -183,7 +184,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> with ResendCooldown<Rec
               style: FilledButton.styleFrom(
                 minimumSize: const Size(double.infinity, AppShapes.dominantActionHeight),
                 shape: RoundedRectangleBorder(borderRadius: AppShapes.roundedMedium),
-                textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                textStyle: AppTypography.labelLarge(fontSize: 17).copyWith(fontWeight: FontWeight.w800),
               ),
               onPressed: auth.isLoading ? null : (_requested ? _reset : _request),
               child: auth.isLoading
@@ -220,7 +221,7 @@ class _Steps extends StatelessWidget {
             child: Text('$n', style: AppTypography.labelLarge(color: AppColors.ink).copyWith(fontWeight: FontWeight.w800)),
           ),
           const SizedBox(width: 8),
-          Text(label, style: AppTypography.labelLarge(color: on ? AppColors.ink : AppColors.textMeta)),
+          Flexible(child: FitText(label, style: AppTypography.labelLarge(color: on ? AppColors.ink : AppColors.textMeta))),
         ],
       );
     }
@@ -229,11 +230,11 @@ class _Steps extends StatelessWidget {
       label: '$current / 2',
       child: Row(
         children: [
-          dot(1, first),
+          Flexible(flex: 4, child: dot(1, first)),
           Expanded(
             child: Container(height: 2, margin: const EdgeInsets.symmetric(horizontal: 10), color: AppColors.line),
           ),
-          dot(2, second),
+          Flexible(flex: 4, child: dot(2, second)),
         ],
       ),
     );

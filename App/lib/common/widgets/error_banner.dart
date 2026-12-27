@@ -31,16 +31,22 @@ class ErrorBanner extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                friendlyMessage(message, l10n),
-                style: AppTypography.bodySmall(color: AppColors.onErrorContainer, fontSize: 15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    friendlyMessage(message, l10n),
+                    style: AppTypography.bodySmall(color: AppColors.onErrorContainer, fontSize: 15),
+                  ),
+                  if (onRetry != null)
+                    TextButton(
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                      onPressed: onRetry,
+                      child: Text(l10n.translate('retry')),
+                    ),
+                ],
               ),
             ),
-            if (onRetry != null)
-              TextButton(
-                onPressed: onRetry,
-                child: Text(l10n.translate('retry')),
-              ),
           ],
         ),
       ),

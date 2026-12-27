@@ -21,18 +21,21 @@ class VerificationBanner extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       decoration: BoxDecoration(color: AppColors.saffronTint, borderRadius: AppShapes.roundedMedium),
-      child: Row(children: [
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Icon(Icons.badge_outlined, color: AppColors.ink, size: 24),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            l10n.translate('verificationPending'),
-            style: AppTypography.bodySmall(color: AppColors.ink, fontSize: 15),
-          ),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DocumentsScreen())),
-          child: Text(l10n.translate('uploadDocument')),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              l10n.translate('verificationPending'),
+              style: AppTypography.bodySmall(color: AppColors.ink, fontSize: 15),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DocumentsScreen())),
+              child: Text(l10n.translate('uploadDocument')),
+            ),
+          ]),
         ),
       ]),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/widgets/fit_text.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/state/notification_provider.dart';
 import '../../core/theme/app_colors.dart';
@@ -31,7 +32,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.translate('notifications')),
+        title: FitText(l10n.translate('notifications')),
         actions: [
           if (inbox.unreadCount > 0)
             TextButton(

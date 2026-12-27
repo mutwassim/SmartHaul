@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../common/widgets/empty_state.dart';
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/fit_text.dart';
 import '../../common/widgets/section_card.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
 import '../../common/widgets/status_pill.dart';
@@ -149,7 +150,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 DropdownButtonFormField<String>(
                   value: type,
                   isExpanded: true,
-                  decoration: InputDecoration(labelText: l10n.translate('documentType')),
+                  decoration: InputDecoration(label: FitText(l10n.translate('documentType'))),
                   items: [for (final t in types) DropdownMenuItem(value: t, child: Text(l10n.translate('doc$t')))],
                   onChanged: docs.isLoading ? null : (value) => setState(() => _type = value),
                 ),

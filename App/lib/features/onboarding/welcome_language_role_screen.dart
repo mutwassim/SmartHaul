@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../common/widgets/app_logo.dart';
+import '../../common/widgets/fit_text.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/state/app_state_provider.dart';
@@ -101,25 +102,21 @@ class _WelcomeLanguageRoleScreenState extends State<WelcomeLanguageRoleScreen>
                               : AppTypography.bodyMedium(color: AppColors.textMeta),
                         ),
                         const SizedBox(height: 12),
-                        Row(
+                        AdaptiveRow(
+                          minWidth: 145,
                           children: [
-                            Expanded(
-                              child: _LanguageTile(
-                                selected: !isUrdu,
-                                badge: 'EN',
-                                title: 'English',
-                                onTap: () => state.setLanguage('en'),
-                              ),
+                            _LanguageTile(
+                              selected: !isUrdu,
+                              badge: 'EN',
+                              title: 'English',
+                              onTap: () => state.setLanguage('en'),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _LanguageTile(
-                                selected: isUrdu,
-                                badge: 'اردو',
-                                title: 'اردو',
-                                urdu: true,
-                                onTap: () => state.setLanguage('ur'),
-                              ),
+                            _LanguageTile(
+                              selected: isUrdu,
+                              badge: 'اردو',
+                              title: 'اردو',
+                              urdu: true,
+                              onTap: () => state.setLanguage('ur'),
                             ),
                           ],
                         ),
@@ -393,12 +390,12 @@ class _LanguageTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 64),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               child: Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 36,
+                    height: 36,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: selected ? AppColors.saffron : AppColors.card,
@@ -411,15 +408,16 @@ class _LanguageTile extends StatelessWidget {
                           : AppTypography.labelLarge(color: AppColors.ink).copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
+                    child: FitText(
                       title,
                       style: urdu
                           ? AppTypography.urduTitle(color: AppColors.ink)
                           : AppTypography.titleMedium().copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
+                  const SizedBox(width: 6),
                   _SelectedTick(selected: selected),
                 ],
               ),
