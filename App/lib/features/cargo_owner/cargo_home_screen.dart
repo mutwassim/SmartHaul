@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../common/utils/money.dart';
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/fit_text.dart';
 import '../../common/widgets/verification_banner.dart';
 import '../../common/widgets/shipment_card.dart';
 import '../../core/localization/app_localizations.dart';
@@ -25,7 +26,6 @@ class CargoHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isUrdu = context.watch<AppStateProvider>().isUrdu;
     final user = context.watch<AuthProvider>().user;
     final cargo = context.watch<CargoProvider>();
     final payments = context.watch<PaymentProvider>();
@@ -50,7 +50,7 @@ class CargoHomeScreen extends StatelessWidget {
             ]),
           Text(
             user?.companyName ?? user?.fullName ?? '',
-            style: isUrdu ? AppTypography.urduHeadlineLarge() : AppTypography.headlineLarge(),
+            style: AppTypography.isUrduText(user?.companyName ?? user?.fullName ?? '') ? AppTypography.urduHeadlineLarge() : AppTypography.headlineLarge(),
           ),
           const SizedBox(height: 16),
           if (cargo.error != null) ErrorBanner(message: cargo.error!, onRetry: cargo.load),
@@ -124,20 +124,14 @@ class CargoHomeScreen extends StatelessWidget {
                 color: AppColors.ink,
                 borderRadius: AppShapes.roundedLarge,
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(l10n.translate('nonCustodialLedger'), style: AppTypography.labelMedium(color: const Color(0xFFD9D6CC))),
-                      const SizedBox(height: 4),
-                      Text('${money(payments.totalPaid)} / ${money(payments.totalAgreed)}',
-                          style: AppTypography.headlineSmall(color: Colors.white).copyWith(fontWeight: FontWeight.w800)),
-                    ]),
-                  ),
-                  Text(l10n.translate('viewStatements'), style: AppTypography.labelLarge(color: AppColors.saffron)),
-                ],
-              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(l10n.translate('nonCustodialLedger'), style: AppTypography.labelMedium(color: const Color(0xFFD9D6CC))),
+                const SizedBox(height: 4),
+                FitText('${money(payments.totalPaid)} / ${money(payments.totalAgreed)}',
+                    style: AppTypography.headlineSmall(color: Colors.white).copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                Text(l10n.translate('viewStatements'), style: AppTypography.labelLarge(color: AppColors.saffron)),
+              ]),
             ),
           ),
         ],

@@ -11,6 +11,7 @@ import '../../features/notifications/notifications_screen.dart';
 import '../../features/profile/documents_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import 'app_logo.dart';
+import 'fit_text.dart';
 
 class SmartHaulAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -65,13 +66,11 @@ class SmartHaulAppBar extends StatelessWidget implements PreferredSizeWidget {
             const SizedBox(width: 12),
           ],
           Expanded(
-            child: Text(
+            child: FitText(
               title,
-              style: isUrdu
+              style: AppTypography.isUrduText(title)
                   ? AppTypography.urduHeadlineMedium(color: AppColors.ink)
                   : AppTypography.headlineMedium(color: AppColors.ink, fontWeight: FontWeight.w800),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],

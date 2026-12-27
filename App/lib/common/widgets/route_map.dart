@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../utils/polyline.dart';
+import 'map_credit.dart';
 
 /// OpenStreetMap tiles used by every map in the app (CON-5, ADR-5).
 const String osmTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -66,7 +67,7 @@ class RouteMap extends StatelessWidget {
                 Marker(point: dropoff, width: 28, height: 28, alignment: Alignment.topCenter, child: const _Pin(color: AppColors.error, icon: Icons.place)),
               ],
             ),
-            SimpleAttributionWidget(source: const Text('OpenStreetMap contributors')),
+            const MapCredit(),
           ],
         ),
       ),

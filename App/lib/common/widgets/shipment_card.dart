@@ -31,17 +31,20 @@ class ShipmentCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
+                // The status moves below the number when both do not fit side by side
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      Text(
                         shipment.trackingNumber,
                         style: AppTypography.telematicCode(color: AppColors.textMeta),
                       ),
-                    ),
-                    Flexible(
-                      child: Wrap(
-                        alignment: WrapAlignment.end,
+                      Wrap(
                         spacing: 6,
                         runSpacing: 6,
                         children: [
@@ -58,8 +61,8 @@ class ShipmentCard extends StatelessWidget {
                           StatusPill(status: shipment.status),
                         ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Row(

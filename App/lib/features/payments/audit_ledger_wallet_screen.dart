@@ -29,11 +29,15 @@ class AuditLedgerWalletScreen extends StatelessWidget {
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(l10n.translate('recordPayment')),
-        content: TextField(
-          controller: amount,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: '${l10n.translate('amountReceivedNow')} (${AppConstants.currency})'),
-        ),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // The question is too long for a one-line field label
+          Text('${l10n.translate('amountReceivedNow')} (${AppConstants.currency})'),
+          const SizedBox(height: 12),
+          Semantics(
+            label: l10n.translate('amountReceivedNow'),
+            child: TextField(controller: amount, keyboardType: TextInputType.number),
+          ),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l10n.translate('cancel'))),
           FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: Text(l10n.translate('submit'))),
@@ -96,10 +100,9 @@ class AuditLedgerWalletScreen extends StatelessWidget {
             SectionCard(
               onTap: () => _showDetail(context, record),
               children: [
-                Row(children: [
-                  Expanded(child: Text(record.trackingNumber, style: AppTypography.telematicCode(color: AppColors.textMeta))),
-                  const SizedBox(width: 8),
-                  Flexible(child: statusPill(record.status, l10n)),
+                Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 6, children: [
+                  Text(record.trackingNumber, style: AppTypography.telematicCode(color: AppColors.textMeta)),
+                  statusPill(record.status, l10n),
                 ]),
                 const SizedBox(height: 10),
                 Text(record.route, style: AppTypography.titleMedium()),
@@ -200,12 +203,9 @@ class _PaymentDetailSheet extends StatelessWidget {
             : ListView(
                 shrinkWrap: true,
                 children: [
-                  Row(children: [
-                    Expanded(
-                      child: Text(detail.record.trackingNumber, style: AppTypography.telematicCode(color: AppColors.textMeta)),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(child: AuditLedgerWalletScreen.statusPill(detail.record.status, l10n)),
+                  Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 6, children: [
+                    Text(detail.record.trackingNumber, style: AppTypography.telematicCode(color: AppColors.textMeta)),
+                    AuditLedgerWalletScreen.statusPill(detail.record.status, l10n),
                   ]),
                   const SizedBox(height: 10),
                   Text(detail.record.route, style: AppTypography.titleLarge()),

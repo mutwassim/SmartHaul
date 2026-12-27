@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 import 'app_shapes.dart';
+import 'app_typography.dart';
 
 /// Material theme for the "Saffron" design. See DESIGN.md.
 ///
@@ -9,11 +10,10 @@ import 'app_shapes.dart';
 /// sit on the soft fill. Touch targets are 48 px or more, driver actions 56 px.
 class AppTheme {
   static ThemeData get lightTheme {
-    final urdu = GoogleFonts.notoNastaliqUrdu().fontFamily;
     final textTheme = GoogleFonts.outfitTextTheme().apply(
+      fontFamilyFallback: AppTypography.urduFallback,
       bodyColor: AppColors.ink,
       displayColor: AppColors.ink,
-      fontFamilyFallback: [if (urdu != null) urdu],
     );
 
     final primaryButton = ButtonStyle(
@@ -22,8 +22,7 @@ class AppTheme {
       shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: AppShapes.roundedMedium)),
       elevation: const WidgetStatePropertyAll(0),
       textStyle: WidgetStatePropertyAll(
-        GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.w800)
-            .copyWith(fontFamilyFallback: [if (urdu != null) urdu]),
+        AppTypography.label(fontSize: 17, fontWeight: FontWeight.w800),
       ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) return AppColors.soft;
@@ -100,7 +99,7 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 18),
           side: BorderSide.none,
           shape: RoundedRectangleBorder(borderRadius: AppShapes.roundedMedium),
-          textStyle: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: AppTypography.label(fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -109,7 +108,7 @@ class AppTheme {
           minimumSize: const Size(48, AppShapes.minTouchTarget),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           shape: RoundedRectangleBorder(borderRadius: AppShapes.roundedMedium),
-          textStyle: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: AppTypography.label(fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -149,8 +148,8 @@ class AppTheme {
         backgroundColor: AppColors.card,
         selectedColor: AppColors.ink,
         secondarySelectedColor: AppColors.ink,
-        labelStyle: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink),
-        secondaryLabelStyle: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
+        labelStyle: AppTypography.label(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink),
+        secondaryLabelStyle: AppTypography.label(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
         checkmarkColor: Colors.white,
         side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: AppShapes.roundedPill),
@@ -170,7 +169,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.ink,
-        contentTextStyle: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+        contentTextStyle: AppTypography.label(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
         actionTextColor: AppColors.saffron,
         shape: RoundedRectangleBorder(borderRadius: AppShapes.roundedMedium),
       ),

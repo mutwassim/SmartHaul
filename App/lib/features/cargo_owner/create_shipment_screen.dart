@@ -3,6 +3,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/fit_text.dart';
 import '../../common/widgets/route_map.dart';
 import '../../common/widgets/section_card.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
@@ -309,10 +310,10 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                 SectionCard(title: l10n.translate('sectionCargo'), children: [
                   DropdownButtonFormField<VehicleSpec>(
                     value: _vehicle,
-                    decoration: InputDecoration(labelText: l10n.translate('vehicleRequired')),
+                    decoration: InputDecoration(label: FitText(l10n.translate('vehicleRequired'))),
                     isExpanded: true,
                     items: [
-                      for (final v in FreightCatalog.vehicles) DropdownMenuItem(value: v, child: Text(v.label, overflow: TextOverflow.ellipsis)),
+                      for (final v in FreightCatalog.vehicles) DropdownMenuItem(value: v, child: FitText(v.label)),
                     ],
                     onChanged: (v) => setState(() {
                       _vehicle = v!;
@@ -323,10 +324,10 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                   DropdownButtonFormField<String>(
                     key: ValueKey(_vehicle.code),
                     value: _cargo,
-                    decoration: InputDecoration(labelText: l10n.translate('cargoType')),
+                    decoration: InputDecoration(label: FitText(l10n.translate('cargoType'))),
                     isExpanded: true,
                     items: [
-                      for (final c in _vehicle.compatibleCargos) DropdownMenuItem(value: c, child: Text(FreightCatalog.cargoLabel(c))),
+                      for (final c in _vehicle.compatibleCargos) DropdownMenuItem(value: c, child: FitText(FreightCatalog.cargoLabel(c))),
                     ],
                     onChanged: (c) => setState(() => _cargo = c),
                   ),
@@ -335,7 +336,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                     controller: _weight,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
-                      labelText: '${l10n.translate('weightTonnes')} (${_vehicle.minCapacity}–${_vehicle.maxCapacity})',
+                      label: FitText('${l10n.translate('weightTonnes')} (${_vehicle.minCapacity}–${_vehicle.maxCapacity})'),
                     ),
                     validator: (value) {
                       final text = (value ?? '').trim();
@@ -352,7 +353,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                   TextFormField(
                     controller: _dimensions,
                     decoration: InputDecoration(
-                      labelText: l10n.translate('cargoDimensions'),
+                      label: FitText(l10n.translate('cargoDimensions')),
                       hintText: l10n.translate('cargoDimensionsHint'),
                     ),
                     validator: (v) => (v ?? '').trim().length > 100 ? l10n.translate('dimensionsTooLong') : null,
@@ -418,7 +419,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
         padding: const EdgeInsets.only(bottom: 12),
         child: TextFormField(
           controller: controller,
-          decoration: InputDecoration(labelText: label),
+          decoration: InputDecoration(label: FitText(label)),
           validator: (v) => (v == null || v.trim().length < 3) ? AppLocalizations.of(context).translate('fieldRequired') : null,
         ),
       );
@@ -427,7 +428,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
         padding: const EdgeInsets.only(bottom: 12),
         child: DropdownButtonFormField<CityPoint>(
           value: value,
-          decoration: InputDecoration(labelText: label),
+          decoration: InputDecoration(label: FitText(label)),
           items: [for (final c in FreightCatalog.cities) DropdownMenuItem(value: c, child: Text(c.name))],
           onChanged: (c) {
             onChanged(c!);

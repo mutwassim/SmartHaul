@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../common/utils/money.dart';
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/fit_text.dart';
 import '../../common/widgets/verification_banner.dart';
 import '../../common/widgets/shipment_card.dart';
 import '../../core/constants/freight_catalog.dart';
@@ -33,7 +34,6 @@ class DriverHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isUrdu = context.watch<AppStateProvider>().isUrdu;
     final user = context.watch<AuthProvider>().user;
     final driver = context.watch<DriverProvider>();
     final vehicle = driver.vehicle;
@@ -54,8 +54,7 @@ class DriverHomeScreen extends StatelessWidget {
           Row(children: [
             Flexible(
               child: Text(user?.fullName ?? '',
-                  style: isUrdu ? AppTypography.urduHeadlineLarge() : AppTypography.headlineLarge(),
-                  overflow: TextOverflow.ellipsis),
+                  style: AppTypography.isUrduText(user?.fullName ?? '') ? AppTypography.urduHeadlineLarge() : AppTypography.headlineLarge()),
             ),
             if (user?.isVerified ?? false) ...[
               const SizedBox(width: 6),
@@ -135,19 +134,14 @@ class DriverHomeScreen extends StatelessWidget {
                     ),
                   ]),
                   const SizedBox(height: 12),
-                  Row(children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: driver.isLoading ? null : () => driver.answerInvitation('${invitation['id']}', accept: false),
-                        child: Text(l10n.translate('decline')),
-                      ),
+                  AdaptiveRow(minWidth: 130, gap: 10, children: [
+                    OutlinedButton(
+                      onPressed: driver.isLoading ? null : () => driver.answerInvitation('${invitation['id']}', accept: false),
+                      child: Text(l10n.translate('decline')),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: driver.isLoading ? null : () => driver.answerInvitation('${invitation['id']}', accept: true),
-                        child: Text(l10n.translate('accept')),
-                      ),
+                    FilledButton(
+                      onPressed: driver.isLoading ? null : () => driver.answerInvitation('${invitation['id']}', accept: true),
+                      child: Text(l10n.translate('accept')),
                     ),
                   ]),
                 ]),
@@ -210,12 +204,10 @@ class DriverHomeScreen extends StatelessWidget {
               ]),
               if (earnings != null) ...[
                 const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(child: _Stat(label: l10n.translate('completedTrips'), value: '${earnings.completedTrips}')),
-                  const SizedBox(width: 8),
-                  Expanded(child: _Stat(label: l10n.translate('totalEarned'), value: money(earnings.totalEarned))),
-                  const SizedBox(width: 8),
-                  Expanded(child: _Stat(label: l10n.translate('pendingSettlement'), value: money(earnings.pendingSettlement))),
+                AdaptiveRow(minWidth: 100, gap: 8, children: [
+                  _Stat(label: l10n.translate('completedTrips'), value: '${earnings.completedTrips}'),
+                  _Stat(label: l10n.translate('totalEarned'), value: money(earnings.totalEarned)),
+                  _Stat(label: l10n.translate('pendingSettlement'), value: money(earnings.pendingSettlement)),
                 ]),
               ],
             ]),

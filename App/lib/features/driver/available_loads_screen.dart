@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../common/utils/money.dart';
 import '../../common/utils/dispose_later.dart';
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/fit_text.dart';
 import '../../common/widgets/shipment_card.dart';
 import '../../common/widgets/verification_banner.dart';
 import '../../core/constants/freight_catalog.dart';
@@ -111,34 +112,28 @@ class _AvailableLoadsScreenState extends State<AvailableLoadsScreen> {
                 autofocus: true,
                 keyboardType: TextInputType.number,
                 style: AppTypography.headlineMedium(fontWeight: FontWeight.w800),
-                decoration: InputDecoration(labelText: '${l10n.translate('yourFare')} (${AppConstants.currency})'),
+                decoration: InputDecoration(label: FitText('${l10n.translate('yourFare')} (${AppConstants.currency})')),
                 validator: (v) => (double.tryParse(v ?? '') ?? 0) > 0 ? null : l10n.translate('fieldRequired'),
               ),
               const SizedBox(height: 14),
               TextFormField(
                 controller: hours,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: l10n.translate('deliveryHours')),
+                decoration: InputDecoration(label: FitText(l10n.translate('deliveryHours'))),
                 validator: (v) => (int.tryParse(v ?? '') ?? 0) > 0 ? null : l10n.translate('fieldRequired'),
               ),
               const SizedBox(height: 20),
-              Row(children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, AppShapes.dominantActionHeight)),
-                    onPressed: () => Navigator.of(sheet).pop(false),
-                    child: Text(l10n.translate('cancel')),
-                  ),
+              AdaptiveRow(minWidth: 145, children: [
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, AppShapes.dominantActionHeight)),
+                  onPressed: () => Navigator.of(sheet).pop(false),
+                  child: Text(l10n.translate('cancel')),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: FilledButton(
-                    onPressed: () {
-                      if (formKey.currentState!.validate()) Navigator.of(sheet).pop(true);
-                    },
-                    child: Text(l10n.translate('submit')),
-                  ),
+                FilledButton(
+                  onPressed: () {
+                    if (formKey.currentState!.validate()) Navigator.of(sheet).pop(true);
+                  },
+                  child: Text(l10n.translate('submit')),
                 ),
               ]),
             ],
@@ -374,17 +369,17 @@ class _FilterSheetState extends State<_FilterSheet> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(l10n.translate('filters'), style: AppTypography.titleMedium()),
           const SizedBox(height: 12),
-          TextField(controller: _pickup, decoration: InputDecoration(labelText: l10n.translate('pickupCity'))),
+          TextField(controller: _pickup, decoration: InputDecoration(label: FitText(l10n.translate('pickupCity')))),
           const SizedBox(height: 12),
-          TextField(controller: _dropoff, decoration: InputDecoration(labelText: l10n.translate('dropoffCity'))),
+          TextField(controller: _dropoff, decoration: InputDecoration(label: FitText(l10n.translate('dropoffCity')))),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             value: _cargo,
             isExpanded: true,
-            decoration: InputDecoration(labelText: l10n.translate('cargoType')),
+            decoration: InputDecoration(label: FitText(l10n.translate('cargoType'))),
             items: [
               DropdownMenuItem(value: '', child: Text(l10n.translate('any'))),
-              for (final c in _cargoTypes) DropdownMenuItem(value: c, child: Text(FreightCatalog.cargoLabel(c))),
+              for (final c in _cargoTypes) DropdownMenuItem(value: c, child: FitText(FreightCatalog.cargoLabel(c))),
             ],
             onChanged: (v) => setState(() => _cargo = v ?? ''),
           ),
@@ -392,11 +387,11 @@ class _FilterSheetState extends State<_FilterSheet> {
           DropdownButtonFormField<String>(
             value: _vehicle,
             isExpanded: true,
-            decoration: InputDecoration(labelText: l10n.translate('vehicleRequired')),
+            decoration: InputDecoration(label: FitText(l10n.translate('vehicleRequired'))),
             items: [
               DropdownMenuItem(value: '', child: Text(l10n.translate('any'))),
               for (final v in FreightCatalog.vehicles)
-                DropdownMenuItem(value: v.code, child: Text(v.label, overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(value: v.code, child: FitText(v.label)),
             ],
             onChanged: (v) => setState(() => _vehicle = v ?? ''),
           ),
@@ -418,25 +413,20 @@ class _FilterSheetState extends State<_FilterSheet> {
             },
           ),
           const SizedBox(height: 16),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => Navigator.of(context).pop(const LoadFilter()),
-                child: Text(l10n.translate('clearFilters')),
-              ),
+          AdaptiveRow(minWidth: 150, children: [
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(const LoadFilter()),
+              child: Text(l10n.translate('clearFilters')),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).pop(LoadFilter(
-                  pickup: _pickup.text.trim(),
-                  dropoff: _dropoff.text.trim(),
-                  cargoType: _cargo,
-                  vehicleType: _vehicle,
-                  deliverBy: _deliverBy,
-                )),
-                child: Text(l10n.translate('applyFilters')),
-              ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(LoadFilter(
+                pickup: _pickup.text.trim(),
+                dropoff: _dropoff.text.trim(),
+                cargoType: _cargo,
+                vehicleType: _vehicle,
+                deliverBy: _deliverBy,
+              )),
+              child: Text(l10n.translate('applyFilters')),
             ),
           ]),
         ]),
@@ -506,46 +496,34 @@ class _BidFooter extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
+          AdaptiveRow(
+            minWidth: 130,
+            gap: 10,
             children: [
-              if (onWithdraw != null) ...[
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: AppColors.card,
-                      foregroundColor: AppColors.error,
-                      side: const BorderSide(color: AppColors.line),
-                      minimumSize: const Size(0, 46),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      shape: RoundedRectangleBorder(borderRadius: AppShapes.roundedMedium),
-                    ),
-                    onPressed: busy ? null : onWithdraw,
-                    child: Text(
-                      l10n.translate('withdraw'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.ink,
-                    foregroundColor: Colors.white,
+              if (onWithdraw != null)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.card,
+                    foregroundColor: AppColors.error,
+                    side: const BorderSide(color: AppColors.line),
                     minimumSize: const Size(0, 46),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     shape: RoundedRectangleBorder(borderRadius: AppShapes.roundedMedium),
                   ),
-                  onPressed: busy ? null : onBid,
-                  icon: const Icon(Icons.edit_rounded, size: 18),
-                  label: Text(
-                    l10n.translate('reviseBid'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  onPressed: busy ? null : onWithdraw,
+                  child: FitText(l10n.translate('withdraw')),
                 ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.ink,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 46),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(borderRadius: AppShapes.roundedMedium),
+                ),
+                onPressed: busy ? null : onBid,
+                icon: const Icon(Icons.edit_rounded, size: 18),
+                label: FitText(l10n.translate('reviseBid')),
               ),
             ],
           ),

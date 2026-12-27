@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/widgets/map_credit.dart';
 import '../../common/widgets/route_map.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
 import '../../core/localization/app_localizations.dart';
@@ -95,7 +96,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                         child: const Icon(Icons.place_rounded, color: AppColors.ink, size: 48),
                       ),
                     ]),
-                  SimpleAttributionWidget(source: const Text('OpenStreetMap contributors')),
+                  const MapCredit(),
                 ],
               ),
             ),

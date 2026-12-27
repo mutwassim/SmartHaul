@@ -7,6 +7,7 @@ import '../../core/theme/app_shapes.dart';
 import '../../core/state/app_state_provider.dart';
 import '../../core/state/auth_provider.dart';
 import '../../core/localization/app_localizations.dart';
+import 'fit_text.dart';
 
 class SmartHaulBottomNav extends StatelessWidget {
   final VoidCallback? onCenterActionPressed;
@@ -114,40 +115,41 @@ class SmartHaulBottomNav extends StatelessWidget {
   }) {
     final color = isSelected ? AppColors.ink : AppColors.textMeta;
 
-    return Semantics(
-      selected: isSelected,
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: AppMotion.of(context, AppMotion.standard),
-                curve: AppMotion.easeOut,
-                width: 56,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.saffron : Colors.transparent,
-                  borderRadius: BorderRadius.circular(999),
+    return Expanded(
+      child: Semantics(
+        selected: isSelected,
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: AppMotion.of(context, AppMotion.standard),
+                  curve: AppMotion.easeOut,
+                  width: 56,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: isSelected ? AppColors.saffron : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Icon(isSelected ? activeIcon : icon, color: color, size: 24),
                 ),
-                child: Icon(isSelected ? activeIcon : icon, color: color, size: 24),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.labelMedium(color: color, fontSize: 13).copyWith(
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                const SizedBox(height: 4),
+                FitText(
+                  label,
+                  alignment: Alignment.center,
+                  style: AppTypography.labelMedium(color: color, fontSize: 13).copyWith(
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

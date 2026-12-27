@@ -7,6 +7,10 @@ import 'app_colors.dart';
 /// Every style carries Nastaliq as a fallback font, so Urdu words render in Nastaliq
 /// wherever they appear, without each screen choosing a font by locale.
 class AppTypography {
+  /// True when [text] has Urdu letters. Names and shipment numbers stay in Latin letters on the Urdu
+  /// screens; the larger Urdu heading style would make them too wide.
+  static bool isUrduText(String text) => RegExp('[\u0600-\u06FF]').hasMatch(text);
+
   static String? get _urduFamily => GoogleFonts.notoNastaliqUrdu().fontFamily;
 
   static TextStyle _outfit({
@@ -22,7 +26,14 @@ class AppTypography {
         height: height,
         letterSpacing: letterSpacing,
         color: color,
-      ).copyWith(fontFamilyFallback: [if (_urduFamily != null) _urduFamily!]);
+      ).copyWith(fontFamilyFallback: urduFallback);
+
+  /// Buttons, chips and messages in the app theme: Outfit, with the Urdu font for Urdu letters.
+  static TextStyle label({required double fontSize, required FontWeight fontWeight, Color? color}) =>
+      GoogleFonts.outfit(fontSize: fontSize, fontWeight: fontWeight, color: color)
+          .copyWith(fontFamilyFallback: urduFallback);
+
+  static List<String> get urduFallback => [if (_urduFamily != null) _urduFamily!];
 
   static TextStyle displaySmall({
     Color color = AppColors.textPrimary,

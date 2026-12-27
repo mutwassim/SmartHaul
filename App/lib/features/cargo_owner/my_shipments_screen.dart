@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../common/utils/money.dart';
 import '../../common/utils/dispose_later.dart';
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/fit_text.dart';
 import '../../common/widgets/shipment_card.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
@@ -30,7 +31,7 @@ class MyShipmentsScreen extends StatelessWidget {
         title: Text(title),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (note != null) ...[Text(note), const SizedBox(height: 12)],
-          TextField(controller: controller, maxLines: 3, decoration: InputDecoration(labelText: label)),
+          TextField(controller: controller, maxLines: 3, decoration: InputDecoration(label: FitText(label))),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l10n.translate('cancel'))),

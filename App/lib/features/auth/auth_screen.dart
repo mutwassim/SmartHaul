@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../common/utils/validators.dart';
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/fit_text.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/localization/app_localizations.dart';
 import '../../core/state/app_state_provider.dart';
@@ -243,7 +244,7 @@ class _AuthScreenState extends State<AuthScreen> with ResendCooldown<AuthScreen>
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(double.infinity, AppShapes.dominantActionHeight),
                         shape: RoundedRectangleBorder(borderRadius: AppShapes.roundedMedium),
-                        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                        textStyle: AppTypography.labelLarge(fontSize: 17).copyWith(fontWeight: FontWeight.w800),
                       ),
                       onPressed: auth.isLoading ? null : _submit,
                       child: auth.isLoading
@@ -253,7 +254,10 @@ class _AuthScreenState extends State<AuthScreen> with ResendCooldown<AuthScreen>
                     const SizedBox(height: 12),
                     TextButton(
                       onPressed: () => _setMode(!_registering),
-                      child: Text(_registering ? l10n.translate('haveAccount') : l10n.translate('noAccount')),
+                      child: Text(
+                        _registering ? l10n.translate('haveAccount') : l10n.translate('noAccount'),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ],
                 ),
@@ -288,10 +292,10 @@ class _AuthScreenState extends State<AuthScreen> with ResendCooldown<AuthScreen>
           autofillHints: autofill == null ? null : [autofill],
           textInputAction: TextInputAction.next,
           decoration: InputDecoration(
-            labelText: label,
+            label: FitText(label),
             hintText: hint,
             helperText: helper,
-            helperMaxLines: 2,
+            helperMaxLines: 3,
             errorMaxLines: 3,
             prefixIcon: icon == null ? null : Icon(icon),
             suffixIcon: suffix,
@@ -320,7 +324,8 @@ class _Header extends StatelessWidget {
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppShapes.radiusExtraLarge)),
       child: SizedBox(
-        height: 210 + MediaQuery.paddingOf(context).top,
+        // The words in the header grow with the system font size
+        height: 90 + MediaQuery.textScalerOf(context).scale(120) + MediaQuery.paddingOf(context).top,
         child: Stack(
           fit: StackFit.expand,
           children: [

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../common/utils/dispose_later.dart';
 import '../../common/utils/money.dart';
 import '../../common/widgets/error_banner.dart';
+import '../../common/widgets/fit_text.dart';
 import '../../common/widgets/section_card.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
 import '../../common/widgets/status_pill.dart';
@@ -71,14 +72,14 @@ class _VehicleScreenState extends State<VehicleScreen> {
             const SizedBox(height: 12),
             TextFormField(
               controller: model,
-              decoration: InputDecoration(labelText: l10n.translate('modelLabel')),
+              decoration: InputDecoration(label: FitText(l10n.translate('modelLabel'))),
               validator: (v) => (v ?? '').trim().length >= 2 ? null : l10n.translate('fieldRequired'),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: year,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: l10n.translate('vehicleYear')),
+              decoration: InputDecoration(label: FitText(l10n.translate('vehicleYear'))),
               validator: (v) {
                 final y = int.tryParse(v ?? '');
                 return y != null && y >= 1980 && y <= DateTime.now().year + 1 ? null : l10n.translate('fieldRequired');
@@ -188,12 +189,12 @@ class _VehicleScreenState extends State<VehicleScreen> {
                 Form(
                   key: _formKey,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    TextFormField(controller: _plate, decoration: InputDecoration(labelText: l10n.translate('registrationNumber')), validator: _required),
+                    TextFormField(controller: _plate, decoration: InputDecoration(label: FitText(l10n.translate('registrationNumber'))), validator: _required),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<VehicleSpec>(
                       value: _type,
                       isExpanded: true,
-                      decoration: InputDecoration(labelText: l10n.translate('vehicleType')),
+                      decoration: InputDecoration(label: FitText(l10n.translate('vehicleType'))),
                       items: [for (final v in FreightCatalog.vehicles) DropdownMenuItem(value: v, child: Text(v.label, overflow: TextOverflow.ellipsis))],
                       onChanged: (v) => setState(() => _type = v!),
                     ),
@@ -201,16 +202,16 @@ class _VehicleScreenState extends State<VehicleScreen> {
                     TextFormField(
                       controller: _capacity,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(labelText: '${l10n.translate('ratedCapacity')} (MT)'),
+                      decoration: InputDecoration(label: FitText('${l10n.translate('ratedCapacity')} (MT)')),
                       validator: (v) => (double.tryParse(v ?? '') ?? 0) > 0 ? null : l10n.translate('fieldRequired'),
                     ),
                     const SizedBox(height: 12),
-                    TextFormField(controller: _model, decoration: InputDecoration(labelText: l10n.translate('modelLabel')), validator: _required),
+                    TextFormField(controller: _model, decoration: InputDecoration(label: FitText(l10n.translate('modelLabel'))), validator: _required),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _year,
                       keyboardType: TextInputType.number,
-                      decoration: InputDecoration(labelText: l10n.translate('vehicleYear')),
+                      decoration: InputDecoration(label: FitText(l10n.translate('vehicleYear'))),
                       validator: (v) {
                         final year = int.tryParse(v ?? '');
                         return year != null && year >= 1980 && year <= DateTime.now().year + 1 ? null : l10n.translate('fieldRequired');
