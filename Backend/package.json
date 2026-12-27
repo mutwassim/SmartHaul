@@ -44,7 +44,7 @@
     "pdfkit": "^0.16.0",
     "winston": "^3.17.0",
     "ws": "^8.18.0",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
@@ -62,6 +62,16 @@
       "global": {
         "lines": 70
       }
+    }
+  },
+  "overrides": {
+    "qs": "^6.16.3",
+    "@prisma/config": {
+      "effect": "^3.22.6",
+      "deepmerge-ts": "^8.0.3"
+    },
+    "node-cron": {
+      "uuid": "^11.1.1"
     }
   }
 }

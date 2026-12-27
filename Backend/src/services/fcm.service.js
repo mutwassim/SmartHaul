@@ -81,7 +81,8 @@ async function removeDeviceToken(token) {
 
 /**
  * Dispatches a notification to a user
- * Persists in database and attempts push delivery; falls back to in-app inbox (FR-NC-14)
+ * Persists in database, then sends the push without waiting for it, so a slow or blocked push service never
+ * holds up the request that caused the notice (REL-8); the in-app inbox always has the notice (FR-NC-14)
  * Payload contains NO sensitive document or financial data (SI-3.3)
  */
 async function dispatchNotification({
@@ -123,41 +124,41 @@ async function dispatchNotification({
       return notification;
     }
 
-    const response = await messaging.sendEachForMulticast({
-      tokens: deviceTokens.map((device) => device.token),
-      notification: { title, body: message },
-      data: {
-        type,
-        notificationId: notification.id,
-        ...(relatedShipmentId ? { shipmentId: relatedShipmentId } : {}),
-      },
-      android: { priority: 'high' },
-    });
-
-    // Remove tokens that Firebase reports as unregistered or malformed
-    await Promise.all(
-      response.responses.map((result, index) =>
-        !result.success && result.error && DEAD_TOKEN_ERRORS.includes(result.error.code)
-          ? removeDeviceToken(deviceTokens[index].token)
-          : null
-      )
+    pushToDevices(messaging, notification, deviceTokens).catch((error) =>
+      logger.error(`[FCM] Push failed for recipient ${recipientId}. The notice is in the in-app inbox (${error.code || error.name}).`)
     );
-
-    // Mark as pushed only when at least one device actually received it
-    if (response.successCount > 0) {
-      await prisma.notification.update({
-        where: { id: notification.id },
-        data: { isPushDelivered: true },
-      });
-    }
-
-    logger.info(`[FCM] Push [${type}] to user ${recipientId}: ${response.successCount} sent, ${response.failureCount} failed`);
 
     return notification;
   } catch (error) {
-    logger.error(`[FCM] Push dispatch failed for recipient ${recipientId}. Falling back to in-app inbox:`, error);
+    logger.error(`[FCM] Could not store or send a notice for recipient ${recipientId}:`, error);
     return null;
   }
+}
+
+/** Sends one stored notice to a user's devices, removes dead tokens and records whether any device received it */
+async function pushToDevices(messaging, { id, recipientId, type, title, message, relatedShipmentId }, deviceTokens) {
+  const response = await messaging.sendEachForMulticast({
+    tokens: deviceTokens.map((device) => device.token),
+    notification: { title, body: message },
+    data: { type, notificationId: id, ...(relatedShipmentId ? { shipmentId: relatedShipmentId } : {}) },
+    android: { priority: 'high' },
+  });
+
+  // Remove tokens that Firebase reports as unregistered or malformed
+  await Promise.all(
+    response.responses.map((result, index) =>
+      !result.success && result.error && DEAD_TOKEN_ERRORS.includes(result.error.code)
+        ? removeDeviceToken(deviceTokens[index].token)
+        : null
+    )
+  );
+
+  // Mark as pushed only when at least one device actually received it
+  if (response.successCount > 0) {
+    await prisma.notification.update({ where: { id }, data: { isPushDelivered: true } });
+  }
+
+  logger.info(`[FCM] Push [${type}] to user ${recipientId}: ${response.successCount} sent, ${response.failureCount} failed`);
 }
 
 module.exports = {

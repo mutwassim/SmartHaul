@@ -6,6 +6,7 @@ const { calculateHaversineDistance } = require('../../src/services/osrm.service'
 const { VALID_STATUS_TRANSITIONS } = require('../../src/config/constants');
 
 describe('SRS Table 6.1 Unit Tests (UT-01 to UT-14)', () => {
+  // UT-09 and UT-13 need the database, so they are in srs_open_b
   // UT-01 to UT-04 call the application's own registration schema
   const driver = (over) => ({
     role: 'DRIVER',
@@ -117,16 +118,6 @@ describe('SRS Table 6.1 Unit Tests (UT-01 to UT-14)', () => {
     expect(batchStatusSyncSchema.safeParse({ statusUpdates: [{ status: 'IN_TRANSIT', timestamp: now }] }).success).toBe(true);
   });
 
-  // UT-09: Validate a partial payment amount (BR-24)
-  test('UT-09: Validate a partial payment amount (BR-24)', () => {
-    const agreedFare = 50000;
-    const validateAdvance = (amount) => amount > 0 && amount <= agreedFare;
-
-    expect(validateAdvance(15000)).toBe(true);
-    expect(validateAdvance(-500)).toBe(false);
-    expect(validateAdvance(60000)).toBe(false);
-  });
-
   // UT-10: Compute straight-line distance
   test('UT-10: Compute straight-line distance with Haversine formula', () => {
     // Karachi to Lahore (~1020 - 1040 km straight-line)
@@ -154,15 +145,6 @@ describe('SRS Table 6.1 Unit Tests (UT-01 to UT-14)', () => {
     const near = matchingService.computeMatchScore({ ...common, proximityPoints: matchingService.computeProximityScore(40) });
     const far = matchingService.computeMatchScore({ ...common, proximityPoints: matchingService.computeProximityScore(120) });
     expect(near).toBeGreaterThan(far);
-  });
-
-  // UT-13: Recompute average rating
-  test('UT-13: Recompute average rating arithmetic mean', () => {
-    const prevAvg = 4.0;
-    const prevCount = 4;
-    const newScore = 5.0;
-    const newAvg = (prevAvg * prevCount + newScore) / (prevCount + 1);
-    expect(newAvg).toBeCloseTo(4.2, 2);
   });
 
   // UT-14: Compute remaining capacity (Shared Loads, Algorithm 3)

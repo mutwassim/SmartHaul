@@ -40,7 +40,7 @@ describe('FCM push delivery (dispatchNotification)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockPrisma.notification.create.mockResolvedValue({ id: 'note-1' });
+    mockPrisma.notification.create.mockImplementation(async ({ data }) => ({ id: 'note-1', ...data }));
     mockPrisma.deviceToken.findMany.mockResolvedValue([{ token: 'tok-a' }, { token: 'tok-b' }]);
     jest.spyOn(fs, 'readFileSync').mockImplementation((file, ...rest) =>
       file === KEY_PATH ? JSON.stringify({ project_id: 'demo' }) : realReadFileSync(file, ...rest)
@@ -56,7 +56,7 @@ describe('FCM push delivery (dispatchNotification)', () => {
 
     const result = await service.dispatchNotification(notice);
 
-    expect(result).toEqual({ id: 'note-1' });
+    expect(result).toMatchObject({ id: 'note-1' });
     expect(sendEachForMulticast).not.toHaveBeenCalled();
     expect(mockPrisma.notification.update).not.toHaveBeenCalled();
   });
@@ -70,6 +70,7 @@ describe('FCM push delivery (dispatchNotification)', () => {
     });
 
     await service.dispatchNotification(notice);
+    await new Promise(setImmediate); // the push is sent in the background
 
     const message = sendEachForMulticast.mock.calls[0][0];
     expect(message.tokens).toEqual(['tok-a', 'tok-b']);
@@ -93,6 +94,7 @@ describe('FCM push delivery (dispatchNotification)', () => {
     });
 
     await service.dispatchNotification(notice);
+    await new Promise(setImmediate); // the push is sent in the background
 
     expect(mockPrisma.deviceToken.deleteMany).toHaveBeenCalledTimes(1);
     expect(mockPrisma.deviceToken.deleteMany).toHaveBeenCalledWith({ where: { token: 'tok-b' } });
@@ -111,6 +113,7 @@ describe('FCM push delivery (dispatchNotification)', () => {
     });
 
     await service.dispatchNotification(notice);
+    await new Promise(setImmediate); // the push is sent in the background
 
     expect(mockPrisma.notification.update).not.toHaveBeenCalled();
     expect(mockPrisma.deviceToken.deleteMany).not.toHaveBeenCalled();
@@ -121,7 +124,7 @@ describe('FCM push delivery (dispatchNotification)', () => {
 
     const result = await service.dispatchNotification(notice);
 
-    expect(result).toEqual({ id: 'note-1' });
+    expect(result).toMatchObject({ id: 'note-1' });
     expect(sendEachForMulticast).not.toHaveBeenCalled();
     expect(mockPrisma.notification.update).not.toHaveBeenCalled();
   });
@@ -131,7 +134,18 @@ describe('FCM push delivery (dispatchNotification)', () => {
     mockPrisma.deviceToken.findMany.mockResolvedValue([]);
 
     await service.dispatchNotification(notice);
+    await new Promise(setImmediate); // the push is sent in the background
 
     expect(sendEachForMulticast).not.toHaveBeenCalled();
+  });
+
+  test('returns at once with the stored notice while the push service gives no answer or refuses (REL-8)', async () => {
+    const { service, sendEachForMulticast } = loadService({ keyPath: KEY_PATH });
+    sendEachForMulticast.mockReturnValueOnce(new Promise(() => {})).mockRejectedValueOnce(new Error('blocked'));
+
+    for (let i = 0; i < 2; i += 1) expect(await service.dispatchNotification(notice)).toMatchObject({ id: 'note-1' });
+    await new Promise(setImmediate);
+
+    expect(mockPrisma.notification.update).not.toHaveBeenCalled();
   });
 });

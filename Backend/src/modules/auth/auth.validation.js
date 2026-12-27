@@ -21,7 +21,7 @@ const PASSWORD_CONDITIONS = [
 
 const passwordSchema = z.string().superRefine((p, ctx) => {
   for (const [ok, message] of PASSWORD_CONDITIONS) {
-    if (!ok(p)) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+    if (!ok(p)) ctx.addIssue({ code: 'custom', message });
   }
 });
 
@@ -54,9 +54,9 @@ const emailSchema = z
   .transform((e) => e.toLowerCase());
 
 const registerSchema = z.object({
-  emailCode: z.string().regex(/^\d{6}$/).optional(),
+  emailCode: z.string().regex(/^\d{6}$/, 'Enter the six-digit code').optional(),
   role: z.enum([ROLES.CARGO_OWNER, ROLES.DRIVER, ROLES.FLEET_OWNER], {
-    errorMap: () => ({ message: 'Role must be CARGO_OWNER, DRIVER, or FLEET_OWNER. Admin registration is prohibited.' }),
+    error: () => 'Role must be CARGO_OWNER, DRIVER, or FLEET_OWNER. Admin registration is prohibited.',
   }),
   name: z.string().min(2, 'Name must be at least 2 characters'),
   phone: phoneSchema,
@@ -72,7 +72,7 @@ const registerSchema = z.object({
 });
 
 const loginSchema = z.object({
-  emailCode: z.string().regex(/^\d{6}$/).optional(),
+  emailCode: z.string().regex(/^\d{6}$/, 'Enter the six-digit code').optional(),
   identifier: z.string().min(1, 'Email or phone number is required').transform(normalizeIdentifier),
   password: z.string().min(1, 'Password is required'),
   role: z.enum([ROLES.CARGO_OWNER, ROLES.DRIVER, ROLES.FLEET_OWNER, ROLES.ADMIN]),

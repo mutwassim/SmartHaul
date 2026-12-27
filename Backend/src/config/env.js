@@ -22,7 +22,7 @@ const envSchema = z.object({
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('❌ Environment validation failed:', JSON.stringify(parsed.error.format(), null, 2));
+  console.error('❌ Environment validation failed:', JSON.stringify(z.treeifyError(parsed.error), null, 2));
   throw new Error('Invalid environment configuration');
 }
 

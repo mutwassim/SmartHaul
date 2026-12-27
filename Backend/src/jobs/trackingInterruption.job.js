@@ -54,6 +54,15 @@ async function runTrackingInterruptionCheck() {
         message: `Live GPS tracking for shipment ${trip.shipment.shipmentNumber} is temporarily unavailable. Showing last known position.`,
         relatedShipmentId: trip.shipmentId,
       });
+
+      // The driver is told too, because only the driver can restore it (FR-RT-8)
+      await dispatchNotification({
+        recipientId: trip.driverId,
+        type: 'TRACKING_UNAVAILABLE_OR_RESUMED',
+        title: 'Location Not Received',
+        message: `Your position for shipment ${trip.shipment.shipmentNumber} is not being received. Check location permission and internet.`,
+        relatedShipmentId: trip.shipmentId,
+      });
     }
   } catch (error) {
     logger.error('[JOB] Error in runTrackingInterruptionCheck:', error);

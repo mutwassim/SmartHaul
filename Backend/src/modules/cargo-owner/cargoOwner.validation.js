@@ -24,7 +24,7 @@ const createShipmentSchema = z.object({
   dropoffContactName: z.string().optional(),
   dropoffContactPhone: z.string().optional(),
 
-  cargoType: z.enum(CARGO_TYPES, { errorMap: () => ({ message: 'Choose a cargo type from the list' }) }),
+  cargoType: z.enum(CARGO_TYPES, { error: () => 'Choose a cargo type from the list' }),
   cargoWeight: z.number().positive('Cargo weight must be greater than 0 tonnes'),
   cargoDimensions: z.string().optional(),
   requiredVehicleType: vehicleTypeEnum,
@@ -39,7 +39,7 @@ const createShipmentSchema = z.object({
 });
 
 const acceptBidSchema = z.object({
-  bidId: z.string().uuid('Valid Bid UUID required'),
+  bidId: z.guid('Valid Bid UUID required'),
   expectedFare: z.number().positive('The fare you saw (expectedFare) is required'),
 });
 

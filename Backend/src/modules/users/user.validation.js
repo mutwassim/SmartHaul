@@ -17,7 +17,7 @@ const updateProfileSchema = z.object({
 
 const uploadDocumentSchema = z.object({
   documentType: z.enum(DOCUMENT_TYPES, {
-    errorMap: () => ({ message: `documentType must be one of ${DOCUMENT_TYPES.join(', ')}` }),
+    error: () => `documentType must be one of ${DOCUMENT_TYPES.join(', ')}`,
   }),
   expiryDate: z
     .string()
