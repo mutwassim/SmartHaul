@@ -143,6 +143,10 @@ async function handleTrackingMessage(ws, messageData, user) {
 
         if (!activeTrackingStatuses.includes(trip.shipment.status)) {
           logger.info(`[WS] Discarded position report for inactive trip status: ${trip.shipment.status}`);
+          // The tracking period is over, so the device is told to stop sending (FR-RT-2)
+          if (trip.shipment.status !== SHIPMENT_STATUS.BOOKED) {
+            ws.send(JSON.stringify({ event: 'TRACKING_STOPPED', tripId, status: trip.shipment.status }));
+          }
           return;
         }
 

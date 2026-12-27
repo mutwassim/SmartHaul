@@ -11,7 +11,7 @@ const { updateProfileSchema, uploadDocumentSchema, savedLocationSchema } = requi
 // Multer in-memory storage for validation and cloud/local dispatch
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: LIMITS.MAX_FILE_SIZE_BYTES },
+  limits: { fileSize: LIMITS.MAX_FILE_SIZE_BYTES + 1 }, // multer refuses a file that reaches its limit; 5 MB itself is allowed
 });
 
 router.use(authenticate, require('../../middleware/verification.middleware').blockSuspendedWrites);

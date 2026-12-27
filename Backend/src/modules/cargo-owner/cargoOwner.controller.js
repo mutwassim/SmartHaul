@@ -19,20 +19,32 @@ const {
 } = require('../../config/constants');
 
 // Keep the numeric high-water mark even after deletions or six-digit rollover.
-// Initialise lazily so imported and seeded shipment numbers are included.
-async function createNumberedShipment({ prefix, width, data }) {
-  return prisma.$transaction(async tx => {
-    const rows = await tx.$queryRaw`
-      INSERT INTO "ShipmentSequence" ("prefix", "lastValue")
-      VALUES (${prefix}, COALESCE(
-        (SELECT MAX(split_part("shipmentNumber", '-', 3)::bigint)
-          FROM "Shipment" WHERE "shipmentNumber" ~ ${'^' + prefix + '[0-9]+$'}), 0) + 1)
-      ON CONFLICT ("prefix") DO UPDATE SET "lastValue" =
-        GREATEST("ShipmentSequence"."lastValue" + 1, EXCLUDED."lastValue")
-      RETURNING "lastValue"`;
-    const shipmentNumber = prefix + String(rows[0].lastValue).padStart(width, '0');
-    return tx.shipment.create({ data: { ...data, shipmentNumber } });
-  });
+// Reading the highest existing number scans every shipment while the counter row is locked, so it is done only
+// when the counter is new or behind imported numbers; every other publication changes one row (PER-3).
+async function createNumberedShipment({ prefix, width, data }, rescan = false) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      let rows = rescan
+        ? []
+        : await tx.$queryRaw`
+          UPDATE "ShipmentSequence" SET "lastValue" = "lastValue" + 1 WHERE "prefix" = ${prefix} RETURNING "lastValue"`;
+      if (!rows.length) {
+        rows = await tx.$queryRaw`
+          INSERT INTO "ShipmentSequence" ("prefix", "lastValue")
+          VALUES (${prefix}, COALESCE(
+            (SELECT MAX(split_part("shipmentNumber", '-', 3)::bigint)
+              FROM "Shipment" WHERE "shipmentNumber" ~ ${'^' + prefix + '[0-9]+$'}), 0) + 1)
+          ON CONFLICT ("prefix") DO UPDATE SET "lastValue" =
+            GREATEST("ShipmentSequence"."lastValue" + 1, EXCLUDED."lastValue")
+          RETURNING "lastValue"`;
+      }
+      const shipmentNumber = prefix + String(rows[0].lastValue).padStart(width, '0');
+      return tx.shipment.create({ data: { ...data, shipmentNumber } });
+    });
+  } catch (error) {
+    if (!rescan && error.code === 'P2002') return createNumberedShipment({ prefix, width, data }, true);
+    throw error;
+  }
 }
 
 /**
@@ -411,7 +423,7 @@ async function acceptBid(req, res, next) {
       if (Math.abs(bid.proposedFare - expectedFare) > 0.005) {
         throw {
           code: 'BID_CHANGED',
-          message: 'The bid was revised after you viewed it. Review the new fare and accept again.',
+          message: `The bid was revised after you viewed it. The fare is now PKR ${bid.proposedFare.toLocaleString('en-US')}. Review it and accept again.`,
           status: 409,
         };
       }

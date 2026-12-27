@@ -763,6 +763,7 @@ model RecommendationLog {
   computedAt   DateTime @default(now())
 
   @@index([shipmentId])
+  @@index([candidateId]) // the matched list of one driver or fleet owner (PER-9)
 }
 
 model EmailChallenge {

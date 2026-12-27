@@ -441,7 +441,8 @@ async function updateUserAccountStatus(req, res, next) {
 async function listUsers(req, res, next) {
   try {
     const { page, limit, skip } = getPaginationParams(req.query);
-    const { role, accountStatus, search } = req.query;
+    const { role, accountStatus } = req.query;
+    const search = req.query.search ? String(req.query.search) : null;
 
     const whereClause = {
       ...(Object.values(ROLES).includes(role) ? { role } : {}),
@@ -587,13 +588,18 @@ async function getExceptionalShipments(req, res, next) {
     else if (unit === 'months') since.setMonth(since.getMonth() - amount);
     else since.setFullYear(since.getFullYear() - amount);
 
+    // The few disputed shipments are looked up first, so the main query need not join every payment and complaint (PER-2)
+    const [complained, frozen] = await Promise.all([
+      prisma.complaint.findMany({ where: { status: { in: OPEN_COMPLAINT_STATUSES } }, select: { shipmentId: true } }),
+      prisma.paymentRecord.findMany({ where: { isFrozen: true }, select: { shipmentId: true } }),
+    ]);
+
     const shipments = await prisma.shipment.findMany({
       where: {
         OR: [
           { status: { in: ACTIVE_SHIPMENT_STATUSES }, expectedDeliveryDate: { lt: today() } },
           { status: SHIPMENT_STATUS.CANCELLED, updatedAt: { gte: since } },
-          { complaints: { some: { status: { in: OPEN_COMPLAINT_STATUSES } } } },
-          { paymentRecord: { isFrozen: true } },
+          { id: { in: [...new Set([...complained, ...frozen].map((row) => row.shipmentId))] } },
         ],
       },
       include: {
@@ -1043,15 +1049,22 @@ async function listAllShipments(req, res, next) {
           },
           paymentRecord: true,
           complaints: true,
-          _count: { select: { bids: true } },
         },
         orderBy: { createdAt: 'desc' },
       }),
     ]);
 
+    // Bids are counted for this page only; an included count would group every bid on the platform (PER-2)
+    const bidCounts = await prisma.bid.groupBy({
+      by: ['shipmentId'],
+      where: { shipmentId: { in: shipments.map((s) => s.id) } },
+      _count: { _all: true },
+    });
+    const bidsOf = new Map(bidCounts.map((row) => [row.shipmentId, row._count._all]));
+
     return successResponse(
       res,
-      shipments,
+      shipments.map((s) => ({ ...s, _count: { bids: bidsOf.get(s.id) || 0 } })),
       'Platform shipments retrieved (FR-AD-6)',
       200,
       buildPaginationMeta(total, page, limit)

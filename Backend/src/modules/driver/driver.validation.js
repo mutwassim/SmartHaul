@@ -2,13 +2,13 @@ const { z } = require('zod');
 const { SHIPMENT_STATUS } = require('../../config/constants');
 
 const submitBidSchema = z.object({
-  shipmentId: z.string().uuid('Valid Shipment UUID required'),
+  shipmentId: z.guid('Valid Shipment UUID required'),
   proposedFare: z.number().positive('Proposed fare must be greater than 0 PKR'),
   estimatedDeliveryTime: z.string().refine(
     (val) => new Date(val) > new Date(),
     'Estimated delivery time must be in the future'
   ),
-  vehicleId: z.string().uuid('Valid vehicle UUID required').optional(),
+  vehicleId: z.guid('Valid vehicle UUID required').optional(),
 });
 
 const availabilitySchema = z.object({ accepting: z.boolean() });

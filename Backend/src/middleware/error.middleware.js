@@ -21,6 +21,10 @@ async function errorHandler(err, req, res, next) {
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     return errorResponse(res, 'INVALID_JSON_PAYLOAD', 'Malformed JSON payload in request body', 400);
   }
+  // Text the database cannot hold (a null character, half of a surrogate pair): the input is at fault, not the server (SEC-11)
+  if (/invalid byte sequence for encoding|unexpected end of hex escape/.test(err.message)) {
+    return errorResponse(res, 'INVALID_CHARACTERS', 'The text contains a character that is not allowed.', 400);
+  }
   if (statusCode < 500) {
     return errorResponse(res, err.code || 'REQUEST_ERROR', err.message, statusCode);
   }
@@ -49,8 +53,9 @@ async function errorHandler(err, req, res, next) {
     logger.warn(`Could not persist error log entry: ${logError.message}`);
   }
 
-  // Unexpected internal errors never expose the message or the stack trace (SEC-16)
-  const errorCode = isPrismaError ? 'INTERNAL_SERVER_ERROR' : err.code || 'INTERNAL_SERVER_ERROR';
+  // Unexpected internal errors never expose the message, the stack trace or a library's own code such as
+  // ECONNREFUSED (SEC-15); only a code the application chose together with a status is passed on
+  const errorCode = !isPrismaError && Number.isInteger(err.statusCode) && err.code ? err.code : 'INTERNAL_SERVER_ERROR';
   return errorResponse(
     res,
     errorCode,

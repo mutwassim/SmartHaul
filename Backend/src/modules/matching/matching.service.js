@@ -1,3 +1,4 @@
+const { randomUUID } = require('crypto');
 const prisma = require('../../config/db');
 const { calculateHaversineDistance } = require('../../services/osrm.service');
 const {
@@ -19,6 +20,8 @@ const COMMITTED_STATUSES = [...ACTIVE_TRIP_STATUSES, 'REACHED_DESTINATION'];
 const { ROAD_FACTOR, AVERAGE_SPEED_KMH } = LIMITS; // One speed and road factor for every estimate (C-52)
 // Cargo that must not be mixed with a different cargo type on the same vehicle
 const SAME_CARGO_ONLY_VEHICLES = ['TANKER', 'REFRIGERATED'];
+
+const MATCHED_LIST_SIZE = 100; // Loads in the matched list of one driver or fleet owner
 
 const straightKm = (a, b) => calculateHaversineDistance(a.lat, a.lng, b.lat, b.lng).distanceKm;
 
@@ -153,9 +156,10 @@ function compareDeadhead(a, b) {
 
 /**
  * Loads the vehicles that may be recommended, with what ranking needs to know about each: active and
- * recent trips, and which owner-drivers are busy. userIds limits it to vehicles those users own or drive.
+ * recent trips, and which owner-drivers are busy. userIds limits it to vehicles those users own or drive;
+ * shipment limits it to vehicles that can carry that load, so the database does the first filtering (PER-3).
  */
-async function loadCandidates(userIds = null) {
+async function loadCandidates({ userIds = null, shipment = null } = {}) {
   // 1. Fetch all verified and available vehicles (BR-32)
   const candidates = await prisma.vehicle.findMany({
     where: {
@@ -166,8 +170,19 @@ async function loadCandidates(userIds = null) {
       },
       // Limited to the vehicles a user owns or drives by default, when re-evaluating that user (FR-RM-11)
       ...(userIds ? { OR: [{ ownerId: { in: userIds } }, { defaultDriverId: { in: userIds } }] } : {}),
+      // Capacity and body type (BR-4, BR-5); rankCandidates applies them again with every other rule
+      ...(shipment
+        ? {
+            ratedCapacity: { gte: shipment.cargoWeight },
+            vehicleType: { in: Object.keys(VEHICLE_TYPES).filter((type) => isCargoCompatibleWithVehicle(type, shipment.cargoType)) },
+          }
+        : {}),
     },
-    include: {
+    select: {
+      id: true,
+      vehicleType: true,
+      ratedCapacity: true,
+      availabilityStatus: true,
       owner: {
         select: {
           id: true,
@@ -191,45 +206,45 @@ async function loadCandidates(userIds = null) {
   const vehicleIds = candidates.map((v) => v.id);
   const windowStart = new Date(Date.now() - LIMITS.RETURN_LOAD_WINDOW_HOURS * 60 * 60 * 1000);
 
-  const activeTrips = candidates.some((v) => v.availabilityStatus === 'ASSIGNED')
-    ? await prisma.trip.findMany({
-        where: { vehicleId: { in: vehicleIds }, shipment: { status: { in: ACTIVE_TRIP_STATUSES } } },
-        include: { shipment: true },
-      })
-    : [];
+  const ownerDriverIds = [...new Set(candidates.filter((v) => v.owner.role === ROLES.DRIVER).map((v) => v.owner.id))];
+
+  // The three lookups do not depend on each other, so they run together (PER-3)
+  const [activeTrips, recentTrips, committedTrips] = await Promise.all([
+    candidates.some((v) => v.availabilityStatus === 'ASSIGNED')
+      ? prisma.trip.findMany({
+          where: { vehicleId: { in: vehicleIds }, shipment: { status: { in: ACTIVE_TRIP_STATUSES } } },
+          select: { vehicleId: true, shipment: { omit: { routePolyline: true } } },
+        })
+      : [],
+    // Only a recent trip can make a new load a return load (FR-RM-4, C-34)
+    prisma.trip.findMany({
+      where: {
+        vehicleId: { in: vehicleIds },
+        updatedAt: { gte: windowStart },
+        shipment: { status: { in: ['IN_TRANSIT', 'REACHED_DESTINATION', 'COMPLETED'] } },
+      },
+      select: { vehicleId: true, shipment: { select: { dropoffLat: true, dropoffLng: true } } },
+      orderBy: { updatedAt: 'desc' },
+    }),
+    // Owner-drivers already committed to another shipment are not available (FR-RM-3)
+    ownerDriverIds.length
+      ? prisma.trip.findMany({
+          where: { driverId: { in: ownerDriverIds }, shipment: { status: { in: COMMITTED_STATUSES } } },
+          select: { driverId: true },
+        })
+      : [],
+  ]);
+
   const activeByVehicle = new Map();
   for (const trip of activeTrips) {
     if (!activeByVehicle.has(trip.vehicleId)) activeByVehicle.set(trip.vehicleId, []);
     activeByVehicle.get(trip.vehicleId).push(trip.shipment);
   }
-
-  // Only a recent trip can make a new load a return load (FR-RM-4, C-34)
-  const recentTrips = await prisma.trip.findMany({
-    where: {
-      vehicleId: { in: vehicleIds },
-      updatedAt: { gte: windowStart },
-      shipment: { status: { in: ['IN_TRANSIT', 'REACHED_DESTINATION', 'COMPLETED'] } },
-    },
-    include: { shipment: true },
-    orderBy: { updatedAt: 'desc' },
-  });
   const latestTripByVehicle = new Map();
   for (const trip of recentTrips) {
     if (!latestTripByVehicle.has(trip.vehicleId)) latestTripByVehicle.set(trip.vehicleId, trip);
   }
-
-  // Owner-drivers already committed to another shipment are not available (FR-RM-3)
-  const ownerDriverIds = [...new Set(candidates.filter((v) => v.owner.role === ROLES.DRIVER).map((v) => v.owner.id))];
-  const busyDrivers = new Set(
-    ownerDriverIds.length
-      ? (
-          await prisma.trip.findMany({
-            where: { driverId: { in: ownerDriverIds }, shipment: { status: { in: COMMITTED_STATUSES } } },
-            select: { driverId: true },
-          })
-        ).map((t) => t.driverId)
-      : []
-  );
+  const busyDrivers = new Set(committedTrips.map((t) => t.driverId));
 
   return { candidates, activeByVehicle, latestTripByVehicle, busyDrivers };
 }
@@ -455,7 +470,7 @@ async function computeRecommendationsForShipment(shipmentId, { reopened = false 
       return [];
     }
 
-    const ranked = rankCandidates(shipment, await loadCandidates());
+    const ranked = rankCandidates(shipment, await loadCandidates({ shipment }));
 
     // Persist the latest run for the feed and for audit (FR-RM-10)
     const kept = ranked.slice(0, 50);
@@ -484,9 +499,10 @@ async function computeRecommendationsForShipment(shipmentId, { reopened = false 
       return ranked;
     }
 
-    // Tell the best-ranked candidates when the shipment is published (FR-NC-3)
+    // Tell the best-ranked candidates when the shipment is published (FR-NC-3). Shared-load suggestions are
+    // experimental and cannot be booked, so they must not take a place from a carrier who can carry the load.
     await Promise.allSettled(
-      kept.slice(0, LIMITS.NOTIFY_TOP_CANDIDATES).map((rec) =>
+      kept.filter((rec) => !rec.isSharedLoad).slice(0, LIMITS.NOTIFY_TOP_CANDIDATES).map((rec) =>
         dispatchNotification({
           recipientId: rec.candidateId,
           type: 'NEW_MATCHING_SHIPMENT',
@@ -519,13 +535,18 @@ async function recomputeForUsers(userIds, { notify = true } = {}) {
     // those owners is loaded, so replacing an owner's rows keeps the recommendations of their other vehicles.
     const drivenBy = await prisma.vehicle.findMany({ where: { defaultDriverId: { in: ids } }, select: { ownerId: true } });
     const affected = [...new Set([...ids, ...drivenBy.map((v) => v.ownerId)])];
-    const context = await loadCandidates(affected);
+    const context = await loadCandidates({ userIds: affected });
+    // Only what matching reads, and only loads one of these vehicles could lift (BR-4)
+    const maxCapacity = Math.max(0, ...context.candidates.map((v) => v.ratedCapacity));
     const open = await prisma.shipment.findMany({
-      where: { status: 'PENDING', isDraft: false },
-      omit: { routePolyline: true, pickupContactPhone: true, dropoffContactPhone: true, pickupContactName: true, dropoffContactName: true },
+      where: { status: 'PENDING', isDraft: false, cargoWeight: { lte: maxCapacity } },
+      select: {
+        id: true, shipmentNumber: true, pickupAddress: true, pickupLat: true, pickupLng: true, dropoffAddress: true, dropoffLat: true,
+        dropoffLng: true, cargoType: true, cargoWeight: true, requiredVehicleType: true, expectedDeliveryDate: true,
+      },
     });
 
-    const theirRows = { candidateId: { in: affected }, shipmentId: { in: open.map((s) => s.id) } };
+    const theirRows = { candidateId: { in: affected }, shipment: { status: 'PENDING', isDraft: false } };
     const before = await prisma.recommendationLog.findMany({ where: theirRows, select: { candidateId: true, shipmentId: true } });
     const known = new Set(before.map((row) => `${row.candidateId}|${row.shipmentId}`));
 
@@ -536,6 +557,7 @@ async function recomputeForUsers(userIds, { notify = true } = {}) {
         // Shared-load suggestions are experimental, so they appear in the list but raise no message
         if (!rec.isSharedLoad && !known.has(`${rec.candidateId}|${shipment.id}`)) fresh.push({ ...rec, shipment });
         rows.push({
+          id: randomUUID(),
           shipmentId: shipment.id,
           candidateId: rec.candidateId,
           matchScore: rec.matchScore,
@@ -547,9 +569,15 @@ async function recomputeForUsers(userIds, { notify = true } = {}) {
       }
     }
 
+    // One user can match thousands of open loads, so the rows are sent as one value, not eight parameters each (PER-3)
     await prisma.$transaction([
       prisma.recommendationLog.deleteMany({ where: theirRows }),
-      prisma.recommendationLog.createMany({ data: rows }),
+      prisma.$executeRaw`
+        INSERT INTO "RecommendationLog" ("id", "shipmentId", "candidateId", "matchScore", "matchReasons", "isReturnLoad", "isSharedLoad", "deadheadKm", "computedAt")
+        SELECT r."id", r."shipmentId", r."candidateId", r."matchScore", r."matchReasons", r."isReturnLoad", r."isSharedLoad", r."deadheadKm", now() AT TIME ZONE 'UTC'
+        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r("id" text, "shipmentId" text, "candidateId" text, "matchScore" float8,
+          "matchReasons" text[], "isReturnLoad" boolean, "isSharedLoad" boolean, "deadheadKm" float8)
+        JOIN "Shipment" s ON s."id" = r."shipmentId"`,
     ]);
     if (notify) await notifyNewMatches(fresh);
     return rows.length;
@@ -565,11 +593,14 @@ async function recomputeForUsers(userIds, { notify = true } = {}) {
  */
 async function getMatchedShipmentsForUser(user) {
   try {
-    // Recommendations stored when each shipment was published
+    // Best stored recommendations first, so a high-scoring load is never lost behind newer ones (FR-RM-5)
     const logs = await prisma.recommendationLog.findMany({
-      where: { candidateId: user.id, shipment: { status: 'PENDING', isDraft: false } },
-      orderBy: { computedAt: 'desc' },
+      where: { candidateId: user.id, shipment: { status: 'PENDING', isDraft: false, expectedDeliveryDate: { gte: today() } } },
+      // Among equals the newest comes first, so a load published a moment ago is in the list
+      orderBy: [{ matchScore: 'desc' }, { deadheadKm: { sort: 'asc', nulls: 'last' } }, { shipment: { createdAt: 'desc' } }],
+      take: MATCHED_LIST_SIZE,
     });
+    const listFull = logs.length === MATCHED_LIST_SIZE;
     const recByShipment = new Map();
     for (const log of logs) {
       if (!recByShipment.has(log.shipmentId)) recByShipment.set(log.shipmentId, log);
@@ -588,7 +619,7 @@ async function getMatchedShipmentsForUser(user) {
         expectedDeliveryDate: { gte: today() },
         OR: [
           { id: { in: [...recByShipment.keys()] } },
-          ...(vehicles.length ? [{ cargoWeight: { lte: maxCapacity } }] : []),
+          ...(vehicles.length && !listFull ? [{ cargoWeight: { lte: maxCapacity } }] : []),
         ],
       },
       // C-33; pickup and drop-off contacts are for the booked carrier only
@@ -655,7 +686,7 @@ async function getMatchedShipmentsForUser(user) {
         if (b.recommendation) return 1;
         return new Date(b.createdAt) - new Date(a.createdAt);
       })
-      .slice(0, 100);
+      .slice(0, MATCHED_LIST_SIZE);
   } catch (error) {
     logger.error('Error fetching matched shipments for user:', error);
     throw error;

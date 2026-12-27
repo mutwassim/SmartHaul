@@ -288,6 +288,7 @@ async function listDrivers(req, res, next) {
             accountStatus: true,
             avgRating: true,
             completedTripsCount: true,
+            isAcceptingBids: true, // FR-FO-8
             driverVehicle: true,
           },
         },
@@ -628,6 +629,15 @@ async function assignTripResources(req, res, next) {
       type: 'TRIP_STATUS_CHANGED',
       title: 'New Trip Assigned',
       message: `You have been assigned to trip for shipment ${shipment.shipmentNumber}.`,
+      relatedShipmentId: shipmentId,
+    });
+
+    // The cargo owner learns who will carry the load (FR-FO-11)
+    await dispatchNotification({
+      recipientId: shipment.cargoOwnerId,
+      type: 'TRIP_STATUS_CHANGED',
+      title: 'Driver Assigned',
+      message: `${driver.name} will carry shipment ${shipment.shipmentNumber}.`,
       relatedShipmentId: shipmentId,
     });
 

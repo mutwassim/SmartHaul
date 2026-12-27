@@ -297,7 +297,7 @@ async function exportReport(req, res, next) {
 
     if (reportType === 'shipments') {
       const shipments = await prisma.shipment.findMany({
-        take: 1000,
+        take: 10000, // the largest report of PER-7
         orderBy: { createdAt: 'desc' },
         select: {
           shipmentNumber: true,

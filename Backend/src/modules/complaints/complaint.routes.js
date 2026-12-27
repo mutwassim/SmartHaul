@@ -8,7 +8,7 @@ const { LIMITS } = require('../../config/constants');
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: LIMITS.MAX_FILE_SIZE_BYTES },
+  limits: { fileSize: LIMITS.MAX_FILE_SIZE_BYTES + 1 }, // multer refuses a file that reaches its limit; 5 MB itself is allowed
 });
 
 router.use(authenticate);
