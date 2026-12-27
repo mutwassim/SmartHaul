@@ -69,16 +69,17 @@ class _LiveTrackingMapScreenState extends State<LiveTrackingMapScreen> {
           padding: AppShapes.cardPadding,
           decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppShapes.roundedLarge),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                child: Text(
+            // The status moves below the number when both do not fit side by side
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 6, children: [
+                Text(
                   shipment.trackingNumber,
                   style: AppTypography.telematicCode(color: AppColors.saffron, fontSize: 16, fontWeight: FontWeight.w700),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(child: StatusPill(status: shipment.status)),
-            ]),
+                StatusPill(status: shipment.status),
+              ]),
+            ),
             const SizedBox(height: 12),
             Text(
               '${shipment.originCity} → ${shipment.destinationCity}',

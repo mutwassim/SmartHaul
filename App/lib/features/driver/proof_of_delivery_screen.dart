@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/widgets/fit_text.dart';
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/section_card.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
@@ -124,7 +125,7 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
             ),
             TextField(
               controller: _note,
-              decoration: InputDecoration(labelText: l10n.translate('deliveryNote')),
+              decoration: InputDecoration(label: FitText(l10n.translate('deliveryNote'))),
             ),
             const SizedBox(height: 12),
           ],

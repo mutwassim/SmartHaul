@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../common/widgets/fit_text.dart';
 import '../../common/utils/dispose_later.dart';
 import '../../common/widgets/error_banner.dart';
 import '../../common/widgets/smart_haul_app_bar.dart';
@@ -42,7 +43,7 @@ class DriverTripProgressScreen extends StatelessWidget {
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(l10n.translate('cancelTrip')),
-        content: TextField(controller: reason, decoration: InputDecoration(labelText: l10n.translate('cancelReason'))),
+        content: TextField(controller: reason, decoration: InputDecoration(label: FitText(l10n.translate('cancelReason')))),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l10n.translate('cancel'))),
           FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: Text(l10n.translate('cancelTrip'))),
@@ -115,7 +116,7 @@ class DriverTripProgressScreen extends StatelessWidget {
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         minimumSize: const Size(double.infinity, AppShapes.dominantActionHeight),
-                        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                        textStyle: AppTypography.label(fontSize: 17, fontWeight: FontWeight.w800),
                       ),
                       onPressed: driver.isLoading
                           ? null

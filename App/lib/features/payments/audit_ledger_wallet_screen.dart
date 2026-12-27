@@ -73,7 +73,15 @@ class AuditLedgerWalletScreen extends StatelessWidget {
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(l10n.translate('raiseDispute')),
-        content: TextField(controller: description, maxLines: 3, decoration: InputDecoration(labelText: l10n.translate('disputeDescription'))),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // The question is too long for a one-line field label
+          Text(l10n.translate('disputeDescription')),
+          const SizedBox(height: 12),
+          Semantics(
+            label: l10n.translate('disputeDescription'),
+            child: TextField(controller: description, maxLines: 3),
+          ),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l10n.translate('cancel'))),
           FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: Text(l10n.translate('submit'))),

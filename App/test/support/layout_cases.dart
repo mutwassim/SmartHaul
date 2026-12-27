@@ -21,6 +21,8 @@ import 'package:smarthaul/features/cargo_owner/create_shipment_screen.dart';
 import 'package:smarthaul/features/cargo_owner/location_picker_screen.dart';
 import 'package:smarthaul/features/cargo_owner/my_shipments_screen.dart';
 import 'package:smarthaul/features/driver/load_detail_screen.dart';
+import 'package:smarthaul/features/driver/driver_trip_progress_screen.dart';
+import 'package:smarthaul/features/driver/proof_of_delivery_screen.dart';
 import 'package:smarthaul/features/driver/vehicle_screen.dart';
 import 'package:smarthaul/features/notifications/notifications_screen.dart';
 import 'package:smarthaul/features/onboarding/welcome_language_role_screen.dart';
@@ -70,6 +72,7 @@ typedef LayoutCase = ({
   bool verified,
   Widget Function(AppServices) home,
   int? tab,
+  String? trip,
   Future<void> Function(WidgetTester, AppLocalizations)? then,
 });
 
@@ -78,8 +81,9 @@ LayoutCase _case(Widget Function(AppServices) home,
         bool signedIn = true,
         bool verified = true,
         int? tab,
+        String? trip,
         Future<void> Function(WidgetTester, AppLocalizations)? then}) =>
-    (role: role, signedIn: signedIn, verified: verified, home: home, tab: tab, then: then);
+    (role: role, signedIn: signedIn, verified: verified, home: home, tab: tab, trip: trip, then: then);
 
 Future<void> _tapText(WidgetTester tester, String text) async {
   final found = find.text(text);
@@ -148,6 +152,20 @@ final Map<String, LayoutCase> driverCases = {
   'driver profile': _case((_) => const ProfileScreen(), role: UserRole.driver),
 };
 
+/// Running a trip, live tracking, proof of delivery, ratings, complaints and disputes.
+final Map<String, LayoutCase> tripCases = {
+  'live tracking, owner': _case((s) => SmartHaulApp(services: s), tab: 2),
+  'live tracking, driver': _case((s) => SmartHaulApp(services: s), role: UserRole.driver, trip: 'REACHED_DESTINATION', tab: 2),
+  'driver home, on a trip': _case((s) => SmartHaulApp(services: s), role: UserRole.driver, trip: 'BOOKED', tab: 0),
+  'trip progress': _case((_) => const DriverTripProgressScreen(), role: UserRole.driver, trip: 'BOOKED'),
+  'cancel trip': _case((_) => const DriverTripProgressScreen(),
+      role: UserRole.driver, trip: 'BOOKED', then: (t, l) => _tapText(t, l.translate('cancelTrip'))),
+  'proof of delivery': _case((_) => const ProofOfDeliveryScreen(), role: UserRole.driver, trip: 'REACHED_DESTINATION'),
+  'rate driver': _case((s) => SmartHaulApp(services: s), tab: 1, then: (t, l) => _tapText(t, l.translate('rateDriver'))),
+  'complaint': _case((s) => SmartHaulApp(services: s), tab: 1, then: (t, l) => _tapText(t, l.translate('raiseComplaint'))),
+  'payment dispute': _case((s) => SmartHaulApp(services: s), tab: 3, then: (t, l) => _tapText(t, l.translate('raiseDispute'))),
+};
+
 Future<AppServices> _services(LayoutCase c, bool urdu) async {
   final t = await buildServices();
   final user = {
@@ -186,7 +204,13 @@ Future<AppServices> _services(LayoutCase c, bool urdu) async {
             {'timestamp': '2026-12-20T08:00:00.000Z', 'previousStatus': 'PENDING', 'newStatus': 'PARTIAL', 'amountReceived': 500000, 'changedBy': {'name': _longName}, 'note': 'Bank transfer'}
           ],
         })
-    ..on('GET /driver/active-trip', (_, __) => null)
+    ..on('GET /driver/active-trip', (_, __) => c.trip == null ? null : {'id': 't1', 'shipment': _shipment('s1', c.trip!)})
+    ..on('GET /tracking/shipment/s1', (_, __) => {
+          'remainingDistanceKm': 312.4,
+          'estimatedArrivalMinutes': 315,
+          'isInterrupted': false,
+          'latestPosition': {'latitude': 31.52041, 'longitude': 74.35871},
+        })
     ..on('GET /driver/vehicles', (_, __) => [
           {'id': 'v1', 'registrationNumber': 'LES-26-1234', 'vehicleType': 'HEAVY_SIX_WHEELER', 'ratedCapacity': 24.5, 'model': 'Hino 500 Series', 'year': 2022, 'availabilityStatus': 'AVAILABLE'}
         ])
@@ -239,6 +263,7 @@ Widget _wrap(AppServices s, Widget home) => home is SmartHaulApp
           ChangeNotifierProvider.value(value: s.documents),
           ChangeNotifierProvider.value(value: s.payments),
           ChangeNotifierProvider.value(value: s.notifications),
+          ChangeNotifierProvider.value(value: s.tracking),
         ],
         child: MaterialApp(
           theme: AppTheme.lightTheme,

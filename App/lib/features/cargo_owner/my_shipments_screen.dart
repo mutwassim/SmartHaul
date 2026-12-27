@@ -94,11 +94,11 @@ class MyShipmentsScreen extends StatelessWidget {
             DropdownButtonFormField<String>(
               value: category,
               isExpanded: true,
-              items: [for (final c in _complaintCategories) DropdownMenuItem(value: c, child: Text(l10n.translate('complaint_$c')))],
+              items: [for (final c in _complaintCategories) DropdownMenuItem(value: c, child: FitText(l10n.translate('complaint_$c')))],
               onChanged: (c) => setState(() => category = c!),
             ),
             const SizedBox(height: 12),
-            TextField(controller: description, maxLines: 3, decoration: InputDecoration(labelText: l10n.translate('complaintDescription'))),
+            TextField(controller: description, maxLines: 3, decoration: InputDecoration(label: FitText(l10n.translate('complaintDescription')))),
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l10n.translate('cancel'))),
