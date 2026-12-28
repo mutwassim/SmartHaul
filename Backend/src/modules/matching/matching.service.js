@@ -630,7 +630,7 @@ async function getMatchedShipmentsForUser(user) {
         },
         bids: {
           where: { bidderId: user.id, status: 'ACTIVE', createdAt: { gt: bidCutoff() } },
-          select: { id: true, proposedFare: true, status: true },
+          select: { id: true, proposedFare: true, status: true, estimatedDeliveryTime: true, vehicleId: true },
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -662,6 +662,10 @@ async function getMatchedShipmentsForUser(user) {
           ...s,
           myBid: s.bids.length > 0 ? s.bids[0] : null,
           bids: undefined,
+          // Which of the user's available vehicles can carry it (FR-FO-9)
+          qualifyingVehicleIds: vehicles
+            .filter((v) => v.ratedCapacity >= s.cargoWeight && isCargoCompatibleWithVehicle(v.vehicleType, s.cargoType))
+            .map((v) => v.id),
           recommendation: rec
             ? {
                 score: rec.matchScore,

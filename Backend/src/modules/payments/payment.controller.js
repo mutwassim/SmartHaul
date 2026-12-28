@@ -77,6 +77,10 @@ async function listPaymentRecords(req, res, next) {
               complaints: latestDispute,
             },
           },
+          // A fleet owner totals what was received in a chosen period (FR-FO-14)
+          ...(req.user.role === ROLES.FLEET_OWNER
+            ? { statusLogs: { select: { amountReceived: true, timestamp: true }, orderBy: { timestamp: 'asc' } } }
+            : {}),
         },
         orderBy: { createdAt: 'desc' },
       }),

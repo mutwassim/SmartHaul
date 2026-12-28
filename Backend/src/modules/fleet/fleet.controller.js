@@ -25,6 +25,17 @@ async function isActiveFleetDriver(fleetOwnerId, driverId) {
   return !!link;
 }
 
+/** The shipment a vehicle is committed to: its trip, or an accepted bid whose driver is not assigned yet */
+async function committedShipment(vehicleId) {
+  return prisma.shipment.findFirst({
+    where: {
+      status: { in: ACTIVE_TRIP_STATUSES },
+      OR: [{ trip: { vehicleId } }, { trip: null, bids: { some: { vehicleId, status: 'ACCEPTED' } } }],
+    },
+    select: { shipmentNumber: true },
+  });
+}
+
 function publicVehicle(v) {
   const { registrationNumberEncrypted, registrationNumberIv, registrationNumberTag, registrationNumberHash, ...rest } = v;
   return rest;
@@ -189,6 +200,23 @@ async function updateVehicle(req, res, next) {
       return errorResponse(res, 'DRIVER_NOT_IN_FLEET', 'The default driver must be a driver in your fleet who has accepted your invitation.', 422);
     }
 
+    // The default driver changes only while neither the vehicle nor the driver is on a shipment (FR-FO-7)
+    if (defaultDriverId !== undefined && defaultDriverId !== vehicle.defaultDriverId) {
+      if (vehicle.availabilityStatus === 'ASSIGNED' || (await committedShipment(id))) {
+        return errorResponse(res, 'VEHICLE_ASSIGNED', 'This vehicle is assigned to a shipment. Change its driver when the trip ends.', 409);
+      }
+      const busy = await prisma.trip.findFirst({
+        where: {
+          driverId: { in: [defaultDriverId, vehicle.defaultDriverId].filter(Boolean) },
+          shipment: { status: { in: ACTIVE_TRIP_STATUSES } },
+        },
+        select: { driver: { select: { name: true } }, shipment: { select: { shipmentNumber: true } } },
+      });
+      if (busy) {
+        return errorResponse(res, 'DRIVER_BUSY', `${busy.driver.name} is on shipment ${busy.shipment.shipmentNumber}. Change the driver when that trip ends.`, 409);
+      }
+    }
+
     // Conditional on the availability that was read, so a booking that lands meanwhile is not overwritten
     const result = await prisma.vehicle.updateMany({
       where: { id, ownerId: req.user.id, availabilityStatus: vehicle.availabilityStatus },
@@ -230,15 +258,13 @@ async function deleteVehicle(req, res, next) {
       return errorResponse(res, 'VEHICLE_NOT_FOUND', 'Vehicle not found or unauthorized', 404);
     }
 
-    const activeTrip = await prisma.trip.findFirst({
-      where: { vehicleId: id, shipment: { status: { in: ACTIVE_TRIP_STATUSES } } },
-    });
+    const committed = await committedShipment(id);
 
-    if (activeTrip || vehicle.availabilityStatus === 'ASSIGNED') {
+    if (committed || vehicle.availabilityStatus === 'ASSIGNED') {
       return errorResponse(
         res,
         'CANNOT_DELETE_ACTIVE_VEHICLE',
-        'Cannot remove vehicle while it is assigned to an active shipment trip (BR-31).',
+        `Cannot remove this vehicle while it is assigned to ${committed ? `shipment ${committed.shipmentNumber}` : 'an active shipment'} (BR-31).`,
         400
       );
     }

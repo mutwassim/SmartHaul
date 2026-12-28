@@ -464,6 +464,8 @@ describe('Fleet owner, High requirements', () => {
     const load = list.find((s) => s.id === fits);
     for (const f of ['pickupAddress', 'dropoffAddress', 'cargoType', 'cargoWeight', 'requiredVehicleType']) expect([f, Boolean(load[f])]).toEqual([f, true]);
     expect(list.some((s) => s.id === tanker)).toBe(false);
+    await giveVehicle(fleet.id, { ratedCapacity: 1 });
+    expect((await matched(fleet)).find((s) => s.id === fits).qualifyingVehicleIds).toEqual([fleet.vehicle.id]); // the small one is not offered
   });
 
   test('FR-FO-10: a fleet bids with a named suitable vehicle, once per shipment, and can revise and withdraw', async () => {
@@ -477,6 +479,7 @@ describe('Fleet owner, High requirements', () => {
     expect(b.status).toBe(201);
     expect((await offer(fleet.vehicle.id)).status).toBe(409);
     expect((await put(fleet, `/driver/bids/${b.body.data.id}`, { proposedFare: 40000 })).status).toBe(200);
+    expect((await matched(fleet)).find((s) => s.id === id).myBid).toMatchObject({ proposedFare: 40000, vehicleId: fleet.vehicle.id });
     expect((await del(fleet, `/driver/bids/${b.body.data.id}`)).status).toBe(200);
   });
 
@@ -495,6 +498,12 @@ describe('Fleet owner, High requirements', () => {
     const assign = (vehicleId, driverId) => post(job.fleet, '/fleet/assign', { shipmentId: id, vehicleId, driverId });
     expect((await assign(second.id, job.driver.id)).status).toBe(409);
     expect((await assign(parked.id, free.id)).status).toBe(400);
+    // A driver on a trip is not linked to another vehicle, and an assigned vehicle is not removed; the reason names the shipment (FR-FO-4, FR-FO-7)
+    const { shipmentNumber } = await prisma.shipment.findUnique({ where: { id: job.shipmentId } });
+    const link = await put(job.fleet, `/fleet/vehicles/${parked.id}`, { defaultDriverId: job.driver.id });
+    expect([link.status, link.body.error.message.includes(shipmentNumber)]).toEqual([409, true]);
+    const removal = await del(job.fleet, `/fleet/vehicles/${job.fleet.vehicle.id}`);
+    expect([removal.status, removal.body.error.message.includes(shipmentNumber)]).toEqual([400, true]);
     expect((await assign(second.id, free.id)).status).toBeLessThan(300);
   });
 
