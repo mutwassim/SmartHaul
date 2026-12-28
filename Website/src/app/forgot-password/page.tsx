@@ -7,76 +7,15 @@ import { api, ApiError } from '../../services/api';
 import { UserRole } from '../../types';
 import { useLanguage } from '../../context/LanguageContext';
 import { AuthShell, PasswordField, TextField, authStyles as s } from '../../components/auth/AuthShell';
-import { CodeRequest, EMAIL_CODE_COPY, ResendCodeButton, useCooldown } from '../../components/auth/EmailCodeField';
+import { CodeRequest, ResendCodeButton, useCooldown } from '../../components/auth/EmailCodeField';
+import { EMAIL_CODE_COPY } from '../../locales/emailCode';
 import { ErrorBanner, SuccessBanner } from '../../components/ui/States';
 import { friendlyError } from '../../utils/messages';
-
-const COPY = {
-  EN: {
-    panelTitle: 'Locked out? We’ll help you back in',
-    panelPoints: ["Send email code",'We email a six-digit code to the address on the account.',"Enter your email code and choose a new password."],
-    title: 'Recover password',
-    step1: 'Request',
-    step2: 'New password',
-    requestLead: 'We email a six-digit code to the address on the account.',
-    resetLead: "Enter your email code and choose a new password.",
-    note: 'We email a six-digit code to the address on the account.',
-    identifier: 'Email or contact number',
-    accountType: 'Account type',
-    admin: 'Administrator',
-    fleetOwner: 'Fleet owner',
-    request: "Send email code",
-    haveToken: "I have a code",
-    changeAccount: 'Use a different email or account type',
-    token: "Email code",
-    newPassword: 'New password',
-    passwordHint: 'At least 8 characters with upper case, lower case, a number and a symbol',
-    show: 'Show password',
-    hide: 'Hide password',
-    reset: 'Set new password',
-    busy: 'Please wait…',
-    back: 'Back to sign in',
-    required: 'Please fill this in.',
-    requested: 'If an account matches these details, a six-digit code is on its way. Check your spam folder too.',
-    done: 'Password changed. You can now sign in.',
-    errorTitle: 'That didn’t work',
-    failed: 'Request failed. Please try again.',
-  },
-  UR: {
-    panelTitle: 'لاگ اِن نہیں ہو رہا؟ ہم مدد کریں گے',
-    panelPoints: ["ای میل کوڈ بھیجیں",'ہم اکاؤنٹ کی ای میل پر چھ ہندسوں کا کوڈ بھیجتے ہیں۔',"کوڈ اور نیا پاس ورڈ درج کریں۔"],
-    title: 'پاس ورڈ کی بحالی',
-    step1: 'درخواست',
-    step2: 'نیا پاس ورڈ',
-    requestLead: 'ہم اکاؤنٹ کی ای میل پر چھ ہندسوں کا کوڈ بھیجتے ہیں۔',
-    resetLead: "کوڈ اور نیا پاس ورڈ درج کریں۔",
-    note: 'ہم اکاؤنٹ کی ای میل پر چھ ہندسوں کا کوڈ بھیجتے ہیں۔',
-    identifier: 'ای میل یا رابطہ نمبر',
-    accountType: 'اکاؤنٹ کی قسم',
-    admin: 'ایڈمنسٹریٹر',
-    fleetOwner: 'فلیٹ مالک',
-    request: "ای میل کوڈ بھیجیں",
-    haveToken: "کوڈ موجود ہے",
-    changeAccount: 'دوسری ای میل یا اکاؤنٹ کی قسم استعمال کریں',
-    token: "ای میل کوڈ",
-    newPassword: 'نیا پاس ورڈ',
-    passwordHint: 'کم از کم 8 حروف، بڑا اور چھوٹا حرف، ایک ہندسہ اور ایک علامت',
-    show: 'پاس ورڈ دکھائیں',
-    hide: 'پاس ورڈ چھپائیں',
-    reset: 'نیا پاس ورڈ محفوظ کریں',
-    busy: 'براہ کرم انتظار کریں…',
-    back: 'سائن اِن پر واپس',
-    required: 'براہ کرم یہ پُر کریں۔',
-    requested: 'اگر ان تفصیلات کا اکاؤنٹ موجود ہے تو چھ ہندسوں کا کوڈ بھیج دیا گیا ہے۔ اسپام فولڈر بھی دیکھیں۔',
-    done: 'پاس ورڈ تبدیل ہو گیا۔ اب آپ سائن اِن کر سکتے ہیں۔',
-    errorTitle: 'یہ کام نہیں ہوا',
-    failed: 'درخواست ناکام۔ دوبارہ کوشش کریں۔',
-  },
-} as const;
+import { FORGOT_PASSWORD_COPY } from '../../locales/forgotPassword';
 
 export default function ForgotPasswordPage() {
   const { language } = useLanguage();
-  const c = COPY[language === 'UR' ? 'UR' : 'EN'];
+  const c = FORGOT_PASSWORD_COPY[language === 'UR' ? 'UR' : 'EN'];
   const codeCopy = EMAIL_CODE_COPY[language === 'UR' ? 'UR' : 'EN'];
   const [step, setStep] = useState<'request' | 'reset'>('request');
   const [identifier, setIdentifier] = useState('');

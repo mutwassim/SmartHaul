@@ -172,7 +172,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                 FactRow(
                   icon: Icons.scale_outlined,
                   label: l10n.translate('capacityLabel'),
-                  value: '${tonnes(vehicle.ratedCapacity)} MT',
+                  value: '${tonnes(vehicle.ratedCapacity)} ${l10n.translate('tonneUnit')}',
                 ),
                 FactRow(icon: Icons.directions_car_outlined, label: l10n.translate('modelLabel'), value: vehicle.model),
                 FactRow(icon: Icons.event_outlined, label: l10n.translate('vehicleYear'), value: '${vehicle.year}'),
@@ -202,7 +202,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                     TextFormField(
                       controller: _capacity,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(label: FitText('${l10n.translate('ratedCapacity')} (MT)')),
+                      decoration: InputDecoration(label: FitText('${l10n.translate('ratedCapacity')} (${l10n.translate('tonneUnit')})')),
                       validator: (v) => (double.tryParse(v ?? '') ?? 0) > 0 ? null : l10n.translate('fieldRequired'),
                     ),
                     const SizedBox(height: 12),

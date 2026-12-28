@@ -167,6 +167,7 @@ async function loadCandidates({ userIds = null, shipment = null } = {}) {
       availabilityStatus: { in: ['AVAILABLE', 'ASSIGNED'] },
       owner: {
         accountStatus: ACCOUNT_STATUS.VERIFIED,
+        isFleetAvailable: true, // a fleet switched to Unavailable offers no vehicle (FR-FO-2)
       },
       // Limited to the vehicles a user owns or drives by default, when re-evaluating that user (FR-RM-11)
       ...(userIds ? { OR: [{ ownerId: { in: userIds } }, { defaultDriverId: { in: userIds } }] } : {}),
@@ -593,6 +594,7 @@ async function recomputeForUsers(userIds, { notify = true } = {}) {
  */
 async function getMatchedShipmentsForUser(user) {
   try {
+    if (user.isFleetAvailable === false) return []; // the whole fleet is out of matching (FR-FO-2)
     // Best stored recommendations first, so a high-scoring load is never lost behind newer ones (FR-RM-5)
     const logs = await prisma.recommendationLog.findMany({
       where: { candidateId: user.id, shipment: { status: 'PENDING', isDraft: false, expectedDeliveryDate: { gte: today() } } },

@@ -13,6 +13,7 @@ const updateProfileSchema = z.object({
   businessAddress: z.string().trim().max(300).optional(),
   serviceArea: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
   preferredLanguage: z.enum(['EN', 'UR']).optional(),
+  isFleetAvailable: z.boolean().optional(),
 });
 
 const uploadDocumentSchema = z.object({

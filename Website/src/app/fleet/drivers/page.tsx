@@ -27,7 +27,7 @@ interface DriverRecord {
 }
 
 export default function FleetDriversPage() {
-  const { t, isRTL } = useLanguage();
+  const { t } = useLanguage();
   const { user } = useAuth();
   const canOperate = user?.accountStatus === 'VERIFIED';
   const [complaints, setComplaints] = useState<Record<string, number>>({});
@@ -222,12 +222,10 @@ export default function FleetDriversPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 className="page-title">
-            {isRTL ? 'ڈرائیور روسٹر' : 'Drivers'}
+            {t('Drivers')}
           </h1>
           <p className="page-sub">
-            {isRTL
-              ? 'اپنے بیڑے کے تمام مصدقہ ڈرائیوروں کا انتظام کریں اور نئے ڈرائیور شامل کریں۔'
-              : 'The drivers on your fleet, their ratings and their verification.'}
+            {t('The drivers on your fleet, their ratings and their verification.')}
           </p>
         </div>
 
@@ -241,7 +239,7 @@ export default function FleetDriversPage() {
           disabled={!canOperate}
         >
           <UserPlus size={18} aria-hidden="true" />
-          {isRTL ? 'ڈرائیور کو دعوت دیں' : 'Invite a driver'}
+          {t('Invite a driver')}
         </button>
       </div>
 
@@ -257,44 +255,44 @@ export default function FleetDriversPage() {
       >
         <StatsCard
           loading={loading}
-          title={isRTL ? 'کل ڈرائیورز' : 'Drivers'}
+          title={t('Drivers')}
           value={totalDrivers}
           icon={Users}
-          description={isRTL ? 'بیڑے میں رجسٹرڈ' : 'Linked to your fleet'}
+          description={t('Linked to your fleet')}
         />
         <StatsCard
           loading={loading}
-          title={isRTL ? 'مصدقہ ڈرائیورز' : 'Verified'}
+          title={t('Verified')}
           value={`${verifiedDrivers} / ${totalDrivers}`}
           icon={ShieldCheck}
-          description={isRTL ? 'کامیاب تصدیق شدہ' : 'Ready to take trips'}
+          description={t('Ready to take trips')}
         />
         <StatsCard
           loading={loading}
-          title={isRTL ? 'اوسط درجہ بندی' : 'Average rating'}
+          title={t('Average rating')}
           value={avgFleetRating ? `${avgFleetRating} / 5` : '—'}
           icon={Star}
-          description={isRTL ? 'تمام ڈرائیوروں کا اوسط' : ratedDrivers.length > 0 ? 'Across your rated drivers' : 'No ratings yet'}
+          description={ratedDrivers.length > 0 ? t('Across your rated drivers') : t('No ratings yet')}
         />
         <StatsCard
           loading={loading}
-          title={isRTL ? 'مکمل ٹرپس' : 'Completed trips'}
+          title={t('Completed trips')}
           value={totalTrips}
           icon={Truck}
-          description={isRTL ? 'کامیاب ترسیلات' : 'By your drivers, all time'}
+          description={t('By your drivers, all time')}
         />
       </div>
 
       {/* Drivers Data Table */}
       <DataTable
-        title={isRTL ? 'ڈرائیور فہرست' : 'Your drivers'}
+        title={t('Your drivers')}
         data={drivers}
         columns={columns}
         keyExtractor={(d) => d.id}
         loading={loading}
         searchable={true}
-        searchPlaceholder={isRTL ? 'نام یا فون نمبر سے تلاش کریں...' : 'Search by name or phone'}
-        emptyMessage={isRTL ? 'کوئی ڈرائیور نہیں ملا۔' : 'No drivers linked to your fleet yet. Use “Invite a driver” to add one.'}
+        searchPlaceholder={t('Search by name or phone')}
+        emptyMessage={t('No drivers linked to your fleet yet. Use “Invite a driver” to add one.')}
         emptyImage="/images/empty-history.png"
       />
 
@@ -302,21 +300,21 @@ export default function FleetDriversPage() {
       <Modal
         isOpen={isLinkModalOpen}
         onClose={() => setIsLinkModalOpen(false)}
-        title={isRTL ? 'بیڑے میں ڈرائیور شامل کریں' : 'Invite a driver'}
+        title={t('Invite a driver')}
       >
         <form onSubmit={handleLinkDriver} className="form-stack">
           <div className="segmented segmented-fill" role="group" aria-label={t('How to find the driver')}>
             <button type="button" aria-pressed={linkMode === 'SELECT'} onClick={() => setLinkMode('SELECT')}>
-              {isRTL ? 'موجودہ مصدقہ ڈرائیور منتخب کریں' : 'Choose from list'}
+              {t('Choose from list')}
             </button>
             <button type="button" aria-pressed={linkMode === 'PHONE'} onClick={() => setLinkMode('PHONE')}>
-              {isRTL ? 'فون نمبر سے تلاش کریں' : 'Enter phone number'}
+              {t('Enter phone number')}
             </button>
           </div>
 
           {linkMode === 'SELECT' ? (
             <div>
-              <label className="form-label" htmlFor="driver-select">{isRTL ? 'دستیاب غیر منسلک ڈرائیورز' : 'Verified drivers without a fleet'}</label>
+              <label className="form-label" htmlFor="driver-select">{t('Verified drivers without a fleet')}</label>
               {availableDrivers.length > 0 ? (
                 <select
                   id="driver-select"
@@ -340,7 +338,7 @@ export default function FleetDriversPage() {
             </div>
           ) : (
             <div>
-              <label className="form-label" htmlFor="driver-mobile-phone-number">{isRTL ? 'ڈرائیور کا فون نمبر' : 'Driver mobile phone number'}</label>
+              <label className="form-label" htmlFor="driver-mobile-phone-number">{t('Driver mobile phone number')}</label>
               <input
                 id="driver-mobile-phone-number"
                 type="text"
@@ -381,7 +379,7 @@ export default function FleetDriversPage() {
       <Modal
         isOpen={!!driverToUnlink}
         onClose={() => setDriverToUnlink(null)}
-        title={isRTL ? 'ڈرائیور کو غیر منسلک کریں' : 'Unlink this driver?'}
+        title={t('Unlink this driver?')}
       >
         <div className="form-stack">
           <p>

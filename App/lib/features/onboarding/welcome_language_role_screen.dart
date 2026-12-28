@@ -91,7 +91,7 @@ class _WelcomeLanguageRoleScreenState extends State<WelcomeLanguageRoleScreen>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _SectionTitle(
-                          title: 'Select Language / زبان منتخب کریں',
+                          title: l10n.translate('selectLanguageBoth'),
                           trailing: const Icon(Icons.translate_rounded, size: 22, color: AppColors.textBody),
                         ),
                         const SizedBox(height: 4),
@@ -130,7 +130,7 @@ class _WelcomeLanguageRoleScreenState extends State<WelcomeLanguageRoleScreen>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _SectionTitle(
-                          title: 'Select Role / کردار کا انتخاب',
+                          title: l10n.translate('selectRoleBoth'),
                           trailing: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(color: AppColors.soft, borderRadius: AppShapes.roundedPill),
@@ -152,7 +152,7 @@ class _WelcomeLanguageRoleScreenState extends State<WelcomeLanguageRoleScreen>
                                   image: 'assets/images/role-cargo-owner.jpg',
                                   title: 'Cargo Owner',
                                   titleUrdu: 'کارگو مالک',
-                                  description: isUrdu ? 'لوڈ بک کریں اور ٹریک کریں' : 'Book & track loads',
+                                  description: l10n.translate('cargoOwnerRoleLead'),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -164,7 +164,7 @@ class _WelcomeLanguageRoleScreenState extends State<WelcomeLanguageRoleScreen>
                                   image: 'assets/images/role-truck-driver.jpg',
                                   title: 'Truck Driver',
                                   titleUrdu: 'ٹرک ڈرائیور',
-                                  description: isUrdu ? 'لوڈ تلاش کریں اور کمائیں' : 'Find loads & earn',
+                                  description: l10n.translate('driverRoleLead'),
                                 ),
                               ),
                             ],
@@ -218,7 +218,7 @@ class _WelcomeLanguageRoleScreenState extends State<WelcomeLanguageRoleScreen>
                         children: [
                           Flexible(
                             child: Text(
-                              isUrdu ? 'آگے بڑھیں / Continue' : 'Continue / آگے بڑھیں',
+                              l10n.translate('continueBoth'),
                               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                               overflow: TextOverflow.ellipsis,
                             ),

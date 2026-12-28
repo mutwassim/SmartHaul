@@ -45,6 +45,7 @@ async function authenticate(req, res, next) {
         accountStatus: true,
         tokenVersion: true, emailVerifiedAt: true,
         serviceArea: true, // used by matching (FR-RM-4)
+        isFleetAvailable: true, // used by matching (FR-FO-2)
         preferredLanguage: true,
         driverFleetLink: {
           select: {

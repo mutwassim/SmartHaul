@@ -151,7 +151,7 @@ class DriverHomeScreen extends StatelessWidget {
               title: Text(
                 vehicle == null
                     ? l10n.translate('addVehicle')
-                    : '${FreightCatalog.vehicleLabel(vehicle.vehicleType)} · ${vehicle.ratedCapacity} MT',
+                    : '${FreightCatalog.vehicleLabel(vehicle.vehicleType)} · ${vehicle.ratedCapacity} ${l10n.translate('tonneUnit')}',
                 style: AppTypography.titleMedium().copyWith(fontWeight: FontWeight.w800),
               ),
               subtitle: vehicle == null

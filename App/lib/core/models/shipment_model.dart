@@ -1,5 +1,6 @@
 import '../constants/app_constants.dart';
 import '../constants/freight_catalog.dart';
+import '../localization/app_localizations.dart';
 import 'bid_model.dart';
 import 'enum_codec.dart';
 import 'json_utils.dart';
@@ -8,10 +9,8 @@ import 'user_model.dart';
 class ShipmentModel {
   final String id;
   final String trackingNumber;
-  final String cargoTitle;
   final String cargoTypeCode;
   final double weightTonnes;
-  final String vehicleRequired;
   final String vehicleTypeCode;
   final String originCity;
   final double pickupLat;
@@ -60,10 +59,8 @@ class ShipmentModel {
   const ShipmentModel({
     required this.id,
     required this.trackingNumber,
-    required this.cargoTitle,
     this.cargoTypeCode = '',
     required this.weightTonnes,
-    required this.vehicleRequired,
     this.vehicleTypeCode = '',
     required this.originCity,
     this.pickupLat = 0,
@@ -127,10 +124,8 @@ class ShipmentModel {
     return ShipmentModel(
       id: asString(json['id']),
       trackingNumber: asString(json['shipmentNumber']),
-      cargoTitle: '${FreightCatalog.cargoLabel(cargoCode)} (${_trimWeight(weight)} t)',
       cargoTypeCode: cargoCode,
       weightTonnes: weight,
-      vehicleRequired: FreightCatalog.vehicleLabel(json['requiredVehicleType'] as String?),
       vehicleTypeCode: asString(json['requiredVehicleType']),
       originCity: _cityOf(pickup),
       pickupLat: asDouble(json['pickupLat']),
@@ -193,10 +188,8 @@ class ShipmentModel {
     return ShipmentModel(
       id: id,
       trackingNumber: trackingNumber,
-      cargoTitle: cargoTitle,
       cargoTypeCode: cargoTypeCode,
       weightTonnes: weightTonnes,
-      vehicleRequired: vehicleRequired,
       vehicleTypeCode: vehicleTypeCode,
       originCity: originCity,
       pickupLat: pickupLat,
@@ -229,6 +222,11 @@ class ShipmentModel {
       carrierType: carrierType,
     );
   }
+
+  /// Both follow the language on screen (USE-13).
+  String get cargoTitle =>
+      '${FreightCatalog.cargoLabel(cargoTypeCode)} (${_trimWeight(weightTonnes)} ${AppLocalizations.current.translate('tonneShort')})';
+  String get vehicleRequired => FreightCatalog.vehicleLabel(vehicleTypeCode);
 
   /// True while a driver can bid, the owner can compare bids and cancel freely.
   bool get isOpenForBids => status == ShipmentStatus.pending && !isDraft;

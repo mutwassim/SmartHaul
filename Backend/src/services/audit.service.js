@@ -64,7 +64,15 @@ async function logAuthEvent({
   }
 }
 
+/**
+ * Logs each signed link issued to an identity document, with the user it was issued to (SD-6)
+ */
+function logDocumentLinks(userId, documents) {
+  for (const { id } of documents) logger.info(`[DOCUMENT_LINK] User ${userId} was given a signed link to document ${id}`);
+}
+
 module.exports = {
   logAdminAction,
+  logDocumentLinks,
   logAuthEvent,
 };

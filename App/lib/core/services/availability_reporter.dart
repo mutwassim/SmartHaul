@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 
 import '../config/app_config.dart';
+import '../localization/app_localizations.dart';
 import '../repositories/driver_repository.dart';
 import 'location_reporter.dart';
 
@@ -40,9 +41,9 @@ class AvailabilityReporter implements AvailabilitySharing {
         accuracy: LocationAccuracy.high,
         distanceFilter: 100,
         intervalDuration: AppConfig.availabilityInterval,
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'SmartHaul: accepting bids',
-          notificationText: 'Sharing your position to find loads near you',
+        foregroundNotificationConfig: ForegroundNotificationConfig(
+          notificationTitle: AppLocalizations.current.translate('acceptingBidsNoticeTitle'),
+          notificationText: AppLocalizations.current.translate('acceptingBidsNoticeText'),
         ),
       ),
     ).listen(_onPosition);

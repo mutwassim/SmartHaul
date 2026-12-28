@@ -146,7 +146,7 @@ class _Summary extends StatelessWidget {
             style: AppTypography.bodySmall(color: AppColors.primaryFixedDim),
           ),
           const SizedBox(height: 4),
-          Text('${shipment.weightTonnes} MT • ${shipment.vehicleRequired} • $activeBids bids',
+          Text('${shipment.weightTonnes} ${AppLocalizations.of(context).translate('tonneUnit')} • ${shipment.vehicleRequired} • $activeBids ${AppLocalizations.of(context).translate('bidsCount')}',
               style: AppTypography.telematicCode(color: AppColors.onPrimary, fontSize: 11)),
         ]),
       );

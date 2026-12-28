@@ -21,7 +21,7 @@ class BidModel {
   final double amount;
   final String estimatedDeliveryTime;
   final DateTime estimatedDeliveryAt;
-  final String vehicleType;
+  final String vehicleTypeCode;
   final String status; // ACTIVE, ACCEPTED, REJECTED, WITHDRAWN, EXPIRED
   final bool isVerified;
   final bool isLowestBid;
@@ -40,7 +40,7 @@ class BidModel {
     required this.amount,
     required this.estimatedDeliveryTime,
     required this.estimatedDeliveryAt,
-    this.vehicleType = '',
+    this.vehicleTypeCode = '',
     this.status = 'ACTIVE',
     this.isVerified = true,
     this.isLowestBid = false,
@@ -63,11 +63,13 @@ class BidModel {
       amount: asDouble(json['proposedFare']),
       estimatedDeliveryTime: formatEta(eta),
       estimatedDeliveryAt: eta,
-      vehicleType: FreightCatalog.vehicleLabel(json['offeredVehicleType'] as String?),
+      vehicleTypeCode: asString(json['offeredVehicleType']),
       status: asString(json['status'], 'ACTIVE'),
       createdAt: asDate(json['createdAt']),
     );
   }
+
+  String get vehicleType => FreightCatalog.vehicleLabel(vehicleTypeCode);
 
   bool get isFleet => bidderType == 'FLEET_OWNER';
 
@@ -98,7 +100,7 @@ class BidModel {
         amount: amount,
         estimatedDeliveryTime: estimatedDeliveryTime,
         estimatedDeliveryAt: estimatedDeliveryAt,
-        vehicleType: vehicleType,
+        vehicleTypeCode: vehicleTypeCode,
         status: status,
         isVerified: isVerified,
         isLowestBid: isLowestBid ?? this.isLowestBid,

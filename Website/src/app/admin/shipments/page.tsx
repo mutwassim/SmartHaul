@@ -43,7 +43,7 @@ const NO_FILTERS = { from: '', to: '', pickup: '', dropoff: '', party: '' };
 const TRACKING_REFRESH_MS = 15000;
 
 export default function AdminShipmentsPage() {
-  const { t, isRTL } = useLanguage();
+  const { t } = useLanguage();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
@@ -247,17 +247,15 @@ export default function AdminShipmentsPage() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 className="page-title">{isRTL ? 'پلیٹ فارم ترسیلات ڈائریکٹری' : 'Shipments'}</h1>
+          <h1 className="page-title">{t('Shipments')}</h1>
           <p className="page-sub">
-            {isRTL
-              ? 'پلیٹ فارم پر موجود تمام ترسیلات کی مکمل نگرانی، تلاش اور استثنائی حالات کا معائنہ'
-              : 'Find any shipment, open its full record, and see the ones that need attention.'}
+            {t('Find any shipment, open its full record, and see the ones that need attention.')}
           </p>
         </div>
 
         <button type="button" onClick={fetchShipments} disabled={loading} className="btn btn-secondary">
           <RefreshCw size={18} className={loading ? 'spin' : ''} aria-hidden="true" />
-          {isRTL ? 'تازہ کریں' : 'Refresh'}
+          {t('Refresh')}
         </button>
       </div>
 
@@ -266,35 +264,35 @@ export default function AdminShipmentsPage() {
       {/* Counts for the list below, so they follow the filters */}
       <div className="stat-grid">
         <StatsCard
-          title={isRTL ? 'کل ترسیلات' : 'Shipments'}
+          title={t('Shipments')}
           value={totalCount}
           icon={Package}
           loading={loading}
-          description={isRTL ? 'نیچے کی فہرست میں' : 'In the list below'}
+          description={t('In the list below')}
         />
         <StatsCard
-          title={isRTL ? 'بک شدہ' : 'Booked'}
+          title={t('Booked')}
           value={bookedCount}
           icon={Clock}
           color="cyan"
           loading={loading}
-          description={isRTL ? 'سفر شروع ہونے کا انتظار' : 'Waiting for the trip to start'}
+          description={t('Waiting for the trip to start')}
         />
         <StatsCard
-          title={isRTL ? 'راستے میں' : 'In transit'}
+          title={t('In transit')}
           value={inTransitCount}
           icon={Truck}
           color="amber"
           loading={loading}
-          description={isRTL ? 'فعال سفر' : 'On the road now'}
+          description={t('On the road now')}
         />
         <StatsCard
-          title={isRTL ? 'مکمل ترسیلات' : 'Delivered or completed'}
+          title={t('Delivered or completed')}
           value={completedCount}
           icon={CheckCircle2}
           color="emerald"
           loading={loading}
-          description={isRTL ? 'کامیاب ترسیلات' : 'Cargo handed over'}
+          description={t('Cargo handed over')}
         />
       </div>
 
@@ -331,7 +329,7 @@ export default function AdminShipmentsPage() {
           className={`btn ${onlyExceptions ? 'btn-toggle-on' : 'btn-secondary'}`}
         >
           <AlertTriangle size={18} aria-hidden="true" />
-          {isRTL ? 'صرف استثنائی و تاخیر شدہ دکھائیں' : 'Exceptions only'}
+          {t('Exceptions only')}
         </button>
       </div>
 

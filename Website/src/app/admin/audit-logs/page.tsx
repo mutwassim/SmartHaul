@@ -215,7 +215,7 @@ export default function AuditLogsPage() {
           <select className="form-select" value={action} onChange={e => setAction(e.target.value)}>
             <option value="">{t('All')}</option>
             {[...new Set(logs.map(row => row.action))].sort().map(value =>
-              <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
+              <option key={value} value={value}>{t(humanise(value))}</option>)}
           </select>
         </label>
         <DataTable key={action}

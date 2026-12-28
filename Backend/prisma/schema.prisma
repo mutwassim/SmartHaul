@@ -207,6 +207,7 @@ model User {
   statusBeforeSuspension AccountStatus? // Restored when an administrator reinstates the account
   lastLoginAt         DateTime?
   isAcceptingBids     Boolean           @default(false) // Driver's Accepting bids switch (FR-DR-19)
+  isFleetAvailable    Boolean           @default(true) // A fleet owner's switch for the whole fleet: off takes every vehicle out of matching (FR-FO-2)
   lastLat             Float?            // Latest position, kept only while the switch is on (FR-DR-19, SEC-18)
   lastLng             Float?
   lastLocationAt      DateTime?

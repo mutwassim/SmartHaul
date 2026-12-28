@@ -4,6 +4,14 @@ const { ROLES, SHIPMENT_STATUS, ACCOUNT_STATUS } = require('../../config/constan
 const { computeEmptyRunning, EMPTY_RUNNING_BASIS } = require('../../services/emptyRunning.service');
 const { parsePeriod } = require('../../utils/period');
 
+const ACTIVE_TRIP_STATUSES = [
+  SHIPMENT_STATUS.BOOKED,
+  SHIPMENT_STATUS.REACHED_PICKUP,
+  SHIPMENT_STATUS.CARGO_LOADED,
+  SHIPMENT_STATUS.IN_TRANSIT,
+  SHIPMENT_STATUS.REACHED_DESTINATION,
+];
+
 /**
  * Platform headline statistics
  * Requirement: FR-AR-1, FR-AD-12, BR-34
@@ -27,7 +35,8 @@ async function getPlatformSummary(req, res, next) {
       prisma.user.count({ where: { role: ROLES.FLEET_OWNER } }),
       prisma.vehicle.count(),
       prisma.user.count({ where: { accountStatus: ACCOUNT_STATUS.PENDING } }),
-      prisma.trip.count({ where: { isTrackingActive: true } }),
+      // An active trip is a shipment from Booked to Reached Destination (SRS Appendix B)
+      prisma.shipment.count({ where: { isDraft: false, status: { in: ACTIVE_TRIP_STATUSES } } }),
       prisma.shipment.count({ where: { status: SHIPMENT_STATUS.COMPLETED } }),
       prisma.complaint.count({ where: { status: { in: ['PENDING', 'UNDER_REVIEW'] } } }),
       prisma.user.groupBy({ by: ['role', 'accountStatus'], _count: { _all: true } }),

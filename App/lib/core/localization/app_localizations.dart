@@ -7,6 +7,9 @@ class AppLocalizations {
 
   AppLocalizations(this.locale);
 
+  /// The language on screen, for text made without a BuildContext (models, the background notice).
+  static AppLocalizations current = AppLocalizations(const Locale('en'));
+
   static AppLocalizations of(BuildContext context) {
     return Localizations.of<AppLocalizations>(context, AppLocalizations) ??
         AppLocalizations(const Locale('en'));
@@ -55,7 +58,7 @@ class _AppLocalizationsDelegate
 
   @override
   Future<AppLocalizations> load(Locale locale) async {
-    return AppLocalizations(locale);
+    return AppLocalizations.current = AppLocalizations(locale);
   }
 
   @override

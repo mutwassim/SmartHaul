@@ -344,7 +344,7 @@ class _CreateShipmentScreenState extends State<CreateShipmentScreen> {
                       if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(text)) return l10n.translate('weightDecimals');
                       final weight = double.tryParse(text);
                       if (weight == null || weight <= 0 || weight > _vehicle.maxCapacity) {
-                        return '${l10n.translate('weightRange')} ${_vehicle.maxCapacity} MT';
+                        return '${l10n.translate('weightRange')} ${_vehicle.maxCapacity} ${l10n.translate('tonneUnit')}';
                       }
                       return null;
                     },

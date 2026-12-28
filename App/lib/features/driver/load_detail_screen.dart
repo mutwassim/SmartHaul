@@ -101,7 +101,7 @@ class _LoadDetailScreenState extends State<LoadDetailScreen> {
             row(Icons.trip_origin, l10n.translate('pickupAddress'), load.pickupAddress.isEmpty ? load.originCity : load.pickupAddress),
             row(Icons.place, l10n.translate('dropoffAddress'), load.dropoffAddress.isEmpty ? load.destinationCity : load.dropoffAddress),
             row(Icons.category_outlined, l10n.translate('cargoType'), load.cargoTitle),
-            row(Icons.scale_outlined, l10n.translate('weightTonnes'), '${load.weightTonnes} t'),
+            row(Icons.scale_outlined, l10n.translate('weightTonnes'), '${load.weightTonnes} ${l10n.translate('tonneShort')}'),
             row(Icons.straighten, l10n.translate('cargoDimensions'),
                 load.cargoDimensions.isEmpty ? l10n.translate('notGiven') : load.cargoDimensions),
             row(Icons.local_shipping_outlined, l10n.translate('vehicleRequired'), load.vehicleRequired),
