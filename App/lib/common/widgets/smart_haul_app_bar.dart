@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/localization/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/theme/app_shapes.dart';
@@ -34,6 +35,7 @@ class SmartHaulAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final state = Provider.of<AppStateProvider>(context);
     final isUrdu = state.isUrdu;
+    final l10n = AppLocalizations.of(context);
 
     final auth = context.watch<AuthProvider>();
     final name = auth.user?.fullName ?? '';
@@ -80,7 +82,7 @@ class SmartHaulAppBar extends StatelessWidget implements PreferredSizeWidget {
         // Notifications (FR-NC-13)
         Consumer<NotificationProvider>(
           builder: (context, inbox, _) => _RoundAction(
-            tooltip: isUrdu ? 'اطلاعات' : 'Notifications',
+            tooltip: l10n.translate('notificationsTooltip'),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const NotificationsScreen()),
             ),
@@ -96,7 +98,7 @@ class SmartHaulAppBar extends StatelessWidget implements PreferredSizeWidget {
         Padding(
           padding: const EdgeInsetsDirectional.only(end: 12, start: 4),
           child: PopupMenuButton<String>(
-            tooltip: isUrdu ? 'اکاؤنٹ' : 'Account',
+            tooltip: l10n.translate('account'),
             offset: const Offset(0, 56),
             color: AppColors.card,
             surfaceTintColor: Colors.transparent,
@@ -119,16 +121,16 @@ class SmartHaulAppBar extends StatelessWidget implements PreferredSizeWidget {
               if (auth.role != UserRole.admin)
                 PopupMenuItem(
                   value: 'profile',
-                  child: Text(isUrdu ? 'میری پروفائل' : 'My profile'),
+                  child: Text(l10n.translate('myProfile')),
                 ),
               if (auth.role != UserRole.admin)
                 PopupMenuItem(
                   value: 'documents',
-                  child: Text(isUrdu ? 'میرے دستاویزات' : 'My documents'),
+                  child: Text(l10n.translate('myDocuments')),
                 ),
               PopupMenuItem(
                 value: 'logout',
-                child: Text(isUrdu ? 'سائن آؤٹ' : 'Sign out'),
+                child: Text(l10n.translate('menuSignOut')),
               ),
             ],
             child: Container(

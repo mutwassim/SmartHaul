@@ -482,9 +482,12 @@ async function unlinkDriver(req, res, next) {
       );
     }
 
-    await prisma.driverFleetLink.delete({
-      where: { id: link.id },
-    });
+    // The driver also stops being the default driver of the fleet's vehicles (FR-FO-7)
+    await prisma.$transaction([
+      prisma.vehicle.updateMany({ where: { ownerId: req.user.id, defaultDriverId: id }, data: { defaultDriverId: null } }),
+      prisma.driverFleetLink.delete({ where: { id: link.id } }),
+    ]);
+    await recomputeForUsers([req.user.id, id]); // FR-RM-11
 
     return successResponse(res, null, 'Driver unlinked from fleet successfully');
   } catch (error) {

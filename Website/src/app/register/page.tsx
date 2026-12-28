@@ -8,10 +8,12 @@ import { api, ApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { AuthShell, PasswordField, TextField, authStyles as s, fieldErrorsFrom } from '../../components/auth/AuthShell';
-import { CodeRequest, EMAIL_CODE_COPY, EmailCodeField, useCooldown } from '../../components/auth/EmailCodeField';
+import { CodeRequest, EmailCodeField, useCooldown } from '../../components/auth/EmailCodeField';
+import { EMAIL_CODE_COPY } from '../../locales/emailCode';
 import { ErrorBanner, SuccessBanner } from '../../components/ui/States';
 import { friendlyError } from '../../utils/messages';
 import type { User as SessionUser } from '../../types';
+import { REGISTER_COPY } from '../../locales/register';
 
 // Fleet owner self-registration. Administrators are provisioned, never registered.
 type Form = {
@@ -24,71 +26,10 @@ type Form = {
   businessAddress: string;
 };
 
-const COPY = {
-  EN: {
-    panelTitle: 'Bring your fleet to SmartHaul',
-    panelPoints: ['Register once', 'Our team checks your documents', 'Then bid on loads across Pakistan'],
-    title: 'Register a fleet',
-    lead: 'An administrator reviews your account before you can bid.',
-    you: 'About you',
-    business: 'Your business',
-    signin: 'Sign-in details',
-    name: 'Full name',
-    phone: 'Contact number',
-    phoneHint: 'For example 03001234567',
-    cnic: 'CNIC number',
-    cnicHint: 'Format XXXXX-XXXXXXX-X',
-    businessName: 'Fleet or business name',
-    businessAddress: 'Business address',
-    email: 'Email',
-    password: 'Password',
-    passwordHint: 'At least 8 characters with upper case, lower case, a number and a symbol',
-    show: 'Show password',
-    hide: 'Hide password',
-    submit: 'Create account',
-    busy: 'Creating account…',
-    have: 'Already registered?',
-    signIn: 'Sign in',
-    required: 'Please fill this in.',
-    errorTitle: 'We couldn’t create your account',
-    fixFields: 'Please correct the highlighted fields.',
-    failed: 'Registration failed. Please try again.',
-  },
-  UR: {
-    panelTitle: 'اپنا فلیٹ اسمارٹ ہال پر لائیں',
-    panelPoints: ['ایک بار رجسٹر کریں', 'ہماری ٹیم آپ کے کاغذات چیک کرتی ہے', 'پھر پورے پاکستان میں لوڈز پر بولی لگائیں'],
-    title: 'فلیٹ رجسٹر کریں',
-    lead: 'بولی لگانے سے پہلے ایڈمنسٹریٹر آپ کے اکاؤنٹ کا جائزہ لیتا ہے۔',
-    you: 'آپ کی معلومات',
-    business: 'آپ کا کاروبار',
-    signin: 'سائن اِن کی تفصیلات',
-    name: 'پورا نام',
-    phone: 'رابطہ نمبر',
-    phoneHint: 'مثال کے طور پر 03001234567',
-    cnic: 'شناختی کارڈ نمبر',
-    cnicHint: 'فارمیٹ XXXXX-XXXXXXX-X',
-    businessName: 'فلیٹ یا کاروبار کا نام',
-    businessAddress: 'کاروبار کا پتہ',
-    email: 'ای میل',
-    password: 'پاس ورڈ',
-    passwordHint: 'کم از کم 8 حروف، بڑا اور چھوٹا حرف، ایک ہندسہ اور ایک علامت',
-    show: 'پاس ورڈ دکھائیں',
-    hide: 'پاس ورڈ چھپائیں',
-    submit: 'اکاؤنٹ بنائیں',
-    busy: 'اکاؤنٹ بن رہا ہے…',
-    have: 'پہلے سے رجسٹرڈ ہیں؟',
-    signIn: 'سائن اِن',
-    required: 'براہ کرم یہ پُر کریں۔',
-    errorTitle: 'اکاؤنٹ نہیں بن سکا',
-    fixFields: 'براہ کرم نشان زدہ خانے درست کریں۔',
-    failed: 'رجسٹریشن ناکام۔ دوبارہ کوشش کریں۔',
-  },
-} as const;
-
 export default function RegisterPage() {
   const { startSession } = useAuth();
   const { language } = useLanguage();
-  const c = COPY[language === 'UR' ? 'UR' : 'EN'];
+  const c = REGISTER_COPY[language === 'UR' ? 'UR' : 'EN'];
   const codeCopy = EMAIL_CODE_COPY[language === 'UR' ? 'UR' : 'EN'];
   const router = useRouter();
 

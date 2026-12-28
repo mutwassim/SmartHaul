@@ -87,7 +87,7 @@ class ShipmentCard extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     _Fact(shipment.cargoTitle),
-                    _Fact('${shipment.weightTonnes} MT'),
+                    _Fact('${shipment.weightTonnes} ${AppLocalizations.of(context).translate('tonneUnit')}'),
                     _Fact(shipment.vehicleRequired),
                   ],
                 ),

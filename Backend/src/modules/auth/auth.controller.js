@@ -334,6 +334,7 @@ async function login(req, res, next) {
           businessName: user.businessName,
           businessAddress: user.businessAddress,
           serviceArea: user.serviceArea,
+          isFleetAvailable: user.isFleetAvailable,
           preferredLanguage: user.preferredLanguage,
           avgRating: user.avgRating,
           completedTripsCount: user.completedTripsCount,

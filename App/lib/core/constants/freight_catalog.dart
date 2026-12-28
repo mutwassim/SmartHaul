@@ -1,14 +1,17 @@
+import '../localization/app_localizations.dart';
+
 /// Vehicle and cargo types of SRS Appendix B (Tables B-4 and B-5). The backend
 /// holds the same table in Backend/src/config/constants.js and checks every
 /// request against it; keep the two in step.
 class VehicleSpec {
-  const VehicleSpec(this.code, this.label, this.minCapacity, this.maxCapacity, this.compatibleCargos);
+  const VehicleSpec(this.code, this.minCapacity, this.maxCapacity, this.compatibleCargos);
 
   final String code;
-  final String label;
   final double minCapacity;
   final double maxCapacity;
   final List<String> compatibleCargos;
+
+  String get label => FreightCatalog.vehicleLabel(code);
 }
 
 /// A pickup or drop-off city. The map pin is the city centre; the hub text
@@ -25,22 +28,22 @@ class FreightCatalog {
   FreightCatalog._();
 
   static const List<VehicleSpec> vehicles = [
-    VehicleSpec('OPEN_BODY', 'Open-body truck (Shehzore or similar)', 1, 3,
+    VehicleSpec('OPEN_BODY', 1, 3,
         ['GENERAL_GOODS', 'CONSTRUCTION_MATERIAL', 'AGRICULTURAL_PRODUCE']),
-    VehicleSpec('MAZDA_MGV', 'Mazda / medium goods vehicle', 3, 8,
+    VehicleSpec('MAZDA_MGV', 3, 8,
         ['GENERAL_GOODS', 'PACKAGED_GOODS', 'FURNITURE', 'CONSTRUCTION_MATERIAL']),
-    VehicleSpec('HEAVY_SIX_WHEELER', 'Heavy truck, six wheeler', 8, 16,
+    VehicleSpec('HEAVY_SIX_WHEELER', 8, 16,
         ['GENERAL_GOODS', 'BULK_GOODS', 'CONSTRUCTION_MATERIAL', 'MACHINERY']),
-    VehicleSpec('HEAVY_TEN_TWELVE_WHEELER', 'Heavy truck, ten wheeler or twelve wheeler', 16, 30,
+    VehicleSpec('HEAVY_TEN_TWELVE_WHEELER', 16, 30,
         ['BULK_GOODS', 'CONSTRUCTION_MATERIAL', 'MACHINERY', 'INDUSTRIAL_RAW_MATERIAL']),
-    VehicleSpec('TRAILER_FLATBED', 'Trailer, flatbed', 20, 40,
+    VehicleSpec('TRAILER_FLATBED', 20, 40,
         ['CONTAINERS', 'MACHINERY', 'OVERSIZED_AND_INDUSTRIAL_CARGO']),
-    VehicleSpec('CONTAINER_MOUNTED', 'Container-mounted trailer', 20, 30,
+    VehicleSpec('CONTAINER_MOUNTED', 20, 30,
         ['CONTAINERISED_GOODS', 'EXPORT_AND_IMPORT_CONSIGNMENTS']),
-    VehicleSpec('REFRIGERATED', 'Refrigerated vehicle', 1, 15,
+    VehicleSpec('REFRIGERATED', 1, 15,
         ['PERISHABLE_GOODS', 'PHARMACEUTICAL_GOODS', 'TEMPERATURE_CONTROLLED_CARGO']),
-    VehicleSpec('TANKER', 'Tanker', 10, 30, ['LIQUIDS_AND_BULK_FLUID']),
-    VehicleSpec('DUMPER', 'Dumper', 10, 25, ['LOOSE_BULK_SAND_GRAVEL_EARTH']),
+    VehicleSpec('TANKER', 10, 30, ['LIQUIDS_AND_BULK_FLUID']),
+    VehicleSpec('DUMPER', 10, 25, ['LOOSE_BULK_SAND_GRAVEL_EARTH']),
   ];
 
   static const List<CityPoint> cities = [
@@ -64,9 +67,15 @@ class FreightCatalog {
     return null;
   }
 
-  static String vehicleLabel(String? code) => vehicle(code)?.label ?? humanise(code);
+  /// Names in the language on screen, from the string files (USE-13).
+  static String vehicleLabel(String? code) => _named('vehicle_', code);
 
-  static String cargoLabel(String? code) => humanise(code);
+  static String cargoLabel(String? code) => _named('cargo_', code);
+
+  static String _named(String prefix, String? code) {
+    final text = AppLocalizations.current.translate('$prefix$code');
+    return text == '$prefix$code' ? humanise(code) : text; // a code this version does not know
+  }
 
   /// GENERAL_GOODS -> General goods
   static String humanise(String? code) {

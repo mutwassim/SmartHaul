@@ -15,6 +15,7 @@ const DOCUMENT_TYPES = [
   { value: 'CNIC_FRONT', label: 'CNIC (front)' },
   { value: 'CNIC_BACK', label: 'CNIC (back)' },
   { value: 'BUSINESS_REGISTRATION', label: 'Business registration' },
+  { value: 'VEHICLE_REGISTRATION', label: 'Vehicle registration' },
 ];
 
 export default function FleetProfilePage() {
@@ -27,6 +28,7 @@ export default function FleetProfilePage() {
   const [businessName, setBusinessName] = useState(user?.businessName || '');
   const [businessAddress, setBusinessAddress] = useState(user?.businessAddress || '');
   const [serviceArea, setServiceArea] = useState((user?.serviceArea || []).join(', '));
+  const [isFleetAvailable, setIsFleetAvailable] = useState(user?.isFleetAvailable !== false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -61,6 +63,7 @@ export default function FleetProfilePage() {
         phone, currentPassword,
         businessName,
         businessAddress,
+        isFleetAvailable,
         serviceArea: serviceArea
           .split(',')
           .map((a) => a.trim())
@@ -150,6 +153,15 @@ export default function FleetProfilePage() {
           <label className="form-label" htmlFor="service-area">{t('Service area (cities, comma separated)')}</label>
           <input
             id="service-area" className="form-input" value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} />
+        </div>
+        <div className="span-2">
+          <label className="form-label" htmlFor="fleet-availability">{t('Fleet availability')}</label>
+          <select
+            id="fleet-availability" className="form-select" value={isFleetAvailable ? 'yes' : 'no'}
+            onChange={(e) => setIsFleetAvailable(e.target.value === 'yes')}>
+            <option value="yes">{t('Available: all vehicles can be matched with loads')}</option>
+            <option value="no">{t('Unavailable: no vehicle is matched with loads')}</option>
+          </select>
         </div>
         </div>
         <div className="modal-actions">

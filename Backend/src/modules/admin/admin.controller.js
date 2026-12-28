@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const prisma = require('../../config/db');
 const { decrypt } = require('../../services/encryption.service');
 const { today } = require('../../utils/deliveryDate');
-const { logAdminAction } = require('../../services/audit.service');
+const { logAdminAction, logDocumentLinks } = require('../../services/audit.service');
 const { generateSignedReadUrl } = require('../../services/storage.service');
 const { dispatchNotification } = require('../../services/fcm.service');
 const { recomputeForUsers } = require('../matching/matching.service');
@@ -174,6 +174,19 @@ async function getUserVerificationDocuments(req, res, next) {
       signedUrl: generateSignedReadUrl(doc.storageKey, 900), // 15-minute link (SEC-8)
       uploadedAt: doc.createdAt,
     }));
+
+    // Every signed link to an identity document is logged with the administrator and the document (SD-6)
+    if (user.documents.length) {
+      logDocumentLinks(req.user.id, user.documents);
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'DOCUMENTS_VIEWED',
+        targetType: 'USER',
+        targetId: userId,
+        newState: { documentIds: user.documents.map((doc) => doc.id) },
+        ipAddress: req.ip,
+      });
+    }
 
     return successResponse(
       res,

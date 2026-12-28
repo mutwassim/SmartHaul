@@ -76,6 +76,8 @@ export interface User {
   businessName?: string | null;
   businessAddress?: string | null;
   serviceArea?: string[];
+  /** A fleet owner's switch for the whole fleet (FR-FO-2) */
+  isFleetAvailable?: boolean;
   preferredLanguage: PreferredLanguage;
   avgRating: number;
   totalRatings: number;

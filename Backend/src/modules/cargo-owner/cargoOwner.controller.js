@@ -863,8 +863,9 @@ async function cancelShipment(req, res, next) {
           throw { code: 'STATUS_CHANGED', status: 409, message: 'The shipment status changed. Refresh and try again.' };
         }
 
-        const activeBids = await tx.bid.findMany({
-          where: { shipmentId, status: BID_STATUS.ACTIVE },
+        // Every open bidder and the carrier who won: a fleet owner may have no trip yet (FR-CO-8, FR-NC-5)
+        const affectedBids = await tx.bid.findMany({
+          where: { shipmentId, status: { in: [BID_STATUS.ACTIVE, BID_STATUS.ACCEPTED] } },
           select: { bidderId: true },
         });
         await tx.bid.updateMany({
@@ -893,7 +894,7 @@ async function cancelShipment(req, res, next) {
           await tx.paymentRecord.delete({ where: { id: payment.id } });
         }
 
-        return [...new Set(activeBids.map((b) => b.bidderId))];
+        return [...new Set(affectedBids.map((b) => b.bidderId))];
       });
     } catch (error) {
       if (error.code && error.status) return errorResponse(res, error.code, error.message, error.status);

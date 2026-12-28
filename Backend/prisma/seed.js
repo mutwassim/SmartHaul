@@ -211,13 +211,13 @@ async function main() {
         registrationNumberTag: reg2Enc.authTag,
         registrationNumberHash: reg2Enc.hash,
         vehicleType: 'CONTAINER_MOUNTED',
-        ratedCapacity: 15.0,
-        model: 'Hino 500 24-Foot Container',
+        ratedCapacity: 22.0, // Table B-5: 20 to 30 tonnes
+        model: 'Hino 700 40-Foot Container',
         year: 2023,
         availabilityStatus: 'AVAILABLE',
       },
     });
-    console.log('✅ Created Vehicle 2: Hino 500 Container');
+    console.log('✅ Created Vehicle 2: Hino 700 Container');
   }
 
   const reg3Enc = encryptAES('RWP-2021-3319');
@@ -254,9 +254,9 @@ async function main() {
         {
           userId: fleetOwner.id,
           documentType: 'BUSINESS_REGISTRATION',
-          storageKey: 'documents/demo_business_reg.pdf',
-          originalFilename: 'apex_freight_secp_cert.pdf',
-          mimeType: 'application/pdf',
+          storageKey: 'documents/demo_business_reg.jpg',
+          originalFilename: 'apex_freight_secp_cert.jpg',
+          mimeType: 'image/jpeg',
           fileSizeBytes: 412000,
           verificationStatus: 'APPROVED',
           verifiedByAdminId: admin.id,

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
@@ -10,6 +10,9 @@ import { Notification } from '../../types';
 import { Globe, Bell, LogOut, Check, BellOff } from 'lucide-react';
 import { Logo } from '../ui/Logo';
 
+const NOTICES_PER_PAGE = 20;
+const MAX_NOTICES = 100; // the server's largest page
+
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
   const { language, setLanguage, t } = useLanguage();
@@ -18,17 +21,17 @@ export const Navbar: React.FC = () => {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [noticeLimit, setNoticeLimit] = useState(NOTICES_PER_PAGE);
 
-
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     try {
-      const data = await api.get<{ unreadCount: number; notifications: Notification[] }>('/notifications');
+      const data = await api.get<{ unreadCount: number; notifications: Notification[] }>(`/notifications?limit=${noticeLimit}`);
       setNotifications(data.notifications || []);
       setUnreadCount(data.unreadCount || 0);
     } catch {
       // ignore in background
     }
-  };
+  }, [noticeLimit]);
 
   useEffect(() => {
     if (user) {
@@ -36,9 +39,19 @@ export const Navbar: React.FC = () => {
       const interval = setInterval(fetchNotifications, 30000);
       return () => { clearTimeout(initial); clearInterval(interval); };
     }
-  }, [user]);
+  }, [user, fetchNotifications]);
 
-
+  // Opening a notice marks it read (FR-NC-13)
+  const handleOpenNotice = async (notice: Notification) => {
+    if (notice.isRead) return;
+    try {
+      await api.put(`/notifications/${notice.id}/read`);
+      setUnreadCount((count) => Math.max(0, count - 1));
+      setNotifications((prev) => prev.map((n) => (n.id === notice.id ? { ...n, isRead: true } : n)));
+    } catch {
+      // stays unread; the next click tries again
+    }
+  };
 
   const handleMarkAllRead = async () => {
     try {
@@ -162,24 +175,41 @@ export const Navbar: React.FC = () => {
                       </div>
                     ) : (
                       <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        {notifications.slice(0, 5).map((n) => (
-                          <li
-                            key={n.id}
-                            style={{
-                              padding: '12px',
-                              borderRadius: '14px',
-                              background: n.isRead ? 'transparent' : 'var(--saffron-tint)',
-                              fontSize: '0.9375rem',
-                            }}
-                          >
-                            <strong style={{ display: 'block', marginBottom: '2px' }}>{n.title}</strong>
-                            <p style={{ color: 'var(--text-body)' }}>{n.message}</p>
-                            <span style={{ fontSize: '0.8125rem', color: 'var(--text-meta)', marginTop: '4px', display: 'block' }}>
-                              {new Date(n.createdAt).toLocaleTimeString()}
-                            </span>
+                        {notifications.map((n) => (
+                          <li key={n.id}>
+                            <button
+                              type="button"
+                              onClick={() => { void handleOpenNotice(n); }}
+                              style={{
+                                display: 'block',
+                                width: '100%',
+                                textAlign: 'start',
+                                padding: '12px',
+                                border: 0,
+                                borderRadius: '14px',
+                                color: 'inherit',
+                                cursor: n.isRead ? 'default' : 'pointer',
+                                background: n.isRead ? 'transparent' : 'var(--saffron-tint)',
+                                fontFamily: 'inherit',
+                                fontSize: '0.9375rem',
+                              }}
+                            >
+                              <strong style={{ display: 'block', marginBottom: '2px' }}>{n.title}</strong>
+                              {!n.isRead && <span className="sr-only">{t('Unread')}</span>}
+                              <span style={{ display: 'block', color: 'var(--text-body)' }}>{n.message}</span>
+                              <span style={{ fontSize: '0.8125rem', color: 'var(--text-meta)', marginTop: '4px', display: 'block' }}>
+                                {new Date(n.createdAt).toLocaleString()}
+                              </span>
+                            </button>
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {notifications.length >= noticeLimit && noticeLimit < MAX_NOTICES && (
+                      <button type="button" className="btn btn-secondary" style={{ width: '100%', marginTop: '10px' }}
+                        onClick={() => setNoticeLimit(Math.min(MAX_NOTICES, noticeLimit + NOTICES_PER_PAGE))}>
+                        {t('Show older')}
+                      </button>
                     )}
                   </div>
                 )}

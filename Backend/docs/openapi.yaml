@@ -298,7 +298,7 @@ paths:
         '401': { description: Not signed in }
     put:
       summary: 'Update the profile (FR-CO-1, FR-DR-2, FR-FO-2)'
-      description: 'Access: Signed-in. Input: name, phone, email, preferredLanguage, businessName, businessAddress, serviceArea; currentPassword when phone or email changes; emailCode when email changes.'
+      description: 'Access: Signed-in. Input: name, phone, email, preferredLanguage, businessName, businessAddress, serviceArea; isFleetAvailable (fleet owner only); currentPassword when phone or email changes; emailCode when email changes.'
       security: [{ BearerAuth: [] }]
       requestBody:
         content:
@@ -313,6 +313,7 @@ paths:
                 businessName: { type: string }
                 businessAddress: { type: string }
                 serviceArea: { type: array, items: { type: string } }
+                isFleetAvailable: { type: boolean }
                 currentPassword: { type: string }
                 emailCode: { type: string }
       responses:
@@ -600,7 +601,7 @@ paths:
         - { name: from, in: query, schema: { type: string } }
         - { name: to, in: query, schema: { type: string } }
       responses:
-        '200': { description: '{totalEarned, amountReceived, pendingBalance, completedTrips}' }
+        '200': { description: '{totalCompletedTrips, totalEarningsPKR, pendingSettlementPKR, recentTrips, period}' }
         '401': { description: Not signed in }
 
   /driver/fleet-invitations:
@@ -1027,7 +1028,7 @@ paths:
         - { name: cancelledWithin, in: query, schema: { type: string } }
         - { name: unit, in: query, schema: { type: string } }
       responses:
-        '200': { description: '{interruptedTracking, unconfirmedDeliveries, disputedShipments}' }
+        '200': { description: 'list of shipments, each with exceptionReasons (DELAYED, CANCELLED, OPEN_COMPLAINT, PAYMENT_DISPUTE)' }
         '401': { description: Not signed in }
 
   /admin/complaints:
@@ -1385,7 +1386,7 @@ paths:
       description: 'Access: Administrator.'
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: '{usersByRole, shipmentsByStatus, totalGMV, activeDisputes}' }
+        '200': { description: '{users {cargoOwners, drivers, fleetOwners, pendingVerifications, byRoleAndStatus}, vehicles {total}, shipments {activeTrips, completedDeliveries, byStatus}, complaints {open}}' }
         '401': { description: Not signed in }
 
   /analytics/verifications:
@@ -1394,7 +1395,7 @@ paths:
       description: 'Access: Administrator.'
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: '{pendingCount, approvedCount, rejectedCount, avgReviewHours}' }
+        '200': { description: '{pending, approved, rejected, total}' }
         '401': { description: Not signed in }
 
   /analytics/payments:
@@ -1413,14 +1414,14 @@ paths:
 
   /analytics/route-demand:
     get:
-      summary: 'Read route demand and average fares (FR-AR-3, FR-AR-4)'
+      summary: 'Read route demand (FR-AR-3)'
       description: 'Access: Administrator, fleet owner. Input: from, to (optional).'
       security: [{ BearerAuth: [] }]
       parameters:
         - { name: from, in: query, schema: { type: string } }
         - { name: to, in: query, schema: { type: string } }
       responses:
-        '200': { description: 'list of {corridor, count, avgFare}' }
+        '200': { description: 'list of {corridor, shipmentCount}' }
         '401': { description: Not signed in }
 
   /analytics/empty-running:
@@ -1432,7 +1433,7 @@ paths:
         - { name: from, in: query, schema: { type: string } }
         - { name: to, in: query, schema: { type: string } }
       responses:
-        '200': { description: '{returnLoadsMatched, estimatedFuelSavedKm, emptyTripReductionPct}' }
+        '200': { description: '{totalCompletedTrips, totalLoadedDistanceKm, estimatedTotalDistanceKm, estimatedEmptyDistanceKm, emptyRunningPercentage, measuredLegs, basis, period, byVehicle, byFleet}' }
         '401': { description: Not signed in }
 
   /analytics/export:

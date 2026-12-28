@@ -8,58 +8,17 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { UserRole } from '../../types';
 import { AuthShell, PasswordField, TextField, authStyles as s } from '../../components/auth/AuthShell';
-import { CodeRequest, EMAIL_CODE_COPY, EmailCodeField, useCooldown } from '../../components/auth/EmailCodeField';
+import { CodeRequest, EmailCodeField, useCooldown } from '../../components/auth/EmailCodeField';
+import { EMAIL_CODE_COPY } from '../../locales/emailCode';
 import { ErrorBanner, SuccessBanner } from '../../components/ui/States';
 import { ApiError } from '../../services/api';
 import { friendlyError } from '../../utils/messages';
-
-const COPY = {
-  EN: {
-    panelTitle: 'Run your fleet from one screen',
-    panelPoints: ['Bid on loads that match your trucks', 'Assign drivers and vehicles', 'See every truck on the map'],
-    title: 'Sign in',
-    lead: 'Choose your portal, then enter your account details.',
-    portal: 'Portal',
-    fleet: 'Fleet owner',
-    admin: 'Administrator',
-    identifier: 'Email or contact number',
-    password: 'Password',
-    show: 'Show password',
-    hide: 'Hide password',
-    submit: 'Sign in',
-    busy: 'Signing in…',
-    forgot: 'Forgot password?',
-    register: 'Register a fleet',
-    required: 'Please fill this in.',
-    errorTitle: 'We couldn’t sign you in',
-    failed: 'Sign in failed. Check your details and the portal you chose.',
-  },
-  UR: {
-    panelTitle: 'اپنا فلیٹ ایک اسکرین سے چلائیں',
-    panelPoints: ['اپنے ٹرکوں کے مطابق لوڈز پر بولی', 'ڈرائیور اور گاڑیاں تفویض کریں', 'ہر ٹرک نقشے پر دیکھیں'],
-    title: 'سائن اِن',
-    lead: 'اپنا پورٹل منتخب کریں، پھر اپنے اکاؤنٹ کی تفصیلات درج کریں۔',
-    portal: 'پورٹل',
-    fleet: 'فلیٹ مالک',
-    admin: 'ایڈمنسٹریٹر',
-    identifier: 'ای میل یا رابطہ نمبر',
-    password: 'پاس ورڈ',
-    show: 'پاس ورڈ دکھائیں',
-    hide: 'پاس ورڈ چھپائیں',
-    submit: 'سائن اِن',
-    busy: 'سائن اِن ہو رہا ہے…',
-    forgot: 'پاس ورڈ بھول گئے؟',
-    register: 'فلیٹ رجسٹر کریں',
-    required: 'براہ کرم یہ پُر کریں۔',
-    errorTitle: 'سائن اِن نہیں ہو سکا',
-    failed: 'سائن اِن ناکام۔ اپنی تفصیلات اور منتخب پورٹل چیک کریں۔',
-  },
-} as const;
+import { LOGIN_COPY } from '../../locales/login';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const { language } = useLanguage();
-  const c = COPY[language === 'UR' ? 'UR' : 'EN'];
+  const c = LOGIN_COPY[language === 'UR' ? 'UR' : 'EN'];
   const codeCopy = EMAIL_CODE_COPY[language === 'UR' ? 'UR' : 'EN'];
   const router = useRouter();
 

@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const prisma = require('../../config/db');
 const logger = require('../../utils/logger');
 const mail = require('../../services/email.service');
-const { logAuthEvent } = require('../../services/audit.service');
+const { logAuthEvent, logDocumentLinks } = require('../../services/audit.service');
 const { uploadVerificationDocument, generateSignedReadUrl } = require('../../services/storage.service');
 const { successResponse, errorResponse } = require('../../utils/response');
 const { ROLES, ACCOUNT_STATUS } = require('../../config/constants');
@@ -27,6 +27,7 @@ async function getProfile(req, res, next) {
         businessName: true,
         businessAddress: true,
         serviceArea: true,
+        isFleetAvailable: true,
         preferredLanguage: true,
         avgRating: true,
         totalRatings: true,
@@ -65,7 +66,11 @@ async function getProfile(req, res, next) {
  */
 async function updateProfile(req, res, next) {
   try {
-    const { name, phone, email, businessName, businessAddress, serviceArea, preferredLanguage } = req.body;
+    const { name, phone, email, businessName, businessAddress, serviceArea, preferredLanguage, isFleetAvailable } = req.body;
+
+    if (isFleetAvailable !== undefined && req.user.role !== ROLES.FLEET_OWNER) {
+      return errorResponse(res, 'NOT_A_FLEET', 'Only a fleet owner can change fleet availability.', 403);
+    }
 
     const changingEmail = email && email !== req.user.email;
     if (changingEmail || (phone && phone !== req.user.phone)) {
@@ -125,6 +130,7 @@ async function updateProfile(req, res, next) {
           ...(businessAddress !== undefined ? { businessAddress } : {}),
           ...(serviceArea ? { serviceArea } : {}),
           ...(preferredLanguage ? { preferredLanguage } : {}),
+          ...(isFleetAvailable !== undefined ? { isFleetAvailable } : {}),
         },
         select: {
           id: true,
@@ -136,6 +142,7 @@ async function updateProfile(req, res, next) {
           businessName: true,
           businessAddress: true,
           serviceArea: true,
+          isFleetAvailable: true,
           preferredLanguage: true,
         },
       });
@@ -145,8 +152,8 @@ async function updateProfile(req, res, next) {
     if (changingEmail) mail.send(req.user.email, 'Email changed', 'Your SmartHaul email changed. Contact support if this was unexpected.')
       .catch(() => logger.error('Email change notice failed'));
 
-    // A new service area or a return to Pending changes the matched lists (FR-RM-4, FR-RM-11)
-    if (needsReverification || serviceArea) await recomputeForUsers([req.user.id]);
+    // A new service area, fleet availability or a return to Pending changes the matched lists (FR-RM-4, FR-FO-2, FR-RM-11)
+    if (needsReverification || serviceArea || isFleetAvailable !== undefined) await recomputeForUsers([req.user.id]);
 
     await logAuthEvent({
       userId: req.user.id,
@@ -268,6 +275,7 @@ async function listDocuments(req, res, next) {
       createdAt: d.createdAt,
     }));
 
+    logDocumentLinks(req.user.id, docs);
     return successResponse(res, transformed, 'Documents retrieved');
   } catch (error) {
     next(error);
