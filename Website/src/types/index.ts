@@ -82,6 +82,8 @@ export interface User {
   completedTripsCount: number;
   // On the fleet driver list: INVITED until the driver accepts
   linkStatus?: string;
+  // On the fleet driver list: whether the driver takes loads now (FR-FO-8)
+  isAcceptingBids?: boolean;
   createdAt: string;
 }
 
@@ -150,6 +152,11 @@ export interface Shipment {
   trip?: Trip | null;
   paymentRecord?: PaymentRecord | null;
   complaints?: Complaint[];
+  // On the matched-shipments list: the viewer's own active bid, and which of their vehicles can carry it (FR-FO-9, FR-FO-10)
+  myBid?: { id: string; proposedFare: number; status: BidStatus; estimatedDeliveryTime: string; vehicleId?: string | null } | null;
+  qualifyingVehicleIds?: string[];
+  // On the exceptional-shipments list (FR-AD-8)
+  exceptionReasons?: string[];
   // Matching result for the viewing driver or fleet, on the matched-shipments list (FR-RM-8, FR-RM-10)
   recommendation?: { score: number; reasons: string[]; isReturnLoad: boolean; isSharedLoad: boolean; deadheadKm?: number | null } | null;
   completedAt?: string | null;
@@ -221,7 +228,7 @@ export interface PaymentRecord {
     status: 'PENDING' | 'UNDER_REVIEW' | 'RESOLVED' | 'REJECTED' | 'WITHDRAWN';
     adminRemarks?: string | null;
   } | null;
-  // Dated changes, on the detail endpoint only (FR-PM-3)
+  // Dated changes: whole on the detail endpoint (FR-PM-3); amount and time only on a fleet owner's list (FR-FO-14)
   statusLogs?: {
     id: string;
     previousStatus: PaymentStatus;

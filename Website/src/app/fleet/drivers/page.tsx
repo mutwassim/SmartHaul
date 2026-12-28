@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { api } from '@/services/api';
 import { User } from '@/types';
@@ -10,19 +10,27 @@ import DataTable, { Column } from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
 import { ErrorBanner, SuccessBanner } from '@/components/ui/States';
 import { friendlyError } from '../../../utils/messages';
+import { useAuth } from '@/context/AuthContext';
+import { VerifyFirstNote } from '@/components/ui/VerifyFirstNote';
 import { Users, UserPlus, Star, ShieldCheck, Truck, Unlink, AlertTriangle, Clock } from 'lucide-react';
 
 interface AvailableDriver {
   id: string;
   name: string;
-  phone: string;
-  email: string;
   avgRating: number;
   completedTripsCount: number;
 }
 
+interface DriverRecord {
+  driverId: string;
+  complaintsCount: number;
+}
+
 export default function FleetDriversPage() {
   const { t, isRTL } = useLanguage();
+  const { user } = useAuth();
+  const canOperate = user?.accountStatus === 'VERIFIED';
+  const [complaints, setComplaints] = useState<Record<string, number>>({});
   const [drivers, setDrivers] = useState<User[]>([]);
   const [availableDrivers, setAvailableDrivers] = useState<AvailableDriver[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,14 +47,16 @@ export default function FleetDriversPage() {
   // Unlink Modal
   const [driverToUnlink, setDriverToUnlink] = useState<User | null>(null);
 
-  const fetchDrivers = async () => {
+  const fetchDrivers = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const [linkedData, availData] = await Promise.all([
+      const [linkedData, availData, report] = await Promise.all([
         api.get<User[]>('/fleet/drivers'),
-        api.get<AvailableDriver[]>('/fleet/drivers/available').catch(() => []),
+        api.get<AvailableDriver[]>('/fleet/drivers/available'),
+        api.get<DriverRecord[]>('/fleet/reports/driver-performance'),
       ]);
+      setComplaints(Object.fromEntries((report || []).map((r) => [r.driverId, r.complaintsCount])));
       setDrivers(linkedData || []);
       setAvailableDrivers(availData || []);
     } catch (err) {
@@ -54,11 +64,12 @@ export default function FleetDriversPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchDrivers();
-  }, []);
+    const initial = window.setTimeout(fetchDrivers, 0);
+    return () => window.clearTimeout(initial);
+  }, [fetchDrivers]);
 
   const handleLinkDriver = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,19 +153,33 @@ export default function FleetDriversPage() {
       ),
     },
     {
-      header: 'Verification',
+      header: 'Account',
       accessor: 'accountStatus',
       sortable: true,
       render: (driver) => (
         <div className="tags">
           <StatusBadge status={driver.accountStatus} size="sm" />
-          {driver.linkStatus === 'INVITED' && (
-            <span className="tag tag-saffron">
-              <Clock size={14} aria-hidden="true" />
-              {t('Invited, not accepted yet')}
-            </span>
-          )}
         </div>
+      ),
+    },
+    {
+      header: 'Fleet link',
+      accessor: 'linkStatus',
+      sortable: true,
+      render: (driver) =>
+        driver.linkStatus === 'INVITED' ? (
+          <span className="tag tag-saffron">
+            <Clock size={14} aria-hidden="true" />
+            {t('Invited, not accepted yet')}
+          </span>
+        ) : (
+          <span className="tag tag-green">{t('Active')}</span>
+        ),
+    },
+    {
+      header: 'Accepting bids',
+      render: (driver) => (
+        <span className={`tag ${driver.isAcceptingBids ? 'tag-green' : ''}`}>{driver.isAcceptingBids ? t('On') : t('Off')}</span>
       ),
     },
     {
@@ -171,14 +196,16 @@ export default function FleetDriversPage() {
           ) : (
             <span className="quiet">{t('No ratings yet')}</span>
           )}
-          <span className="cell-sub">{driver.completedTripsCount || 0}{' '}{t('trips')}</span>
+          <span className="cell-sub">
+            {driver.completedTripsCount || 0}{' '}{t('trips')} · {t('{0} complaints', [complaints[driver.id] ?? 0])}
+          </span>
         </div>
       ),
     },
     {
       header: 'Actions',
       render: (driver) => (
-        <button type="button" onClick={() => {
+        <button type="button" disabled={!canOperate} onClick={() => {
             setError(null);
             setDriverToUnlink(driver);
           }} className="btn btn-danger-soft btn-sm">
@@ -211,12 +238,14 @@ export default function FleetDriversPage() {
             setSuccessMsg(null);
           }}
           className="btn btn-primary"
+          disabled={!canOperate}
         >
           <UserPlus size={18} aria-hidden="true" />
           {isRTL ? 'ڈرائیور کو دعوت دیں' : 'Invite a driver'}
         </button>
       </div>
 
+      {!canOperate && <VerifyFirstNote />}
       {successMsg && <SuccessBanner message={successMsg} />}
       {error && !isLinkModalOpen && !driverToUnlink && (
         <ErrorBanner message={error} onRetry={() => { void fetchDrivers(); }} />
@@ -299,7 +328,7 @@ export default function FleetDriversPage() {
                   <option value="">{t('Choose a driver')}</option>
                   {availableDrivers.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.name}, {d.phone} ({d.avgRating ? t('rated {0},', [d.avgRating.toFixed(1)]) : ''}{d.completedTripsCount || 0}{' '}{t('trips)')}
+                      {d.name} ({d.avgRating ? t('rated {0},', [d.avgRating.toFixed(1)]) : ''}{d.completedTripsCount || 0}{' '}{t('trips)')}
                     </option>
                   ))}
                 </select>

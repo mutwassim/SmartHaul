@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { StatsCard } from '../../../components/ui/StatsCard';
 import { DataTable, Column } from '../../../components/ui/DataTable';
-import { BarChart3, Download, TrendingDown, FileCheck, Users, Truck, UserCheck, Building2 } from 'lucide-react';
+import { BarChart3, Download, TrendingDown, FileCheck, Users, Truck, UserCheck, Building2, Navigation, PackageCheck, ShieldAlert } from 'lucide-react';
 import { friendlyError, humanise } from '../../../utils/messages';
 import { ErrorBanner } from '../../../components/ui/States';
 import { useToast } from '../../../components/ui/Toast';
@@ -17,6 +17,40 @@ interface Utilisation {
   totalDistanceKm: number;
   emptyRunningPercentage: number;
   measuredLegs: number;
+}
+
+interface Summary {
+  users: { cargoOwners: number; drivers: number; fleetOwners: number; pendingVerifications: number };
+  vehicles: { total: number };
+  shipments: { activeTrips: number; completedDeliveries: number };
+  complaints: { open: number };
+}
+
+interface Throughput {
+  pending: number;
+  approved: number;
+  rejected: number;
+  total: number;
+}
+
+interface EmptyRunning {
+  totalCompletedTrips: number;
+  totalLoadedDistanceKm: number;
+  estimatedTotalDistanceKm: number;
+  estimatedEmptyDistanceKm: number;
+  emptyRunningPercentage: number;
+  basis: string;
+  byVehicle: VehicleUtilisation[];
+  byFleet: FleetUtilisation[];
+}
+
+interface PaymentSummary {
+  recordCount: number;
+  agreedFarePKR: number;
+  recordedReceivedPKR: number;
+  outstandingPKR: number;
+  byStatus: Record<string, number>;
+  frozenByDispute: number;
 }
 
 interface VehicleUtilisation extends Utilisation {
@@ -46,22 +80,17 @@ const utilisationColumns = <T extends Utilisation>(): Column<T>[] => [
 export default function AnalyticsPage() {
   const { t } = useLanguage();
   const notify = useToast();
-  const [summary, setSummary] = useState<any>(null);
-  const [throughput, setThroughput] = useState<any>(null);
-  const [routeDemand, setRouteDemand] = useState<any[]>([]);
-  const [emptyRunning, setEmptyRunning] = useState<any>(null);
-  const [payments, setPayments] = useState<any>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [throughput, setThroughput] = useState<Throughput | null>(null);
+  const [routeDemand, setRouteDemand] = useState<{ corridor: string; shipmentCount: number }[]>([]);
+  const [emptyRunning, setEmptyRunning] = useState<EmptyRunning | null>(null);
+  const [payments, setPayments] = useState<PaymentSummary | null>(null);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    fetchAnalyticsData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to]);
-
-  const fetchAnalyticsData = async () => {
+  const fetchAnalyticsData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
@@ -71,11 +100,11 @@ export default function AnalyticsPage() {
       if (to) period.set('to', to);
       const qs = period.toString() ? `?${period.toString()}` : '';
       const [sm, tp, rd, er, pm] = await Promise.all([
-        api.get<any>('/analytics/platform-summary'),
-        api.get<any>('/analytics/verifications'),
-        api.get<any[]>(`/analytics/route-demand${qs}`),
-        api.get<any>(`/analytics/empty-running${qs}`),
-        api.get<any>(`/analytics/payments${qs}`),
+        api.get<Summary>('/analytics/platform-summary'),
+        api.get<Throughput>('/analytics/verifications'),
+        api.get<{ corridor: string; shipmentCount: number }[]>(`/analytics/route-demand${qs}`),
+        api.get<EmptyRunning>(`/analytics/empty-running${qs}`),
+        api.get<PaymentSummary>(`/analytics/payments${qs}`),
       ]);
       setPayments(pm);
       setSummary(sm);
@@ -87,13 +116,18 @@ export default function AnalyticsPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [from, to]);
+
+  useEffect(() => {
+    const initial = window.setTimeout(fetchAnalyticsData, 0);
+    return () => window.clearTimeout(initial);
+  }, [fetchAnalyticsData]);
 
   const handleExportCSV = async () => {
     try {
       // Sent with the session token; the export route is for administrators only (FR-AR-5)
       await api.download('/analytics/export?reportType=shipments', 'shipments_report.csv');
-    } catch (err) {
+    } catch {
       notify('We couldn’t export the shipment report. Please try again.', 'error');
     }
   };
@@ -121,7 +155,7 @@ export default function AnalyticsPage() {
         <div>
           <strong>{f.ownerName || t('Fleet')}</strong>
           <span className="cell-sub">
-            {f.ownerRole === 'DRIVER' ? t('Owner-driver') : t('Fleet owner')} · {f.vehicleCount}{' '}{t('vehicle')}{f.vehicleCount === 1 ? '' : 's'}
+            {f.ownerRole === 'DRIVER' ? t('Owner-driver') : t('Fleet owner')} · {f.vehicleCount}{' '}{t(f.vehicleCount === 1 ? 'vehicle' : 'vehicles')}
           </span>
         </div>
       ),
@@ -129,7 +163,7 @@ export default function AnalyticsPage() {
     ...utilisationColumns<FleetUtilisation>(),
   ];
 
-  const users = summary?.users || {};
+  const users = summary?.users;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
@@ -153,13 +187,13 @@ export default function AnalyticsPage() {
 
       {/* Users, vehicles and verification (FR-AR-1) */}
       <div className="stat-grid stat-grid-3">
-        <StatsCard loading={isLoading && !summary} title={t('Cargo owners')} value={users.cargoOwners ?? 0} icon={Users} color="blue" href="/admin/users" />
-        <StatsCard loading={isLoading && !summary} title={t('Drivers')} value={users.drivers ?? 0} icon={UserCheck} color="cyan" href="/admin/users" />
-        <StatsCard loading={isLoading && !summary} title={t('Fleet owners')} value={users.fleetOwners ?? 0} icon={Building2} color="purple" href="/admin/users" />
+        <StatsCard loading={isLoading && !summary} title={t('Cargo owners')} value={users?.cargoOwners ?? 0} icon={Users} color="blue" href="/admin/users" />
+        <StatsCard loading={isLoading && !summary} title={t('Drivers')} value={users?.drivers ?? 0} icon={UserCheck} color="cyan" href="/admin/users" />
+        <StatsCard loading={isLoading && !summary} title={t('Fleet owners')} value={users?.fleetOwners ?? 0} icon={Building2} color="purple" href="/admin/users" />
         <StatsCard loading={isLoading && !summary} title={t('Vehicles')} value={summary?.vehicles?.total ?? 0} icon={Truck} color="emerald" />
         <StatsCard loading={isLoading && !summary}
           title={t('Accounts awaiting verification')}
-          value={users.pendingVerifications ?? 0}
+          value={users?.pendingVerifications ?? 0}
           icon={FileCheck}
           color="amber"
           href="/admin/verifications"
@@ -171,6 +205,10 @@ export default function AnalyticsPage() {
           icon={FileCheck}
           color="rose"
         />
+        {/* The rest of the platform summary (FR-AR-4) */}
+        <StatsCard loading={isLoading && !summary} title={t('Active trips')} value={summary?.shipments.activeTrips ?? 0} icon={Navigation} color="amber" />
+        <StatsCard loading={isLoading && !summary} title={t('Completed deliveries')} value={summary?.shipments.completedDeliveries ?? 0} icon={PackageCheck} color="emerald" href="/admin/shipments?status=COMPLETED" />
+        <StatsCard loading={isLoading && !summary} title={t('Open complaints')} value={summary?.complaints.open ?? 0} icon={ShieldAlert} color="rose" href="/admin/shipments?exceptions=1" />
       </div>
 
       {/* Reporting period (FR-AR-3, FR-AR-6) */}

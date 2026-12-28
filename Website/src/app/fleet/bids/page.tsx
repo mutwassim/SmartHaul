@@ -1,18 +1,29 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { Modal } from '../../../components/ui/Modal';
 import { Shipment, Vehicle } from '../../../types';
-import { Gavel, Undo2 } from 'lucide-react';
+import { Gavel, Undo2, Pencil } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
+import { VerifyFirstNote } from '../../../components/ui/VerifyFirstNote';
 import { friendlyError, humanise } from '../../../utils/messages';
 import { useToast } from '../../../components/ui/Toast';
 import { ErrorBanner } from '../../../components/ui/States';
 
+// The value of a datetime-local field is local time, not UTC
+const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+const NO_FILTERS = { pickup: '', dropoff: '', cargoType: '', maxWeight: '', vehicleType: '' };
+
 export default function FleetBidsPage() {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const canOperate = user?.accountStatus === 'VERIFIED';
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [loadToWithdraw, setLoadToWithdraw] = useState<Shipment | null>(null);
   const notify = useToast();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -28,12 +39,12 @@ export default function FleetBidsPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoadError(null);
+    if (!canOperate) {
+      setIsLoading(false);
+      return;
+    }
     try {
       const [vData, sData] = await Promise.all([
         api.get<Vehicle[]>('/fleet/vehicles'),
@@ -41,28 +52,41 @@ export default function FleetBidsPage() {
       ]);
       setVehicles(vData || []);
       setShipments(sData || []);
-      if (vData && vData.length > 0) {
-        setVehicleId(vData[0].id);
-      }
     } catch (err) {
       setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [canOperate]);
+
+  useEffect(() => {
+    const initial = window.setTimeout(fetchData, 0);
+    return () => window.clearTimeout(initial);
+  }, [fetchData]);
+
+  // Available vehicles whose body and capacity suit the load, as the server decided (FR-FO-9)
+  const suitable = (shipment: Shipment | null) => vehicles.filter((v) => shipment?.qualifyingVehicleIds?.includes(v.id));
+
+  const cargoTypes = [...new Set(shipments.map((s) => s.cargoType))].sort();
+  const vehicleTypes = [...new Set(shipments.map((s) => s.requiredVehicleType))].sort();
+  const has = (text: string, part: string) => text.toLowerCase().includes(part.trim().toLowerCase());
+  const visible = shipments.filter(
+    (s) =>
+      has(s.pickupAddress, filters.pickup) &&
+      has(s.dropoffAddress, filters.dropoff) &&
+      (!filters.cargoType || s.cargoType === filters.cargoType) &&
+      (!filters.vehicleType || s.requiredVehicleType === filters.vehicleType) &&
+      (!filters.maxWeight || s.cargoWeight <= Number(filters.maxWeight))
+  );
 
   const handleOpenBidModal = (shipment: Shipment) => {
     setSelectedShipment(shipment);
-    setProposedFare('');
-    // Pre-select an available vehicle that can carry this shipment (BR-4, BR-5, BR-12)
-    const fit = vehicles.find(
-      (v) =>
-        v.availabilityStatus === 'AVAILABLE' &&
-        v.vehicleType === shipment.requiredVehicleType &&
-        v.ratedCapacity >= shipment.cargoWeight
-    );
-    setVehicleId(fit?.id ?? vehicles[0]?.id ?? '');
-    setEstimatedDeliveryTime(new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16));
+    const mine = shipment.myBid;
+    setProposedFare(mine ? mine.proposedFare : '');
+    // The exact body type asked for comes first, then any other vehicle that can carry it (BR-4, BR-5, BR-12)
+    const fits = suitable(shipment);
+    setVehicleId((fits.find((v) => v.vehicleType === shipment.requiredVehicleType) || fits[0])?.id ?? '');
+    setEstimatedDeliveryTime(localInput(mine ? new Date(mine.estimatedDeliveryTime) : new Date(Date.now() + 24 * 60 * 60 * 1000)));
     setFormError(null);
     setIsBidModalOpen(true);
   };
@@ -78,20 +102,32 @@ export default function FleetBidsPage() {
     setFormError(null);
 
     try {
-      await api.post('/driver/bids', {
-        shipmentId: selectedShipment?.id,
-        proposedFare: Number(proposedFare),
-        estimatedDeliveryTime: new Date(estimatedDeliveryTime).toISOString(),
-        vehicleId,
-      });
+      const offer = { proposedFare: Number(proposedFare), estimatedDeliveryTime: new Date(estimatedDeliveryTime).toISOString() };
+      if (selectedShipment?.myBid) await api.put(`/driver/bids/${selectedShipment.myBid.id}`, offer);
+      else await api.post('/driver/bids', { ...offer, shipmentId: selectedShipment?.id, vehicleId });
 
       setIsBidModalOpen(false);
-      notify('Your bid has been sent.');
+      notify(selectedShipment?.myBid ? 'Your bid has been revised.' : 'Your bid has been sent.');
       fetchData();
     } catch (err) {
       setFormError(friendlyError(err, 'Failed to submit bid'));
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  const handleWithdraw = async () => {
+    if (!loadToWithdraw?.myBid) return;
+    setIsProcessing(true);
+    try {
+      await api.delete(`/driver/bids/${loadToWithdraw.myBid.id}`);
+      notify('Your bid has been withdrawn.');
+      fetchData();
+    } catch (err) {
+      notify(friendlyError(err, 'We couldn’t withdraw this bid.'), 'error');
+    } finally {
+      setIsProcessing(false);
+      setLoadToWithdraw(null);
     }
   };
 
@@ -152,6 +188,16 @@ export default function FleetBidsPage() {
       ),
     },
     {
+      header: 'Your vehicles that fit',
+      render: (item) => (
+        <div className="tags">
+          {suitable(item).map((v) => (
+            <code key={v.id} className="plate">{v.registrationNumber}</code>
+          ))}
+        </div>
+      ),
+    },
+    {
       header: 'Deliver by',
       accessor: 'expectedDeliveryDate',
       sortable: true,
@@ -163,15 +209,27 @@ export default function FleetBidsPage() {
     },
     {
       header: 'Actions',
-      render: (item) => (
-        <button
-          className="btn btn-primary btn-sm"
-          onClick={() => handleOpenBidModal(item)}
-        >
-          <Gavel size={16} aria-hidden="true" />
-          <span>{t('Place bid')}</span>
-        </button>
-      ),
+      render: (item) =>
+        item.myBid ? (
+          <div>
+            <span className="cell-sub num" style={{ marginBottom: '6px' }}>{t('Your bid: Rs. {0}', [item.myBid.proposedFare.toLocaleString()])}</span>
+            <div className="row-actions">
+              <button className="btn btn-secondary btn-sm" onClick={() => handleOpenBidModal(item)}>
+                <Pencil size={16} aria-hidden="true" />
+                <span>{t('Revise')}</span>
+              </button>
+              <button className="btn btn-danger-soft btn-sm" onClick={() => setLoadToWithdraw(item)}>
+                <Undo2 size={16} aria-hidden="true" />
+                <span>{t('Withdraw')}</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button className="btn btn-primary btn-sm" disabled={suitable(item).length === 0} onClick={() => handleOpenBidModal(item)}>
+            <Gavel size={16} aria-hidden="true" />
+            <span>{t('Place bid')}</span>
+          </button>
+        ),
     },
   ];
 
@@ -187,13 +245,46 @@ export default function FleetBidsPage() {
         </p>
       </div>
 
+      {!canOperate && <VerifyFirstNote />}
+
+      {/* Filters (FR-FO-9) */}
+      <div className="toolbar">
+        <label className="field">
+          <span className="form-label">{t('Pickup location')}</span>
+          <input className="form-input" placeholder={t('e.g. Lahore')} value={filters.pickup} onChange={(e) => setFilters({ ...filters, pickup: e.target.value })} />
+        </label>
+        <label className="field">
+          <span className="form-label">{t('Drop-off location')}</span>
+          <input className="form-input" placeholder={t('e.g. Karachi')} value={filters.dropoff} onChange={(e) => setFilters({ ...filters, dropoff: e.target.value })} />
+        </label>
+        <label className="field">
+          <span className="form-label">{t('Cargo type')}</span>
+          <select className="form-select" value={filters.cargoType} onChange={(e) => setFilters({ ...filters, cargoType: e.target.value })}>
+            <option value="">{t('All')}</option>
+            {cargoTypes.map((c) => <option key={c} value={c}>{t(humanise(c))}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          <span className="form-label">{t('Weight up to (tonnes)')}</span>
+          <input className="form-input" type="number" min="0" step="0.5" value={filters.maxWeight} onChange={(e) => setFilters({ ...filters, maxWeight: e.target.value })} />
+        </label>
+        <label className="field">
+          <span className="form-label">{t('Vehicle needed')}</span>
+          <select className="form-select" value={filters.vehicleType} onChange={(e) => setFilters({ ...filters, vehicleType: e.target.value })}>
+            <option value="">{t('All')}</option>
+            {vehicleTypes.map((v) => <option key={v} value={v}>{t(humanise(v))}</option>)}
+          </select>
+        </label>
+        <button type="button" className="btn btn-secondary" onClick={() => setFilters(NO_FILTERS)}>{t('Clear')}</button>
+      </div>
+
       <DataTable
         columns={columns}
-        data={shipments}
+        data={visible}
         keyExtractor={(item) => item.id}
         searchPlaceholder={t('Search by route, cargo or vehicle')}
         isLoading={isLoading}
-        emptyMessage={t('No open loads match your vehicles right now.')}
+        emptyMessage={shipments.length > 0 ? t('No loads match these filters.') : t('No open loads match your vehicles right now.')}
         emptyImage="/images/empty-loads.png"
       />
 
@@ -201,7 +292,7 @@ export default function FleetBidsPage() {
       <Modal
         isOpen={isBidModalOpen}
         onClose={() => setIsBidModalOpen(false)}
-        title={t('Place bid: {0}', [selectedShipment?.shipmentNumber || ''])}
+        title={t(selectedShipment?.myBid ? 'Revise bid: {0}' : 'Place bid: {0}', [selectedShipment?.shipmentNumber || ''])}
         maxWidth="500px"
       >
         <form onSubmit={handleSubmitBid} className="form-stack">
@@ -226,7 +317,7 @@ export default function FleetBidsPage() {
               id="proposed-fare"
               type="number"
               required
-              min="1000"
+              min="1"
               placeholder="e.g. 55000"
               className="form-input"
               value={proposedFare}
@@ -239,10 +330,11 @@ export default function FleetBidsPage() {
             <select
               id="offered-vehicle"
               className="form-select"
-              value={vehicleId}
+              value={selectedShipment?.myBid?.vehicleId || vehicleId}
+              disabled={!!selectedShipment?.myBid}
               onChange={(e) => setVehicleId(e.target.value)}
             >
-              {vehicles.map((v) => (
+              {(selectedShipment?.myBid ? vehicles.filter((v) => v.id === selectedShipment.myBid?.vehicleId) : suitable(selectedShipment)).map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.registrationNumber}, {v.model} ({t(humanise(v.vehicleType))}, {v.ratedCapacity} t)
                 </option>
@@ -271,10 +363,20 @@ export default function FleetBidsPage() {
               {t('Cancel')}
             </button>
             <button type="submit" className="btn btn-primary" disabled={isProcessing} aria-busy={isProcessing}>
-              {t('Submit bid')}
+              {selectedShipment?.myBid ? t('Save bid') : t('Submit bid')}
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal isOpen={!!loadToWithdraw} onClose={() => setLoadToWithdraw(null)} title={t('Withdraw this bid?')} maxWidth="460px">
+        <div className="form-stack">
+          <p>{t('The cargo owner will no longer see your bid on {0}. You can bid again while the load is open.', [loadToWithdraw?.shipmentNumber || ''])}</p>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => setLoadToWithdraw(null)}>{t('Keep bid')}</button>
+            <button type="button" className="btn btn-danger" disabled={isProcessing} onClick={handleWithdraw}>{t('Withdraw bid')}</button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

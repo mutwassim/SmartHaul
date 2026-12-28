@@ -1,23 +1,40 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
 import { api } from '../../../services/api';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Modal } from '../../../components/ui/Modal';
-import { Vehicle, VehicleType } from '../../../types';
-import { PlusCircle, Trash2, Wrench, CheckCircle2 } from 'lucide-react';
+import { User, Vehicle, VehicleAvailability, VehicleType } from '../../../types';
+import { PlusCircle, Trash2, Pencil } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
+import { VerifyFirstNote } from '../../../components/ui/VerifyFirstNote';
 import { friendlyError, humanise } from '../../../utils/messages';
 import { useToast } from '../../../components/ui/Toast';
 import { ErrorBanner } from '../../../components/ui/States';
 
+interface VehicleUse {
+  vehicleId: string;
+  completedTripsCount: number;
+  loadedDistanceKm: number;
+  emptyRunningPercentage: number;
+}
+
 export default function FleetVehiclesPage() {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const canOperate = user?.accountStatus === 'VERIFIED';
   const notify = useToast();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [drivers, setDrivers] = useState<User[]>([]);
+  const [use, setUse] = useState<Record<string, VehicleUse>>({});
+
+  // Vehicle being edited (FR-FO-4, FR-FO-5, FR-FO-7)
+  const [editing, setEditing] = useState<Vehicle | null>(null);
+  const [edit, setEdit] = useState({ model: '', year: 0, availabilityStatus: 'AVAILABLE' as VehicleAvailability, defaultDriverId: '' });
 
   // Vehicle waiting for the owner to confirm removal
   const [vehicleToRemove, setVehicleToRemove] = useState<Vehicle | null>(null);
@@ -33,21 +50,28 @@ export default function FleetVehiclesPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchVehicles();
-  }, []);
-
-  const fetchVehicles = async () => {
+  const fetchVehicles = useCallback(async () => {
     setLoadError(null);
     try {
-      const data = await api.get<Vehicle[]>('/fleet/vehicles');
+      const [data, team, report] = await Promise.all([
+        api.get<Vehicle[]>('/fleet/vehicles'),
+        api.get<User[]>('/fleet/drivers'),
+        api.get<VehicleUse[]>('/fleet/reports/vehicle-utilization'),
+      ]);
       setVehicles(data || []);
+      setDrivers(team || []);
+      setUse(Object.fromEntries((report || []).map((r) => [r.vehicleId, r])));
     } catch (err) {
       setLoadError(friendlyError(err, 'We couldn’t load this page. Please try again.'));
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const initial = window.setTimeout(fetchVehicles, 0);
+    return () => window.clearTimeout(initial);
+  }, [fetchVehicles]);
 
   const handleAddVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,22 +98,45 @@ export default function FleetVehiclesPage() {
     }
   };
 
-  const handleToggleMaintenance = async (vehicle: Vehicle) => {
-    const newStatus = vehicle.availabilityStatus === 'UNDER_MAINTENANCE' ? 'AVAILABLE' : 'UNDER_MAINTENANCE';
+  const openEdit = (vehicle: Vehicle) => {
+    setFormError(null);
+    setEdit({
+      model: vehicle.model,
+      year: vehicle.year,
+      availabilityStatus: vehicle.availabilityStatus,
+      defaultDriverId: vehicle.defaultDriver?.id || '',
+    });
+    setEditing(vehicle);
+  };
+
+  const handleSaveVehicle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    setIsProcessing(true);
+    setFormError(null);
     try {
-      await api.put(`/fleet/vehicles/${vehicle.id}`, {
-        availabilityStatus: newStatus,
+      // Only what changed is sent, so an assigned vehicle can still have its model or year corrected
+      await api.put(`/fleet/vehicles/${editing.id}`, {
+        ...(edit.model !== editing.model ? { model: edit.model } : {}),
+        ...(edit.year !== editing.year ? { year: edit.year } : {}),
+        ...(edit.availabilityStatus !== editing.availabilityStatus ? { availabilityStatus: edit.availabilityStatus } : {}),
+        ...(edit.defaultDriverId !== (editing.defaultDriver?.id || '') ? { defaultDriverId: edit.defaultDriverId || null } : {}),
       });
+      setEditing(null);
+      notify('Vehicle saved.');
       fetchVehicles();
     } catch (err) {
-      notify(friendlyError(err, 'We couldn’t update the vehicle status.'), 'error');
+      setFormError(friendlyError(err, 'We couldn’t save the vehicle.'));
+    } finally {
+      setIsProcessing(false);
     }
   };
 
   const handleDeleteVehicle = async (vehicleId: string) => {
     setIsRemoving(true);
     try {
-      await api.delete(`/fleet/vehicles/${vehicleId}`);
+      const result = await api.delete<{ deactivated: boolean }>(`/fleet/vehicles/${vehicleId}`);
+      notify(result?.deactivated ? 'This vehicle has trips or bids on record, so it was made Inactive instead.' : 'Vehicle removed.');
       fetchVehicles();
     } catch (err) {
       notify(friendlyError(err, 'This vehicle can’t be removed while it is assigned to an active shipment.'), 'error');
@@ -152,23 +199,39 @@ export default function FleetVehiclesPage() {
       render: (item) => <StatusBadge status={item.availabilityStatus} size="sm" />,
     },
     {
+      header: 'Default driver',
+      render: (item) => item.defaultDriver?.name || <span className="quiet">{t('None')}</span>,
+    },
+    {
+      header: 'Use',
+      render: (item) => {
+        const u = use[item.id];
+        return u && u.completedTripsCount > 0 ? (
+          <div>
+            <span className="num">{u.completedTripsCount} {t('trips')}</span>
+            <span className="cell-sub">{t('{0} km loaded, {1}% empty', [u.loadedDistanceKm.toLocaleString(), u.emptyRunningPercentage])}</span>
+          </div>
+        ) : (
+          <span className="quiet">{t('No trips yet')}</span>
+        );
+      },
+    },
+    {
       header: 'Actions',
       render: (item) => (
         <div className="row-actions">
           <button
             className="btn btn-secondary btn-sm"
-            onClick={() => handleToggleMaintenance(item)}
+            disabled={!canOperate}
+            onClick={() => openEdit(item)}
           >
-            {item.availabilityStatus === 'UNDER_MAINTENANCE' ? (
-              <CheckCircle2 size={16} aria-hidden="true" />
-            ) : (
-              <Wrench size={16} aria-hidden="true" />
-            )}
-            <span>{item.availabilityStatus === 'UNDER_MAINTENANCE' ? t('Set available') : t('Maintenance')}</span>
+            <Pencil size={16} aria-hidden="true" />
+            <span>{t('Edit')}</span>
           </button>
           <button
             type="button"
             className="btn btn-danger-soft btn-sm btn-icon"
+            disabled={!canOperate}
             onClick={() => setVehicleToRemove(item)}
             aria-label={t('Remove {0}', [item.registrationNumber])}
             title={t('Remove vehicle')}
@@ -183,7 +246,8 @@ export default function FleetVehiclesPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {loadError && <ErrorBanner message={loadError} onRetry={() => { void fetchVehicles(); }} />}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      {!canOperate && <VerifyFirstNote />}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 className="page-title">
             {t('Vehicles')}
@@ -195,6 +259,7 @@ export default function FleetVehiclesPage() {
 
         <button
           className="btn btn-primary"
+          disabled={!canOperate}
           onClick={() => {
             setFormError(null);
             setIsAddModalOpen(true);
@@ -310,6 +375,51 @@ export default function FleetVehiclesPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Edit Vehicle Modal (FR-FO-4, FR-FO-5, FR-FO-7); type, registration and capacity are fixed at registration */}
+      <Modal isOpen={!!editing} onClose={() => setEditing(null)} title={t('Edit vehicle {0}', [editing?.registrationNumber || ''])} maxWidth="540px">
+        {editing && (
+          <form onSubmit={handleSaveVehicle} className="form-stack">
+            <div className="form-grid">
+              <div>
+                <label className="form-label" htmlFor="edit-model">{t('Make and model')}</label>
+                <input id="edit-model" type="text" required minLength={2} className="form-input" value={edit.model} onChange={(e) => setEdit({ ...edit, model: e.target.value })} />
+              </div>
+              <div>
+                <label className="form-label" htmlFor="edit-year">{t('Year')}</label>
+                <input id="edit-year" type="number" required min={1980} max={new Date().getFullYear() + 1} className="form-input" value={edit.year} onChange={(e) => setEdit({ ...edit, year: Number(e.target.value) })} />
+              </div>
+            </div>
+            <div>
+              <label className="form-label" htmlFor="edit-status">{t('Availability')}</label>
+              {editing.availabilityStatus === 'ASSIGNED' ? (
+                <p className="note">{t('Assigned to a shipment. The status changes when the trip ends.')}</p>
+              ) : (
+                <select id="edit-status" className="form-select" value={edit.availabilityStatus} onChange={(e) => setEdit({ ...edit, availabilityStatus: e.target.value as VehicleAvailability })}>
+                  <option value="AVAILABLE">{t('Available')}</option>
+                  <option value="INACTIVE">{t('Inactive')}</option>
+                  <option value="UNDER_MAINTENANCE">{t('Under maintenance')}</option>
+                </select>
+              )}
+              <p className="form-hint">{t('Only an Available vehicle is matched with loads.')}</p>
+            </div>
+            <div>
+              <label className="form-label" htmlFor="edit-driver">{t('Default driver')}</label>
+              <select id="edit-driver" className="form-select" value={edit.defaultDriverId} onChange={(e) => setEdit({ ...edit, defaultDriverId: e.target.value })}>
+                <option value="">{t('None')}</option>
+                {drivers.filter((d) => d.linkStatus === 'ACTIVE').map((d) => (
+                  <option key={d.id} value={d.id}>{d.name}</option>
+                ))}
+              </select>
+            </div>
+            {formError && <p className="field-error" role="alert">{t(formError)}</p>}
+            <div className="modal-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>{t('Cancel')}</button>
+              <button type="submit" className="btn btn-primary" disabled={isProcessing} aria-busy={isProcessing}>{t('Save vehicle')}</button>
+            </div>
+          </form>
+        )}
       </Modal>
 
       {/* Confirm removal */}

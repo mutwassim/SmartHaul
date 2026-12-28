@@ -1,17 +1,46 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { api, assetUrl } from '@/services/api';
-import { Shipment } from '@/types';
+import { Bid, Shipment, ShipmentStatus } from '@/types';
 import StatusBadge from '@/components/ui/StatusBadge';
 import StatsCard from '@/components/ui/StatsCard';
 import DataTable, { Column } from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
-import RouteMap from '@/components/ui/RouteMap';
+import { ShipmentRoute } from '@/components/ui/ShipmentRoute';
 import { ErrorBanner } from '@/components/ui/States';
 import { friendlyError, humanise } from '../../../utils/messages';
 import { Package, Truck, Clock, AlertTriangle, Eye, CheckCircle2, ShieldAlert, RefreshCw } from 'lucide-react';
+
+interface StatusLog {
+  id: string;
+  status: ShipmentStatus;
+  note?: string | null;
+  timestamp: string;
+}
+
+/** The full record behind one row (FR-AD-7) */
+type ShipmentDetail = Omit<Shipment, 'trip'> & {
+  trip?: (NonNullable<Shipment['trip']> & { statusLogs?: StatusLog[] }) | null;
+  proofOfDelivery?: { note?: string | null; signedUrls?: string[] } | null;
+};
+
+interface Tracking {
+  latestPosition: { latitude: number; longitude: number; recordedAt: string } | null;
+  remainingDistanceKm: number;
+  isInterrupted: boolean;
+}
+
+interface ThreadMessage {
+  id: string;
+  content: string;
+  sentAt: string;
+  sender?: { name: string };
+}
+
+const NO_FILTERS = { from: '', to: '', pickup: '', dropoff: '', party: '' };
+const TRACKING_REFRESH_MS = 15000;
 
 export default function AdminShipmentsPage() {
   const { t, isRTL } = useLanguage();
@@ -23,23 +52,26 @@ export default function AdminShipmentsPage() {
   const [listError, setListError] = useState<string | null>(null);
 
   // Directory filters (FR-AD-6); applied with the Apply button
-  const [filters, setFilters] = useState({ from: '', to: '', pickup: '', dropoff: '', party: '' });
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [applied, setApplied] = useState(filters);
   // Window for cancelled shipments in the exceptions view (FR-AD-8)
   const [windowAmount, setWindowAmount] = useState(30);
   const [windowUnit, setWindowUnit] = useState<'days' | 'months' | 'years'>('days');
   const [ready, setReady] = useState(false);
 
-  // The dashboard links here with ?status= or ?exceptions=1 (FR-AD-12)
+  // A link can open the list with ?status= or ?exceptions=1 already chosen
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const status = params.get('status');
-    if (status) setSelectedStatus(status);
-    if (params.get('exceptions') === '1') setOnlyExceptions(true);
-    setReady(true);
+    const initial = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const status = params.get('status');
+      if (status) setSelectedStatus(status);
+      if (params.get('exceptions') === '1') setOnlyExceptions(true);
+      setReady(true);
+    }, 0);
+    return () => window.clearTimeout(initial);
   }, []);
 
-  const fetchShipments = async () => {
+  const fetchShipments = useCallback(async () => {
     try {
       setLoading(true);
       setListError(null);
@@ -62,42 +94,64 @@ export default function AdminShipmentsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedStatus, onlyExceptions, applied, windowAmount, windowUnit]);
 
   useEffect(() => {
-    if (ready) fetchShipments();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, selectedStatus, onlyExceptions, applied, windowAmount, windowUnit]);
+    const initial = window.setTimeout(() => {
+      if (ready) fetchShipments();
+    }, 0);
+    return () => window.clearTimeout(initial);
+  }, [ready, fetchShipments]);
 
   // Full record of the shipment under inspection (FR-AD-7)
-  const [detail, setDetail] = useState<any>(null);
-  const [tracking, setTracking] = useState<any>(null);
-  const [messages, setMessages] = useState<any[] | null>(null);
+  const [detail, setDetail] = useState<ShipmentDetail | null>(null);
+  const [tracking, setTracking] = useState<Tracking | null>(null);
+  const [messages, setMessages] = useState<ThreadMessage[] | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const inspect = (shipment: Shipment | null) => {
     setDetail(null);
     setTracking(null);
     setMessages(null);
     setDetailError(null);
+    setSelectedShipment(shipment);
+  };
+
+  useEffect(() => {
     if (!selectedShipment) return;
     const id = selectedShipment.id;
+    let closed = false;
+    let refresh: number | undefined;
+    const fail = (err: unknown) => {
+      if (!closed) setDetailError(friendlyError(err, 'Could not load the shipment record'));
+    };
     (async () => {
       try {
-        const d = await api.get<any>(`/shipments/${id}`);
+        const d = await api.get<ShipmentDetail>(`/shipments/${id}`);
+        if (closed) return;
         setDetail(d);
-        if (d.trip) {
-          api.get<any>(`/tracking/shipment/${id}`).then(setTracking).catch(() => setTracking(null));
+        // Positions are followed only while the trip is active
+        if (d.trip?.isTrackingActive) {
+          const follow = () => api.get<Tracking>(`/tracking/shipment/${id}`).then((r) => { if (!closed) setTracking(r); }).catch(fail);
+          follow();
+          refresh = window.setInterval(follow, TRACKING_REFRESH_MS);
         }
-        const complaintOpen = (d.complaints || []).some((c: any) => c.status === 'PENDING' || c.status === 'UNDER_REVIEW');
+        const complaintOpen = (d.complaints || []).some((c) => c.status === 'PENDING' || c.status === 'UNDER_REVIEW');
         if (complaintOpen) {
-          api.get<any[]>(`/messages/shipment/${id}`).then(setMessages).catch(() => setMessages(null));
+          api.get<ThreadMessage[]>(`/messages/shipment/${id}`).then((r) => { if (!closed) setMessages(r); }).catch(fail);
         }
       } catch (err) {
-        setDetailError(friendlyError(err, 'Could not load the shipment record'));
+        fail(err);
       }
     })();
+    return () => {
+      closed = true;
+      window.clearInterval(refresh);
+    };
   }, [selectedShipment]);
+
+  const winner: Bid | undefined = detail?.bids?.find((b) => b.status === 'ACCEPTED');
+  const fleetOwner = winner?.bidder?.role === 'FLEET_OWNER' ? winner.bidder : null;
 
   // Aggregate stats
   const totalCount = shipments.length;
@@ -162,13 +216,13 @@ export default function AdminShipmentsPage() {
       render: (s) => (
         <div className="tags">
           <StatusBadge status={s.status} size="sm" />
-          {(s as any).exceptionReasons?.map((r: string) => (
+          {s.exceptionReasons?.map((r) => (
             <span key={r} className="tag tag-red">
               <AlertTriangle size={14} aria-hidden="true" />
               {t(humanise(r))}
             </span>
           ))}
-          {!(s as any).exceptionReasons && s.complaints && s.complaints.length > 0 && (
+          {!s.exceptionReasons && s.complaints?.some((c) => c.status === 'PENDING' || c.status === 'UNDER_REVIEW') && (
             <span className="tag tag-red">
               <ShieldAlert size={14} aria-hidden="true" />
               {t('Disputed')}
@@ -180,7 +234,7 @@ export default function AdminShipmentsPage() {
     {
       header: 'Actions',
       render: (s) => (
-        <button type="button" onClick={() => setSelectedShipment(s)} className="btn btn-secondary btn-sm">
+        <button type="button" onClick={() => inspect(s)} className="btn btn-secondary btn-sm">
           <Eye size={16} aria-hidden="true" />
           {t('Inspect')}
         </button>
@@ -191,7 +245,7 @@ export default function AdminShipmentsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Header */}
-      <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 className="page-title">{isRTL ? 'پلیٹ فارم ترسیلات ڈائریکٹری' : 'Shipments'}</h1>
           <p className="page-sub">
@@ -300,7 +354,7 @@ export default function AdminShipmentsPage() {
             aria-label={t('Unit of the cancelled window')}
             style={{ width: '130px' }}
             value={windowUnit}
-            onChange={(e) => setWindowUnit(e.target.value as any)}
+            onChange={(e) => setWindowUnit(e.target.value as 'days' | 'months' | 'years')}
           >
             <option value="days">{t('days')}</option>
             <option value="months">{t('months')}</option>
@@ -341,9 +395,8 @@ export default function AdminShipmentsPage() {
               type="button"
               className="btn btn-secondary"
               onClick={() => {
-                const empty = { from: '', to: '', pickup: '', dropoff: '', party: '' };
-                setFilters(empty);
-                setApplied(empty);
+                setFilters(NO_FILTERS);
+                setApplied(NO_FILTERS);
               }}
             >
               {t('Clear')}
@@ -368,7 +421,7 @@ export default function AdminShipmentsPage() {
       {/* Shipment Inspection Modal */}
       <Modal
         isOpen={!!selectedShipment}
-        onClose={() => setSelectedShipment(null)}
+        onClose={() => inspect(null)}
         title={selectedShipment ? t('Shipment {0}', [selectedShipment.shipmentNumber]) : t('Shipment')}
         maxWidth="760px"
       >
@@ -426,6 +479,12 @@ export default function AdminShipmentsPage() {
                   <dd>{t('No driver assigned yet')}</dd>
                 )}
               </div>
+              {fleetOwner && (
+                <div>
+                  <dt>{t('Fleet owner')}</dt>
+                  <dd>{fleetOwner.name}</dd>
+                </div>
+              )}
               {selectedShipment.paymentRecord && (
                 <div>
                   <dt>{t('Agreed fare')}</dt>
@@ -455,12 +514,7 @@ export default function AdminShipmentsPage() {
                       {detail.distanceKm != null ? `, ${Math.round(detail.distanceKm)} km` : ''}
                       {detail.isDistanceApproximate ? ` ${t('(approximate)')}` : ''}
                     </h3>
-                    <RouteMap
-                      pickup={[detail.pickupLat, detail.pickupLng]}
-                      dropoff={[detail.dropoffLat, detail.dropoffLng]}
-                      polyline={detail.routePolyline}
-                      height={240}
-                    />
+                    <ShipmentRoute shipment={selectedShipment.id === detail.id ? (detail as Shipment) : selectedShipment} />
                   </section>
                 )}
 
@@ -474,7 +528,10 @@ export default function AdminShipmentsPage() {
                     </p>
                     {tracking.isInterrupted && (
                       <p className="tag tag-red" style={{ marginTop: '8px' }}>
-                        <AlertTriangle size={14} aria-hidden="true" />{' '}{t('Tracking unavailable')}
+                        <AlertTriangle size={14} aria-hidden="true" />{' '}
+                        {tracking.latestPosition
+                          ? t('Tracking interrupted: nothing received since {0}', [new Date(tracking.latestPosition.recordedAt).toLocaleString()])
+                          : t('Tracking interrupted: no position received yet')}
                       </p>
                     )}
                   </section>
@@ -484,7 +541,7 @@ export default function AdminShipmentsPage() {
                   <h3>{t('Status history and trip log')}</h3>
                   {detail.trip?.statusLogs?.length ? (
                     <ul className="log">
-                      {detail.trip.statusLogs.map((l: any) => (
+                      {detail.trip.statusLogs.map((l) => (
                         <li key={l.id}>
                           <strong>{t(humanise(l.status))}</strong>
                           {l.note ? `: ${l.note}` : ''}
@@ -502,7 +559,7 @@ export default function AdminShipmentsPage() {
                     <h3>{t('Proof of delivery')}</h3>
                     {detail.proofOfDelivery.note && <p style={{ marginBottom: '10px' }}>{detail.proofOfDelivery.note}</p>}
                     <div className="thumbs">
-                      {(detail.proofOfDelivery.signedUrls || []).map((u: string, i: number) => (
+                      {(detail.proofOfDelivery.signedUrls || []).map((u, i) => (
                         <a key={u} href={assetUrl(u)} target="_blank" rel="noopener noreferrer">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={assetUrl(u)} alt={t('Proof of delivery {0}, opens in a new tab', [i + 1])} />
@@ -522,9 +579,9 @@ export default function AdminShipmentsPage() {
                       ])}{' '}
                       {detail.paymentRecord.isFrozen ? t('Frozen by a dispute.') : t(humanise(detail.paymentRecord.status))}
                     </p>
-                    {detail.paymentRecord.statusLogs?.length > 0 && (
+                    {!!detail.paymentRecord.statusLogs?.length && (
                       <ul className="log" style={{ marginTop: '12px' }}>
-                        {detail.paymentRecord.statusLogs.map((l: any) => (
+                        {detail.paymentRecord.statusLogs.map((l) => (
                           <li key={l.id}>
                             <strong className="num">Rs. {l.amountReceived.toLocaleString()}</strong> · {t(humanise(l.previousStatus))} → {t(humanise(l.newStatus))}
                             <time dateTime={l.timestamp}>{new Date(l.timestamp).toLocaleString()}</time>
@@ -535,11 +592,11 @@ export default function AdminShipmentsPage() {
                   </section>
                 )}
 
-                {detail.complaints?.length > 0 && (
+                {!!detail.complaints?.length && (
                   <section className="section-block">
                     <h3>{t('Complaints')}</h3>
                     <ul className="row-list">
-                      {detail.complaints.map((c: any) => (
+                      {detail.complaints.map((c) => (
                         <li key={c.id} className="row-item">
                           <span>
                             <strong>{c.referenceCode}</strong> · {t(humanise(c.category))}
@@ -558,7 +615,7 @@ export default function AdminShipmentsPage() {
                       <p className="quiet">{t('No messages.')}</p>
                     ) : (
                       <ul className="log">
-                        {messages.map((m: any) => (
+                        {messages.map((m) => (
                           <li key={m.id}>
                             <strong>{m.sender?.name}</strong>: {m.content}
                             <time dateTime={m.sentAt}>{new Date(m.sentAt).toLocaleString()}</time>
@@ -572,7 +629,7 @@ export default function AdminShipmentsPage() {
             )}
 
             <div className="modal-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => setSelectedShipment(null)}>
+              <button type="button" className="btn btn-secondary" onClick={() => inspect(null)}>
                 {t('Close')}
               </button>
             </div>

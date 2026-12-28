@@ -154,9 +154,15 @@ describe('Matching, fleet and completion', () => {
     expect(JSON.stringify(mine.body)).toContain(driver.id);
 
     const vehicleId = (await prisma.vehicle.findFirst({ where: { ownerId: fleet.id } })).id;
+    // Edits are saved, and the default driver is linked and changed while both are free (FR-FO-4, FR-FO-7)
+    const edit = (body) => request(app).put(`${API}/fleet/vehicles/${vehicleId}`).set(auth(fleet.token)).send(body);
+    expect((await edit({ model: 'Hino 300', year: 2021, defaultDriverId: driver.id })).status).toBe(200);
+    expect(await prisma.vehicle.findUnique({ where: { id: vehicleId } })).toMatchObject({ model: 'Hino 300', year: 2021, defaultDriverId: driver.id });
+    expect((await edit({ defaultDriverId: null })).status).toBe(200);
     await prisma.vehicle.update({ where: { id: vehicleId }, data: { availabilityStatus: 'ASSIGNED' } });
     const del = await request(app).delete(`${API}/fleet/vehicles/${vehicleId}`).set(auth(fleet.token));
     expect(del.status).toBe(400);
+    expect((await edit({ defaultDriverId: driver.id })).status).toBe(409);
   });
 
   test('FT-21: a delivered shipment untouched for 72 hours is completed automatically and flagged', async () => {

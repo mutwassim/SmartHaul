@@ -4,7 +4,7 @@ const mockPrisma = {
   paymentRecord: { findUnique: jest.fn(), findMany: jest.fn(), count: jest.fn(), updateMany: jest.fn(), update: jest.fn() },
   paymentStatusLog: { create: jest.fn() },
   complaint: { findFirst: jest.fn(), findUnique: jest.fn(), findMany: jest.fn(), count: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
-  shipment: { findUnique: jest.fn() },
+  shipment: { findUnique: jest.fn(), findFirst: jest.fn() },
   shipmentMessage: { create: jest.fn(), findMany: jest.fn(), updateMany: jest.fn() },
   rating: { findUnique: jest.fn(), create: jest.fn(), aggregate: jest.fn() },
   user: { findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn() },
@@ -437,7 +437,7 @@ describe('vehicles (C-41)', () => {
 
   test('a vehicle with history is made Inactive, not deleted; a clean one is deleted', async () => {
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v1', availabilityStatus: 'AVAILABLE' });
-    mockPrisma.trip.findFirst.mockResolvedValue(null);
+    mockPrisma.shipment.findFirst.mockResolvedValue(null);
     mockPrisma.trip.count.mockResolvedValue(3);
     mockPrisma.bid.count.mockResolvedValue(0);
     mockPrisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
@@ -456,7 +456,7 @@ describe('vehicles (C-41)', () => {
     mockPrisma.vehicle.findFirst.mockResolvedValue(null);
     const res = await run(fleet.deleteVehicle, { user: fl, params: { id: 'v9' } });
     expect(res.statusCode).toBe(404);
-    expect(mockPrisma.trip.findFirst).not.toHaveBeenCalled();
+    expect(mockPrisma.shipment.findFirst).not.toHaveBeenCalled();
   });
 });
 
